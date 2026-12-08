@@ -1,8 +1,26 @@
-"""Explicit maintenance operations for an existing SQLite database."""
+"""Explicit SQLite maintenance operations."""
 
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+
+from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+
+
+def reset_database(db_path: str | Path) -> None:
+    """Delete and recreate the auth database, discarding all stored state.
+
+    The operation does not revoke tokens remotely. Close other database
+    connections before resetting. Reinitialization may contact EVE SSO and
+    can fail after the previous database has already been deleted.
+
+    Args:
+        db_path: Path of the database to replace.
+    """
+    path = Path(db_path)
+    path.unlink(missing_ok=True)
+    with SqliteAuthManager(path) as manager:
+        manager.get_all_credentials()
 
 
 def check_database(db_path: str | Path) -> list[str]:

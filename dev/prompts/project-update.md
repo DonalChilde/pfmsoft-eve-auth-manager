@@ -31,7 +31,9 @@ Work started:
 - Added character get, list, refresh, and revoke service operations and routed
   the corresponding commands through the service. Fixed revocation after database
   closure and retained errors in quiet mode.
-- Validation: 195 tests pass with Whenever deprecation warnings treated as errors;
+- Added a reusable destructive `reset_database` operation and routed `util reset`
+  through it while retaining CLI confirmation.
+- Validation: 201 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 
@@ -46,14 +48,12 @@ Initial API and command inventory:
 - `auth/`: PKCE, callback server, token exchange and validation helpers.
 - `models.py`: credential, character, token, metadata, and payload models.
 - `name_lookup.py`: typed ESI entity lookup independent of the CLI and database.
-- `sqlite/maintenance.py`: database integrity checking and vacuum operations.
+- `sqlite/maintenance.py`: database integrity checking, vacuum, and reset operations.
 - `service.py`: high-level credential and character operations, authorization with
   an explicit caller callback, and access-token payload generation.
 - CLI command groups: `credentials` (add/display/remove), `characters`
   (add/display/refresh/revoke), `util` (check/name-lookup/reset/vacuum);
   standalone commands `authorize` and `version`.
-- Reset still contains orchestration in a CLI module and needs a public API
-  counterpart.
 
 The downstream ecosystem is owned by the same project maintainers. This refactor
 does not need backward-compatible aliases or shims. Prefer complete, consistent

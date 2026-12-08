@@ -53,6 +53,8 @@ _Overview of the changes_
   credentials, and counting their authorized characters.
 - Add `EveAuthManager` operations to retrieve, list, refresh, and revoke
   character authorizations.
+- Add `reset_database` for programmatic deletion and recreation of the auth
+  database.
 
 ### Changed
 

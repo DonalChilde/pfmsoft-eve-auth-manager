@@ -422,8 +422,23 @@ vacuum_database(database)
 
 ### 15. Reset the auth database
 
+Reset permanently deletes all locally stored credentials and character
+authorizations, then recreates the database. Close other database connections
+first. This does **not** revoke tokens remotely; revoke authorizations before
+resetting if required. Reinitialization may contact EVE SSO and can fail after
+the old database has been deleted. Deleting the database is not secure erasure.
+
 ```bash
 uv run eve-auth util reset --force
+```
+
+Omit `--force` to confirm interactively. The same destructive operation is
+available to Python callers, who are responsible for confirmation:
+
+```python
+from pfmsoft.eve_auth_manager.sqlite.maintenance import reset_database
+
+reset_database("/path/to/eve_auth_manager.sqlite")
 ```
 
 ## Using the API

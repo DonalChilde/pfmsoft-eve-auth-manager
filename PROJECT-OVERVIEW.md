@@ -34,8 +34,9 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 - `src/pfmsoft/eve_auth_manager/sqlite/query_helpers.py`: SQL serialization
   and deserialization helpers for credentials, character tokens, and OAuth
   metadata.
-- `src/pfmsoft/eve_auth_manager/sqlite/maintenance.py`: Explicit integrity
-  checking and vacuum operations on an existing database, without OAuth setup.
+- `src/pfmsoft/eve_auth_manager/sqlite/maintenance.py`: Explicit integrity and
+  vacuum operations without OAuth setup, plus destructive database reset and
+  reinitialization through the SQLite manager.
 - `src/pfmsoft/eve_auth_manager/sqlite/table_definitions.sql`: Packaged SQLite
   schema for credentials, authorized characters, and singleton OAuth metadata.
 - `src/pfmsoft/eve_auth_manager/auth/`: EVE SSO helpers for PKCE code
