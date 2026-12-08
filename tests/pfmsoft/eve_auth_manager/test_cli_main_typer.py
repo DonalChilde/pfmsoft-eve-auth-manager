@@ -2,11 +2,17 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
+from uuid import UUID
 
 import pytest
 from typer.testing import CliRunner
 
+import pfmsoft.eve_auth_manager.cli.characters.add as characters_add
+import pfmsoft.eve_auth_manager.cli.characters.display as characters_display
+import pfmsoft.eve_auth_manager.cli.characters.refresh as characters_refresh
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
+from pfmsoft.eve_auth_manager.service import EveAuthManager
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
 
@@ -112,6 +118,139 @@ def test_credential_selectors_use_canonical_options(
     legacy = runner.invoke(main_typer.app, [*args, "--cred-name", "main"])
     assert legacy.exit_code != 0
     assert "No such option" in legacy.output
+
+
+@pytest.fixture
+def character_command_service(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    """Provide one mocked service for character CLI commands."""
+    manager = MagicMock(spec=EveAuthManager)
+    manager.__enter__.return_value = manager
+    credential_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    manager.get_credential.return_value = SimpleNamespace(cred_id=credential_id)
+    character = SimpleNamespace(character_id=42, character_name="Jane")
+    manager.get_character.return_value = character
+    manager.list_characters.return_value = [character]
+    manager.refresh_character.return_value = character
+    manager.refresh_characters.return_value = [character]
+    manager.authorize_character.return_value = SimpleNamespace(
+        already_authorized=True, credential_id=credential_id, character_name="Jane"
+    )
+    for module in (characters_add, characters_display, characters_refresh):
+        monkeypatch.setattr(module, "EveAuthManager", MagicMock(return_value=manager))
+    monkeypatch.setattr(
+        characters_display, "detailed_display", MagicMock(return_value="detail")
+    )
+    monkeypatch.setattr(
+        characters_display,
+        "display_characters_summary",
+        MagicMock(return_value="summary"),
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    return manager
+
+
+@pytest.mark.parametrize(
+    ("command", "service_method"),
+    [
+        ("add", "authorize_character"),
+        ("list", "get_character"),
+        ("refresh", "refresh_character"),
+    ],
+)
+def test_character_commands_accept_character_id_option(
+    tmp_path: Path,
+    character_command_service: MagicMock,
+    command: str,
+    service_method: str,
+) -> None:
+    """Character options dispatch the selected ID through the real CLI parser."""
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "characters",
+            command,
+            "--credential-name",
+            "main",
+            "--character-id",
+            "42",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert (
+        getattr(character_command_service, service_method).call_args.kwargs[
+            "character_id"
+        ]
+        == 42
+    )
+
+
+@pytest.mark.parametrize("command", ["add", "list", "refresh"])
+def test_character_commands_reject_legacy_positional_id(
+    tmp_path: Path, character_command_service: MagicMock, command: str
+) -> None:
+    """Old positional character selectors do not perform operations."""
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "characters",
+            command,
+            "42",
+            "--credential-name",
+            "main",
+        ],
+    )
+    assert result.exit_code != 0
+    character_command_service.__enter__.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("command", "service_method"),
+    [("list", "list_characters"), ("refresh", "refresh_characters")],
+)
+def test_character_commands_without_id_still_target_all(
+    tmp_path: Path,
+    character_command_service: MagicMock,
+    command: str,
+    service_method: str,
+) -> None:
+    """Omitting the optional selector keeps summary/all-character behavior."""
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "characters",
+            command,
+            "--credential-name",
+            "main",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    getattr(character_command_service, service_method).assert_called_once()
+
+
+def test_character_add_requires_character_id_option(
+    tmp_path: Path, character_command_service: MagicMock
+) -> None:
+    """Adding a character still requires an explicit ID."""
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "characters",
+            "add",
+            "--credential-name",
+            "main",
+        ],
+    )
+    assert result.exit_code != 0
+    assert "--character-id" in result.output
+    character_command_service.__enter__.assert_not_called()
 
 
 def test_application_directory_option_overrides_environment_and_dotenv(

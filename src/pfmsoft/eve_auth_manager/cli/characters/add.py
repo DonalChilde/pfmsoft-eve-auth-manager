@@ -25,7 +25,8 @@ def add(
     ctx: typer.Context,
     character_id: Annotated[
         int,
-        typer.Argument(
+        typer.Option(
+            "--character-id",
             help="Character ID expected from the authorization flow.",
         ),
     ],
@@ -75,7 +76,7 @@ def add(
            disabled or unavailable.
         4. If no authentication code is received before --timeout, the command
            exits with an error.
-        5. The returned token is validated and must match character_id.
+        5. The returned token is validated and must match --character-id.
         6. If the character is already authorized for the selected credential,
            the command exits successfully without changes.
 

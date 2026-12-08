@@ -108,6 +108,10 @@ corresponding JSON fields. The authorization output still uses `cred_id`.
 The former `display` commands and `--cred-id`/`--cred-name` options are no
 longer accepted; use `credentials list`, `characters list`, and the selector
 names above. Update `authorize` JSON inputs from `cred_id`/`cred_name` as well.
+Character IDs for `characters add`, `list`, and `refresh` now use
+`--character-id` instead of a positional argument. The option is required for
+`add` and optional for `list` and `refresh`; omitting it targets all characters
+for the selected credential.
 
 ## Quick Start
 
@@ -181,9 +185,9 @@ uv run eve-auth credentials list --credential-id <credential-uuid>
 ### 6. Authorize and add a character
 
 ```bash
-uv run eve-auth characters add <character-id> --credential-id <credential-uuid>
+uv run eve-auth characters add --character-id <character-id> --credential-id <credential-uuid>
 # or
-uv run eve-auth characters add <character-id> --credential-name <credential-name>
+uv run eve-auth characters add --character-id <character-id> --credential-name <credential-name>
 ```
 
 ### 7. Get an authorization payload
@@ -348,6 +352,12 @@ uv run eve-auth authorize --credential-id <credential-uuid> --character-id <char
 uv run eve-auth characters list --credential-id <credential-uuid>
 ```
 
+For one character:
+
+```bash
+uv run eve-auth characters list --credential-id <credential-uuid> --character-id <character-id>
+```
+
 ### 11. Refresh character tokens
 
 Refresh all for a credential:
@@ -359,7 +369,7 @@ uv run eve-auth characters refresh --credential-id <credential-uuid>
 Refresh one character:
 
 ```bash
-uv run eve-auth characters refresh --credential-id <credential-uuid> <character-id>
+uv run eve-auth characters refresh --credential-id <credential-uuid> --character-id <character-id>
 ```
 
 ### 12. Revoke character authorizations

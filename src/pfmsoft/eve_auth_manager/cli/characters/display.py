@@ -76,7 +76,8 @@ def display(
     ] = None,
     character_id: Annotated[
         int | None,
-        typer.Argument(
+        typer.Option(
+            "--character-id",
             help="Optional character ID to display. If omitted, a summary of all"
             " characters for the selected credential is shown.",
         ),
@@ -116,9 +117,9 @@ def display(
         1. One of --credential-id or --credential-name must be provided.
         2. If both --credential-id and --credential-name are provided, --credential-id takes
            precedence.
-        3. If character_id is provided, the command outputs a detailed view for
+        3. If --character-id is provided, the command outputs a detailed view for
            that character.
-        4. If character_id is omitted, the command outputs a summary table for
+        4. If --character-id is omitted, the command outputs a summary table for
            all characters under the selected credential.
         5. If no characters are found for summary mode, the command exits
            successfully after printing a notice.

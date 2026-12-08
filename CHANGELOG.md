@@ -62,6 +62,8 @@ _Overview of the changes_
   replace `--cred-id`/`--cred-name` with `--credential-id`/`--credential-name`.
   The `authorize --from` JSON selectors are now `credential_id` and
   `credential_name`; its output still uses `cred_id`. No aliases are provided.
+- Replace positional character IDs in `characters add`, `list`, and `refresh`
+  with `--character-id`; the option remains optional for list and refresh.
 - Replace `characters search` with `util name-lookup` for exact-name EVE entity
   lookups. Results are emitted as JSON on stdout, including empty results; the
   redundant `--plain` option was removed.

@@ -36,7 +36,9 @@ Work started:
 - Renamed credential and character `display` commands to `list`, standardized CLI
   selector options and `authorize` JSON input fields to `credential_*`, and
   documented migration without aliases. Authorization output still uses `cred_id`.
-- Validation: 213 tests pass with Whenever deprecation warnings treated as errors;
+- Standardized character selectors to `--character-id` for add, list, and refresh,
+  retaining all-character behavior when the optional selector is omitted.
+- Validation: 222 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 
@@ -178,7 +180,7 @@ The option must be available before subcommands:
 
 ```bash
 uv run eve-auth --application-directory /tmp/eve-auth credentials list
-uv run eve-auth --application-directory /tmp/eve-auth characters add 123456789 --credential-name my-app
+uv run eve-auth --application-directory /tmp/eve-auth characters add --character-id 123456789 --credential-name my-app
 ```
 
 Document the environment variable using the actual prefix:

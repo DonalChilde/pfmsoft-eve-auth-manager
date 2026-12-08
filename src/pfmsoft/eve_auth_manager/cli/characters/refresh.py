@@ -32,9 +32,10 @@ def refresh(
     ] = None,
     character_id: Annotated[
         int | None,
-        typer.Argument(
+        typer.Option(
+            "--character-id",
             help="Optional character ID to refresh. If omitted, all authorized"
-            " characters for the selected credential are refreshed."
+            " characters for the selected credential are refreshed.",
         ),
     ] = None,
     min_seconds: Annotated[
@@ -58,7 +59,7 @@ def refresh(
         1. One of --credential-id or --credential-name must be provided.
         2. If both --credential-id and --credential-name are provided, --credential-id takes
            precedence.
-        3. If character_id is omitted, all authorized characters for the
+        3. If --character-id is omitted, all authorized characters for the
            selected credential are refreshed.
         4. Character refresh is skipped when the token lifetime is greater than
            or equal to --min-seconds.
