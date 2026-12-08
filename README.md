@@ -494,6 +494,27 @@ Use `add_credential` with an `EsiAppCredential` to store a credential, and
 character tokens. Both return a `CredentialIdentity`. Retrieved credentials
 include client secrets, so handle them securely.
 
+For character management, resolve a credential and use the service methods:
+
+```python
+with EveAuthManager(get_settings().authorization_database_path) as manager:
+    credential = manager.get_credential(credential_name="my-app")
+    identities = manager.list_character_identities(credential_id=credential.cred_id)
+    character = manager.get_character(
+        credential_id=credential.cred_id, character_id=123456789
+    )
+    refreshed = manager.refresh_character(
+        credential_id=credential.cred_id, character_id=123456789
+    )
+```
+
+`list_characters` and `refresh_characters` operate on a credential's characters.
+`refresh_characters` and `revoke_characters` accept a `character_ids` set;
+`None` selects all characters, while an empty set selects none. Revocation
+invalidates tokens and removes the corresponding authorizations. Character
+models include access and refresh tokens; `list_character_identities` returns
+only IDs and names.
+
 Other programmatic operations are available through the SQLite-backed auth
 manager after credentials and characters have been added:
 

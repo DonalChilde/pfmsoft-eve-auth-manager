@@ -18,7 +18,10 @@ from pfmsoft.eve_auth_manager.models import (
     OauthToken,
     ValidatedToken,
 )
-from pfmsoft.eve_auth_manager.protocols import CredentialNotFoundError
+from pfmsoft.eve_auth_manager.protocols import (
+    CharactersNotFoundError,
+    CredentialNotFoundError,
+)
 from pfmsoft.eve_auth_manager.service import (
     AuthorizationCodeNotReceivedError,
     CharacterIdentityMismatchError,
@@ -390,3 +393,81 @@ def test_credential_service_persists_and_resolves_against_sqlite(
         assert service.list_credentials() == []
         with pytest.raises(CredentialNotFoundError):
             service.get_credential(credential_name="main")
+
+
+def test_character_retrieval_and_listing(
+    tmp_path: Path, authorization_setup: tuple[MagicMock, MagicMock, MagicMock]
+) -> None:
+    """Character operations return stored models and token-free identities."""
+    manager, _, _ = authorization_setup
+    character = MagicMock(spec=AuthorizedCharacter)
+    manager.get_character.return_value = character
+    manager.get_all_characters.return_value = [character]
+    manager.get_all_character_ids.return_value = {42: "Jane"}
+
+    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+        assert (
+            service.get_character(credential_id=CREDENTIAL_ID, character_id=42)
+            is character
+        )
+        assert service.list_characters(credential_id=CREDENTIAL_ID) == [character]
+        identities = service.list_character_identities(credential_id=CREDENTIAL_ID)
+
+    assert [(item.character_id, item.character_name) for item in identities] == [
+        (42, "Jane")
+    ]
+    manager.get_character.assert_called_once_with(CREDENTIAL_ID, 42)
+    manager.get_all_characters.assert_called_once_with(CREDENTIAL_ID)
+
+
+def test_refresh_character_operations_forward_selection_and_lifetime(
+    tmp_path: Path, authorization_setup: tuple[MagicMock, MagicMock, MagicMock]
+) -> None:
+    """Single and bulk refresh preserve their selection and lifetime thresholds."""
+    manager, _, _ = authorization_setup
+    character = MagicMock(spec=AuthorizedCharacter)
+    manager.refresh_character.return_value = character
+    manager.refresh_characters.return_value = [character]
+
+    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+        assert (
+            service.refresh_character(
+                credential_id=CREDENTIAL_ID, character_id=42, min_seconds=0
+            )
+            is character
+        )
+        assert service.refresh_characters(
+            credential_id=CREDENTIAL_ID, character_ids={42, 43}
+        ) == [character]
+        service.refresh_characters(credential_id=CREDENTIAL_ID)
+
+    manager.refresh_character.assert_called_once_with(CREDENTIAL_ID, 42, min_seconds=0)
+    assert manager.refresh_characters.call_args_list[0].kwargs == {
+        "character_ids": {42, 43},
+        "min_seconds": 300,
+    }
+    assert manager.refresh_characters.call_args_list[1].kwargs["character_ids"] is None
+
+
+@pytest.mark.parametrize("selection", [None, set(), {42}])
+def test_revoke_characters_preserves_selection_and_errors(
+    tmp_path: Path,
+    authorization_setup: tuple[MagicMock, MagicMock, MagicMock],
+    selection: set[int] | None,
+) -> None:
+    """None means all, while an empty set stays empty; failures propagate."""
+    manager, _, _ = authorization_setup
+    manager.revoke_characters.return_value = {42: "Jane"} if selection != set() else {}
+    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+        result = service.revoke_characters(
+            credential_id=CREDENTIAL_ID, character_ids=selection
+        )
+        assert [(item.character_id, item.character_name) for item in result] == (
+            [(42, "Jane")] if selection != set() else []
+        )
+        manager.revoke_characters.assert_called_once_with(CREDENTIAL_ID, selection)
+        manager.revoke_characters.side_effect = CharactersNotFoundError(
+            cred_id=CREDENTIAL_ID, character_ids={99}
+        )
+        with pytest.raises(CharactersNotFoundError):
+            service.revoke_characters(credential_id=CREDENTIAL_ID, character_ids={99})

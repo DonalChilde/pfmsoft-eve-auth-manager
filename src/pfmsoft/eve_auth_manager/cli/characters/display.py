@@ -15,7 +15,7 @@ from rich.markdown import Markdown
 
 from pfmsoft.eve_auth_manager.cli.helpers import get_auth_manager_settings_from_context
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter
-from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager.service import EveAuthManager
 
 app = typer.Typer(no_args_is_help=True, help="Display the currently stored characters.")
 
@@ -130,22 +130,21 @@ def display(
         messenger = Console(stderr=True, quiet=True)
     else:
         messenger = Console(stderr=True)
+    if cred_id is None and cred_name is None:
+        typer.echo("Either --cred-id or --cred-name must be provided.", err=True)
+        raise typer.Exit(1)
     settings = get_auth_manager_settings_from_context(ctx)
-    with SqliteAuthManager(settings.authorization_database_path) as auth_manager:
-        if cred_id is not None:
-            credentials = auth_manager.get_credential(cred_id=cred_id)
-        elif cred_name is not None:
-            credentials = auth_manager.get_credential(cred_name=cred_name)
-        else:
-            messenger.print(
-                "[red]Either --cred-id or --cred-name must be provided.[/red]"
-            )
-            raise typer.Exit(1)
+    with EveAuthManager(settings.authorization_database_path) as auth_manager:
+        credentials = auth_manager.get_credential(
+            credential_id=cred_id, credential_name=cred_name
+        )
         if character_id is not None:
-            character = auth_manager.get_character(credentials.cred_id, character_id)
+            character = auth_manager.get_character(
+                credential_id=credentials.cred_id, character_id=character_id
+            )
             output = detailed_display(character)
         else:
-            characters = auth_manager.get_all_characters(credentials.cred_id)
+            characters = auth_manager.list_characters(credential_id=credentials.cred_id)
             if not characters:
                 messenger.print("[yellow]No characters found in the database.[/yellow]")
                 raise typer.Exit(0)

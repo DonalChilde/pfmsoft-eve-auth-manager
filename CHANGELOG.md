@@ -51,6 +51,8 @@ _Overview of the changes_
   payload from Python.
 - Add `EveAuthManager` operations for adding, retrieving, listing, and removing
   credentials, and counting their authorized characters.
+- Add `EveAuthManager` operations to retrieve, list, refresh, and revoke
+  character authorizations.
 
 ### Changed
 
@@ -70,6 +72,8 @@ _Overview of the changes_
   quiet mode.
 - Reject an existing `authorize --to` destination before refreshing a token
   unless `--overwrite` is supplied.
+- Keep the database open while `characters revoke` revokes tokens, and show
+  character selector errors even in quiet mode.
 
 ### Security
 

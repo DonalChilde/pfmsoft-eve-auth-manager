@@ -8,6 +8,7 @@ import pytest
 import typer
 
 import pfmsoft.eve_auth_manager.cli.characters.refresh as refresh_module
+import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli.characters.refresh import refresh
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
@@ -41,7 +42,9 @@ def _make_character(*, cred_id: UUID, character_id: int) -> AuthorizedCharacter:
     )
 
 
-def test_refresh_requires_credential_selector(tmp_path: Path) -> None:
+def test_refresh_requires_credential_selector(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Refresh should require either a credential ID or credential name."""
     ctx = _make_context(tmp_path)
 
@@ -49,6 +52,7 @@ def test_refresh_requires_credential_selector(tmp_path: Path) -> None:
         refresh(ctx, quiet=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 1
+    assert "Either --cred-id or --cred-name" in capsys.readouterr().err
 
 
 def test_refresh_single_character_delegates_to_refresh_character(
@@ -87,7 +91,7 @@ def test_refresh_single_character_delegates_to_refresh_character(
             }
             return _make_character(cred_id=credential_id, character_id=character_id)
 
-    monkeypatch.setattr(refresh_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     refresh(
         ctx,
@@ -141,7 +145,7 @@ def test_refresh_all_characters_exits_cleanly_when_none_found(
             }
             return []
 
-    monkeypatch.setattr(refresh_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     with pytest.raises(typer.Exit) as exc_info:
         refresh(ctx, cred_name="main", quiet=True)  # type: ignore[arg-type]
@@ -200,7 +204,7 @@ def test_refresh_all_characters_prints_updated_entries(
             ]
 
     monkeypatch.setattr(refresh_module, "Console", FakeConsole)
-    monkeypatch.setattr(refresh_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     refresh(ctx, cred_name="main", min_seconds=450, quiet=False)  # type: ignore[arg-type]
 

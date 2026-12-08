@@ -28,7 +28,10 @@ Work started:
 - Added credential add, get, list, remove, and authorized-character count service
   operations; routed the credential commands through the service. Removal still
   revokes associated character tokens.
-- Validation: 188 tests pass with Whenever deprecation warnings treated as errors;
+- Added character get, list, refresh, and revoke service operations and routed
+  the corresponding commands through the service. Fixed revocation after database
+  closure and retained errors in quiet mode.
+- Validation: 195 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 
@@ -44,8 +47,8 @@ Initial API and command inventory:
 - `models.py`: credential, character, token, metadata, and payload models.
 - `name_lookup.py`: typed ESI entity lookup independent of the CLI and database.
 - `sqlite/maintenance.py`: database integrity checking and vacuum operations.
-- `service.py`: high-level credential operations, character authorization with an
-  explicit caller callback, and access-token payload generation.
+- `service.py`: high-level credential and character operations, authorization with
+  an explicit caller callback, and access-token payload generation.
 - CLI command groups: `credentials` (add/display/remove), `characters`
   (add/display/refresh/revoke), `util` (check/name-lookup/reset/vacuum);
   standalone commands `authorize` and `version`.

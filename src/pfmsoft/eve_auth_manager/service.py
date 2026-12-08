@@ -12,6 +12,7 @@ from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
 )
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
+    AuthorizedCharacter,
     AuthorizedDict,
     EsiAppCredential,
 )
@@ -33,6 +34,14 @@ class CredentialIdentity:
 
     credential_id: UUID
     credential_name: str
+
+
+@dataclass(slots=True, frozen=True, kw_only=True)
+class CharacterIdentity:
+    """Identity of an authorized or revoked character."""
+
+    character_id: int
+    character_name: str
 
 
 @dataclass(slots=True, frozen=True, kw_only=True)
@@ -105,6 +114,57 @@ class EveAuthManager:
         return CredentialIdentity(
             credential_id=removed_id, credential_name=credential_name
         )
+
+    def get_character(
+        self, *, credential_id: UUID, character_id: int
+    ) -> AuthorizedCharacter:
+        """Return one authorized character, including its stored token."""
+        return self._manager.get_character(credential_id, character_id)
+
+    def list_characters(self, *, credential_id: UUID) -> list[AuthorizedCharacter]:
+        """Return authorized characters and their stored tokens for a credential."""
+        return self._manager.get_all_characters(credential_id)
+
+    def list_character_identities(
+        self, *, credential_id: UUID
+    ) -> list[CharacterIdentity]:
+        """Return authorized character identities without their tokens."""
+        return [
+            CharacterIdentity(character_id=character_id, character_name=name)
+            for character_id, name in self._manager.get_all_character_ids(
+                credential_id
+            ).items()
+        ]
+
+    def refresh_character(
+        self, *, credential_id: UUID, character_id: int, min_seconds: int = 300
+    ) -> AuthorizedCharacter:
+        """Refresh one character if its remaining token lifetime is too short."""
+        return self._manager.refresh_character(
+            credential_id, character_id, min_seconds=min_seconds
+        )
+
+    def refresh_characters(
+        self,
+        *,
+        credential_id: UUID,
+        character_ids: set[int] | None = None,
+        min_seconds: int = 300,
+    ) -> list[AuthorizedCharacter]:
+        """Refresh selected characters, or all when character_ids is None."""
+        return self._manager.refresh_characters(
+            credential_id, character_ids=character_ids, min_seconds=min_seconds
+        )
+
+    def revoke_characters(
+        self, *, credential_id: UUID, character_ids: set[int] | None = None
+    ) -> list[CharacterIdentity]:
+        """Revoke selected characters, or all when character_ids is None."""
+        revoked = self._manager.revoke_characters(credential_id, character_ids)
+        return [
+            CharacterIdentity(character_id=character_id, character_name=name)
+            for character_id, name in revoked.items()
+        ]
 
     def authorize_character(
         self,

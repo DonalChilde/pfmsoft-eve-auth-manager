@@ -9,6 +9,7 @@ import pytest
 import typer
 
 import pfmsoft.eve_auth_manager.cli.characters.display as display_module
+import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli.characters.display import (
     detailed_display,
     display,
@@ -134,7 +135,9 @@ def test_character_summary_lists_requested_columns() -> None:
     )
 
 
-def test_display_requires_credential_selector(tmp_path: Path) -> None:
+def test_display_requires_credential_selector(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Display should require either a credential ID or credential name."""
     ctx = _make_context(tmp_path)
 
@@ -142,6 +145,7 @@ def test_display_requires_credential_selector(tmp_path: Path) -> None:
         display(ctx, quiet=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 1
+    assert "Either --cred-id or --cred-name" in capsys.readouterr().err
 
 
 def test_display_exits_cleanly_when_no_characters_found(
@@ -168,7 +172,7 @@ def test_display_exits_cleanly_when_no_characters_found(
             assert credential_id == resolved_cred_id
             return []
 
-    monkeypatch.setattr(display_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     with pytest.raises(typer.Exit) as exc_info:
         display(ctx, cred_name="main", quiet=True)  # type: ignore[arg-type]
@@ -205,7 +209,7 @@ def test_display_prints_plain_detailed_markdown_to_stdout(
             assert character_id == 42
             return character
 
-    monkeypatch.setattr(display_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
         display_module,
         "detailed_display",
@@ -246,7 +250,7 @@ def test_display_writes_summary_markdown_to_file(
             assert credential_id == resolved_cred_id
             return characters
 
-    monkeypatch.setattr(display_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
         display_module,
         "display_characters_summary",
@@ -302,7 +306,7 @@ def test_display_prints_rich_markdown_to_stdout(
 
     monkeypatch.setattr(display_module, "Console", FakeConsole)
     monkeypatch.setattr(display_module, "Markdown", lambda text: ("markdown", text))
-    monkeypatch.setattr(display_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
         display_module,
         "display_characters_summary",

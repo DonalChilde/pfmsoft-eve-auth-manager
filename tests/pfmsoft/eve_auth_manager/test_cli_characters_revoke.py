@@ -2,14 +2,23 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 from uuid import UUID
 
 import pytest
 import typer
 
 import pfmsoft.eve_auth_manager.cli.characters.revoke as revoke_module
+import pfmsoft.eve_auth_manager.service as service_module
+import pfmsoft.eve_auth_manager.sqlite.manager as sqlite_manager_module
 from pfmsoft.eve_auth_manager.cli.characters.revoke import revoke
+from pfmsoft.eve_auth_manager.models import (
+    AuthorizedCharacter,
+    EsiAppCredential,
+    OauthToken,
+)
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
 
 
 def _make_context(tmp_path: Path) -> SimpleNamespace:
@@ -22,7 +31,9 @@ def _make_context(tmp_path: Path) -> SimpleNamespace:
     return SimpleNamespace(obj={SETTINGS_KEY: settings})
 
 
-def test_revoke_requires_credential_selector(tmp_path: Path) -> None:
+def test_revoke_requires_credential_selector(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Revoke should require either a credential ID or credential name."""
     ctx = _make_context(tmp_path)
 
@@ -30,11 +41,49 @@ def test_revoke_requires_credential_selector(tmp_path: Path) -> None:
         revoke(ctx, quiet=True, force=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 1
+    assert "Either --cred-id or --cred-name" in capsys.readouterr().err
+
+
+def test_revoke_keeps_manager_open_until_revocation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Revocation must execute before the database manager is closed."""
+    cred_id = UUID("77777777-7777-7777-7777-777777777777")
+
+    class FakeManager:
+        active = False
+
+        def __enter__(self) -> "FakeManager":
+            self.active = True
+            return self
+
+        def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+            self.active = False
+
+        def get_credential(
+            self, *, cred_id: UUID | None = None, cred_name: str | None = None
+        ) -> object:
+            return SimpleNamespace(cred_id=cred_id)
+
+        def get_all_character_ids(self, credential_id: UUID) -> dict[int, str]:
+            return {7: "Jane Capsuleer"}
+
+        def revoke_characters(
+            self, credential_id: UUID, revocation_set: set[int] | None
+        ) -> dict[int, str]:
+            assert self.active, "manager was closed before revocation"
+            return {7: "Jane Capsuleer"}
+
+    monkeypatch.setattr(
+        service_module, "SqliteAuthManager", MagicMock(return_value=FakeManager())
+    )
+    revoke(_make_context(tmp_path), cred_id=cred_id, force=True, quiet=True)  # type: ignore[arg-type]
 
 
 def test_revoke_rejects_unknown_character_id(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Revoke should fail when asked to revoke an unauthorized character ID."""
     ctx = _make_context(tmp_path)
@@ -56,12 +105,61 @@ def test_revoke_rejects_unknown_character_id(
             assert credential_id == cred_id
             return {7: "Jane Capsuleer"}
 
-    monkeypatch.setattr(revoke_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     with pytest.raises(typer.Exit) as exc_info:
         revoke(ctx, cred_id=cred_id, character_id=[99], quiet=True, force=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 1
+    assert "Character ID 99 is not authorized" in capsys.readouterr().err
+
+
+def test_revoke_removes_character_from_real_database(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """CLI revocation uses a live SQLite connection and persists deletion."""
+    monkeypatch.setattr(sqlite_manager_module, "config_http_client", MagicMock())
+    monkeypatch.setattr(SqliteAuthManager, "_ensure_oauth_metadata", MagicMock())
+    monkeypatch.setattr(SqliteAuthManager, "_oauth_metadata_check", MagicMock())
+    revoke_token = MagicMock()
+    monkeypatch.setattr(
+        sqlite_manager_module.token_tools, "revoke_refresh_token", revoke_token
+    )
+    credential = EsiAppCredential(
+        name="main",
+        description="",
+        clientId="client",
+        clientSecret="secret",
+        callbackUrl="http://localhost/callback",
+        scopes=[],
+    )
+    db_path = tmp_path / "auth.db"
+    with SqliteAuthManager(db_path) as manager:
+        credential_id = next(iter(manager.add_credential(credential)))
+        manager.add_character(
+            credential_id,
+            AuthorizedCharacter(
+                cred_id=credential_id,
+                character_id=7,
+                character_name="Jane Capsuleer",
+                expires_at=4600,
+                oauth_token=OauthToken(
+                    token_data={
+                        "access_token": "access-token",
+                        "refresh_token": "refresh-token",
+                        "expires_in": 1200,
+                        "token_type": "Bearer",
+                    }
+                ),
+            ),
+        )
+
+    revoke(_make_context(tmp_path), cred_id=credential_id, force=True, quiet=True)  # type: ignore[arg-type]
+
+    revoke_token.assert_called_once()
+    assert revoke_token.call_args.kwargs["refresh_token"] == "refresh-token"
+    with SqliteAuthManager(db_path) as manager:
+        assert manager.get_all_character_ids(credential_id) == {}
 
 
 def test_revoke_specific_characters_delegates_to_manager(
@@ -99,7 +197,7 @@ def test_revoke_specific_characters_delegates_to_manager(
             }
             return {7: "Jane Capsuleer", 9: "John Capsuleer"}
 
-    monkeypatch.setattr(revoke_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     revoke(
         ctx,
@@ -146,7 +244,7 @@ def test_revoke_exits_cleanly_when_confirmation_is_declined(
         ) -> dict[int, str]:
             pytest.fail("revoke_characters should not be called")
 
-    monkeypatch.setattr(revoke_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(revoke_module.typer, "confirm", lambda *args, **kwargs: False)
 
     with pytest.raises(typer.Exit) as exc_info:
@@ -186,7 +284,7 @@ def test_revoke_exits_cleanly_when_manager_returns_no_revocations(
             assert revocation_set == {7}
             return {}
 
-    monkeypatch.setattr(revoke_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     with pytest.raises(typer.Exit) as exc_info:
         revoke(ctx, cred_id=cred_id, character_id=[7], quiet=True, force=True)  # type: ignore[arg-type]
@@ -235,7 +333,7 @@ def test_revoke_all_prompts_then_prints_revoked_characters(
             return {7: "Jane Capsuleer", 9: "John Capsuleer"}
 
     monkeypatch.setattr(revoke_module, "Console", FakeConsole)
-    monkeypatch.setattr(revoke_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
         revoke_module.typer,
         "confirm",
@@ -286,7 +384,7 @@ def test_revoke_selected_characters_prompts_with_selected_names(
             assert revocation_set == {9}
             return {9: "John Capsuleer"}
 
-    monkeypatch.setattr(revoke_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
         revoke_module.typer,
         "confirm",

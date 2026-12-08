@@ -24,8 +24,8 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
   public authorization payloads.
 - `src/pfmsoft/eve_auth_manager/protocols.py`: `AuthManagerProtocol` and
   domain-specific not-found exceptions that define the auth-manager contract.
-- `src/pfmsoft/eve_auth_manager/service.py`: High-level credential management,
-  character authorization with a caller-provided callback, and access-token
+- `src/pfmsoft/eve_auth_manager/service.py`: High-level credential and character
+  management, authorization with a caller-provided callback, and access-token
   payload generation.
 - `src/pfmsoft/eve_auth_manager/sqlite/manager.py`: `SqliteAuthManager`
   implementation. It owns the SQLite connection and HTTP/JWKS resources,
