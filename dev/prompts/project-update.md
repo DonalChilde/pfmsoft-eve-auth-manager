@@ -5,10 +5,35 @@ boundary between reusable application services and the Typer CLI.
 
 ## Status
 
-The baseline is healthy: `137` pytest tests pass, and the SQLite manager already
-implements most storage, refresh, revoke, and lookup operations. The remaining
-work is primarily architectural separation, configuration usability, public API
-consistency, CLI cleanup, dependency API updates, and documentation alignment.
+The initial baseline was 137 passing pytest tests. Repository-wide Ruff lint and
+format checks already reported existing failures. The SQLite manager implements
+most storage, refresh, revoke, and lookup operations.
+
+Work started:
+
+- Added the standalone `--application-directory` option with CLI-over-environment
+  precedence and documented the current configuration.
+- Fixed `authorize` so omitted CLI options no longer override JSON input.
+- Replaced the two deprecated Whenever nanosecond calls and added a warning test.
+- Validation: 146 tests pass with Whenever deprecation warnings treated as errors;
+  changed source files have no Pylance diagnostics. The pre-existing
+  repository-wide Ruff lint and format failures remain.
+
+The public service, CLI renaming and lookup move, database maintenance, remaining
+API review, and broader documentation update are not yet implemented.
+
+Initial API and command inventory:
+
+- `settings.py`: settings resolution and directory initialization.
+- `protocols.py` and `sqlite/manager.py`: credential and character persistence,
+  token refresh/revocation, and access to HTTP/JWKS/OAuth metadata resources.
+- `auth/`: PKCE, callback server, token exchange and validation helpers.
+- `models.py`: credential, character, token, metadata, and payload models.
+- CLI command groups: `credentials` (add/display/remove), `characters`
+  (add/display/refresh/revoke/search), `util` (reset); standalone commands
+  `authorize` and `version`.
+- Character authorization, name lookup, payload creation, and reset still
+  contain orchestration in CLI modules and need public API counterparts.
 
 The downstream ecosystem is owned by the same project maintainers. This refactor
 does not need backward-compatible aliases or shims. Prefer complete, consistent
@@ -23,16 +48,13 @@ Key findings:
   CLI rather than a reusable public service.
 - The standalone CLI owns settings initialization. Embedded Typer applications
   must initialize and inject settings manually.
-- The top-level CLI currently has no application-directory option.
-- Settings support `application_directory`, but the README describes obsolete
-  environment and database names.
+- Settings support `application_directory`, including the standalone option.
 - `credentials display` and `characters display` use `display` where `list`
   would be more consistent for summaries.
 - The README is inconsistent with the package name and requires Python `3.14`,
   while `pyproject.toml` requires Python `3.15`.
 - API imports in the README use incorrect legacy module paths.
-- Whenever `0.11` emits a `WheneverDeprecationWarning` for
-  `timestamp_nanos()`. It should be replaced with
+- Whenever `0.11` deprecates `timestamp_nanos()`; project calls now use
   `timestamp(unit="nanosecond")`. Search for deprecated APIs again after
   dependency updates; do not replace APIs solely based on similarity.
 
@@ -288,7 +310,8 @@ SQLite maintenance should be optional and user-triggered.
 - Do not schedule automatic maintenance. The database has low traffic and small
   expected cardinality, so startup/shutdown vacuum overhead is not justified.
 - Document when vacuum is useful: after removing many credentials or characters,
-  after a reset, or when a user suspects disk-space growth.
+  or when a user suspects disk-space growth. A reset recreates the database and
+  does not require vacuum.
 - Consider `PRAGMA optimize`/`ANALYZE` separately only if query plans or
   measured performance indicate a need. It is not an acceptance requirement for
   this refactor.

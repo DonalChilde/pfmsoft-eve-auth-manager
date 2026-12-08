@@ -26,13 +26,6 @@ class _ParsedArgs(TypedDict):
     min_seconds: NotRequired[int]
 
 
-class _CliArgs(TypedDict):
-    cred_id: UUID | None
-    cred_name: str | None
-    character_id: int | None
-    min_seconds: int | None
-
-
 class _Arguments(TypedDict):
     cred_id: UUID | None
     cred_name: str | None
@@ -87,13 +80,13 @@ def authorize(
         typer.Option("--character-id", help="ID of the character to authorize"),
     ] = None,
     min_seconds: Annotated[
-        int,
+        int | None,
         typer.Option(
             "--min-seconds",
             help="Minimum number of seconds remaining on the access token before it will "
-            "be refreshed.",
+            "be refreshed. Defaults to 300 when not provided in JSON.",
         ),
-    ] = 300,
+    ] = None,
     indent: Annotated[
         int | None,
         typer.Option(
@@ -172,15 +165,20 @@ def authorize(
             parsed_arguments = ParsedArgsRoot.model_validate_json(
                 json_args.read_text(), extra="ignore"
             ).root
-    cli_args: _CliArgs = {
-        "cred_id": cred_id,
-        "cred_name": cred_name,
-        "character_id": character_id,
-        "min_seconds": min_seconds,
+    combined: dict[str, object] = {
+        "cred_id": None,
+        "cred_name": None,
+        "min_seconds": 300,
+        **parsed_arguments,
     }
-    # combine the CLI args with the JSON args, with CLI args taking precedence
-    combined: _Arguments = parsed_arguments | cli_args  # type: ignore
-    # Validate the combined arguments and ensure all required fields are present
+    if cred_id is not None:
+        combined["cred_id"] = cred_id
+    if cred_name is not None:
+        combined["cred_name"] = cred_name
+    if character_id is not None:
+        combined["character_id"] = character_id
+    if min_seconds is not None:
+        combined["min_seconds"] = min_seconds
     arguments = ArgumentsRoot.model_validate(combined).root
     if arguments["cred_id"] is None and arguments["cred_name"] is None:
         raise typer.BadParameter(

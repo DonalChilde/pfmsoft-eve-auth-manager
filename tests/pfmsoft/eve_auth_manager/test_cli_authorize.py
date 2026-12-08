@@ -3,12 +3,15 @@
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Self
 from uuid import UUID
 
 import pytest
 import typer
+from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.authorize as authorize_module
+import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 from pfmsoft.eve_auth_manager.cli.authorize import authorize
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
@@ -48,6 +51,111 @@ def test_authorize_requires_credential_selector(tmp_path: Path) -> None:
 
     with pytest.raises(typer.BadParameter, match="Either --cred-id or --cred-name"):
         authorize(ctx, character_id=42, quiet=True)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("cli_options", "expected_name", "expected_character", "expected_seconds"),
+    [
+        ({}, "json-credential", 42, 120),
+        (
+            {"cred_name": "cli-credential", "character_id": 84, "min_seconds": 0},
+            "cli-credential",
+            84,
+            0,
+        ),
+    ],
+)
+def test_authorize_combines_json_with_explicit_cli_options(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    cli_options: dict[str, object],
+    expected_name: str,
+    expected_character: int,
+    expected_seconds: int,
+) -> None:
+    """Unspecified options preserve JSON values; explicit options override them."""
+    cred_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    calls: dict[str, object] = {}
+
+    class FakeManager:
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+            pass
+
+        def get_credential(
+            self, *, cred_id: UUID | None, cred_name: str | None
+        ) -> object:
+            calls["name"] = cred_name
+            return SimpleNamespace(cred_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
+
+        def refresh_character(
+            self, *, cred_id: UUID, character_id: int, min_seconds: int
+        ) -> AuthorizedCharacter:
+            calls["character"] = character_id
+            calls["seconds"] = min_seconds
+            return _make_character(cred_id=cred_id, character_id=character_id)
+
+    path = tmp_path / "input.json"
+    path.write_text(
+        json.dumps(
+            {"cred_name": "json-credential", "character_id": 42, "min_seconds": 120}
+        )
+    )
+    monkeypatch.setattr(
+        authorize_module, "SqliteAuthManager", lambda path: FakeManager()
+    )
+    authorize(_make_context(tmp_path), json_args=path, **cli_options)  # type: ignore[arg-type]
+
+    assert calls == {
+        "name": expected_name,
+        "character": expected_character,
+        "seconds": expected_seconds,
+    }
+    assert json.loads(capsys.readouterr().out)["cred_id"] == str(cred_id)
+
+
+def test_authorize_cli_uses_json_fields_and_default_lifetime(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The CLI accepts JSON fields without overriding them with option defaults."""
+    cred_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    calls: dict[str, object] = {}
+
+    class FakeManager:
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+            pass
+
+        def get_credential(
+            self, *, cred_id: UUID | None, cred_name: str | None
+        ) -> object:
+            calls["name"] = cred_name
+            return SimpleNamespace(cred_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
+
+        def refresh_character(
+            self, *, cred_id: UUID, character_id: int, min_seconds: int
+        ) -> AuthorizedCharacter:
+            calls["seconds"] = min_seconds
+            return _make_character(cred_id=cred_id, character_id=character_id)
+
+    monkeypatch.setattr(
+        authorize_module, "SqliteAuthManager", lambda path: FakeManager()
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    result = CliRunner().invoke(
+        main_typer.app,
+        ["--application-directory", str(tmp_path), "authorize", "--from", "-"],
+        input='{"cred_name":"json-credential","character_id":42}',
+    )
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["cred_id"] == str(cred_id)
+    assert calls == {"name": "json-credential", "seconds": 300}
 
 
 def test_authorize_prints_authorized_json_to_stdout(
@@ -176,7 +284,10 @@ def test_authorize_reads_json_from_stdin_when_requested(
 
     payload = json.loads(capsys.readouterr().out)
 
-    assert calls["get_credential"] == {"cred_id": cred_id, "cred_name": None}
+    assert calls["get_credential"] == {
+        "cred_id": cred_id,
+        "cred_name": "stdin-credential",
+    }
     assert calls["refresh_character"] == {
         "cred_id": cred_id,
         "character_id": 84,
@@ -245,7 +356,10 @@ def test_authorize_writes_authorized_json_to_file(
 
     payload = json.loads(output_path.read_text(encoding="utf-8"))
 
-    assert calls["get_credential"] == {"cred_id": cred_id, "cred_name": None}
+    assert calls["get_credential"] == {
+        "cred_id": cred_id,
+        "cred_name": "file-credential",
+    }
     assert calls["refresh_character"] == {
         "cred_id": cred_id,
         "character_id": 7,

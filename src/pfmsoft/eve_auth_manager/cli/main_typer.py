@@ -12,6 +12,8 @@ Notes:
 
 import logging
 from dataclasses import asdict
+from pathlib import Path
+from typing import Annotated
 
 import typer
 
@@ -26,18 +28,33 @@ from .version import app as version_app
 logger = logging.getLogger(__name__)
 
 
-def default_options(ctx: typer.Context) -> None:
+def default_options(
+    ctx: typer.Context,
+    application_directory: Annotated[
+        Path | None,
+        typer.Option(
+            "--application-directory",
+            help="Application directory for the database and logs.",
+        ),
+    ] = None,
+) -> None:
     """Initialize settings and logging for standalone CLI execution.
 
     Args:
         ctx: Typer command context used to store shared application settings
             for downstream subcommands.
+        application_directory: Override the configured application directory.
 
     Notes:
         The resolved EveAuthManagerSettings object is stored in ctx.obj under
         the SETTINGS_KEY key.
     """
-    settings = get_settings()
+    try:
+        settings = get_settings(application_directory)
+    except ValueError as exc:
+        raise typer.BadParameter(
+            str(exc), param_hint="--application-directory"
+        ) from exc
     setup_logging(log_dir=settings.logging_directory)
     ctx.obj = {SETTINGS_KEY: settings}
     logger.info(

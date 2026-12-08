@@ -40,6 +40,9 @@ _Overview of the changes_
 
 ### Added
 
+- Add `--application-directory` to select the database and log directory for a
+  standalone CLI invocation.
+
 ### Changed
 
 ### Deprecated
@@ -47,6 +50,9 @@ _Overview of the changes_
 ### Removed
 
 ### Fixed
+
+- Preserve JSON input values for `authorize` when the corresponding CLI options
+  are omitted.
 
 ### Security
 

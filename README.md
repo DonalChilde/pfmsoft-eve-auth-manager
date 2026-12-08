@@ -68,16 +68,26 @@ eve-auth --help
 
 ## Configuration
 
-Settings are loaded from environment variables prefixed with
-`ESI_AUTH_MANAGER_`.
+The application directory determines the SQLite database and log locations.
+By default, it is the platform-specific application data directory. The database
+is named `eve_auth_manager.sqlite`, and logs are stored in its `logs` directory.
 
-Supported settings:
+Set the directory for one command with an environment variable:
 
-- `ESI_AUTH_MANAGER_AUTH_DB_PATH`: Path to the SQLite auth database file.
+```bash
+PFMSOFT_EVE_AUTH_MANAGER_APPLICATION_DIRECTORY=/tmp/eve-auth uv run eve-auth version
+```
 
-By default, the auth database is created in the platform-specific application
-data directory as `auth_manager.db`. Log files are written in a sibling
-`logs` directory.
+Or specify the top-level option before the command:
+
+```bash
+uv run eve-auth --application-directory /tmp/eve-auth version
+```
+
+The option overrides the environment variable, which overrides `.env.dev` and
+`.env` settings, followed by the platform default. Paths are expanded and
+resolved; directories are created as needed. Embedded applications supply
+settings through their Typer context instead of using the standalone option.
 
 ## CLI Overview
 
