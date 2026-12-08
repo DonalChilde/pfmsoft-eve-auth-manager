@@ -18,12 +18,14 @@ Work started:
 - Moved name lookup to `util name-lookup` and extracted a public, typed
   `name_lookup.lookup_names` API. Results, including empty results, are JSON on
   stdout. The high-level application service remains to be designed.
-- Validation: 157 tests pass with Whenever deprecation warnings treated as errors;
+- Added explicit `util check` and `util vacuum` commands with Python operations
+  for existing SQLite databases, without OAuth initialization.
+- Validation: 168 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance diagnostics. The pre-existing
   repository-wide Ruff lint and format failures remain.
 
-The high-level public service, remaining CLI renaming, database maintenance, API
-review, and broader documentation update are not yet implemented.
+The high-level public service, remaining CLI renaming, API review, and broader
+documentation update are not yet implemented.
 
 Initial API and command inventory:
 
@@ -33,9 +35,10 @@ Initial API and command inventory:
 - `auth/`: PKCE, callback server, token exchange and validation helpers.
 - `models.py`: credential, character, token, metadata, and payload models.
 - `name_lookup.py`: typed ESI entity lookup independent of the CLI and database.
+- `sqlite/maintenance.py`: database integrity checking and vacuum operations.
 - CLI command groups: `credentials` (add/display/remove), `characters`
-  (add/display/refresh/revoke), `util` (name-lookup/reset); standalone
-  commands `authorize` and `version`.
+  (add/display/refresh/revoke), `util` (check/name-lookup/reset/vacuum);
+  standalone commands `authorize` and `version`.
 - Character authorization, payload creation, and reset still
   contain orchestration in CLI modules and need public API counterparts.
 

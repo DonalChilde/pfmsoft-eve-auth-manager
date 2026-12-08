@@ -43,6 +43,8 @@ _Overview of the changes_
 - Add `--application-directory` to select the database and log directory for a
   standalone CLI invocation.
 - Add `lookup_names` for programmatic EVE entity name lookup.
+- Add `util check` and `util vacuum`, with matching Python functions, for
+  explicit SQLite integrity checks and space reclamation.
 
 ### Changed
 

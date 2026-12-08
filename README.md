@@ -387,7 +387,40 @@ entities = lookup_names(["Tritanium", "Jane Capsuleer"])
 print(entities)
 ```
 
-### 14. Reset the auth database
+### 14. Maintain the auth database
+
+Check SQLite structural integrity:
+
+```bash
+uv run eve-auth util check
+```
+
+The command prints `ok` for a healthy database and reports errors with a
+nonzero exit status. SQLite's integrity check does not check foreign-key
+violations or validate the application schema.
+
+Reclaim unused database pages after substantial deletions:
+
+```bash
+uv run eve-auth util vacuum
+```
+
+Both commands require an existing database and work without contacting EVE SSO.
+Vacuum is never automatic; it can require additional disk space and may fail if
+the database is busy. It is not a substitute for backups or secure deletion.
+The same operations are available in Python:
+
+```python
+from pathlib import Path
+
+from pfmsoft.eve_auth_manager.sqlite.maintenance import check_database, vacuum_database
+
+database = Path("/path/to/eve_auth_manager.sqlite")
+print(check_database(database))  # ["ok"] when SQLite reports no integrity errors
+vacuum_database(database)
+```
+
+### 15. Reset the auth database
 
 ```bash
 uv run eve-auth util reset --force
