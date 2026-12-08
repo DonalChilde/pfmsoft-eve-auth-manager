@@ -38,7 +38,9 @@ Work started:
   documented migration without aliases. Authorization output still uses `cred_id`.
 - Standardized character selectors to `--character-id` for add, list, and refresh,
   retaining all-character behavior when the optional selector is omitted.
-- Validation: 222 tests pass with Whenever deprecation warnings treated as errors;
+- Added lazy package-level exports for public operations, models, and exceptions,
+  and updated API examples to use the package namespace.
+- Validation: 233 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 

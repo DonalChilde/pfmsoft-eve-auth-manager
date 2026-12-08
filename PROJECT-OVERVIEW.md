@@ -19,6 +19,8 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 ## Architecture and Key Files
 
 - `src/pfmsoft/eve_auth_manager/`: Main Python package.
+- `src/pfmsoft/eve_auth_manager/__init__.py`: Lazy package-level exports for
+  the public service, settings, models, exceptions, and utilities.
 - `src/pfmsoft/eve_auth_manager/models.py`: Typed dataclass and `TypedDict`
   models for credentials, OAuth tokens, authorized characters, metadata, and
   public authorization payloads.

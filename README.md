@@ -400,7 +400,7 @@ to replace an existing file, or `--quiet` to suppress progress messages.
 The same lookup is available from Python without opening an auth database:
 
 ```python
-from pfmsoft.eve_auth_manager.name_lookup import lookup_names
+from pfmsoft.eve_auth_manager import lookup_names
 
 entities = lookup_names(["Tritanium", "Jane Capsuleer"])
 print(entities)
@@ -432,7 +432,7 @@ The same operations are available in Python:
 ```python
 from pathlib import Path
 
-from pfmsoft.eve_auth_manager.sqlite.maintenance import check_database, vacuum_database
+from pfmsoft.eve_auth_manager import check_database, vacuum_database
 
 database = Path("/path/to/eve_auth_manager.sqlite")
 print(check_database(database))  # ["ok"] when SQLite reports no integrity errors
@@ -455,12 +455,18 @@ Omit `--force` to confirm interactively. The same destructive operation is
 available to Python callers, who are responsible for confirmation:
 
 ```python
-from pfmsoft.eve_auth_manager.sqlite.maintenance import reset_database
+from pfmsoft.eve_auth_manager import reset_database
 
 reset_database("/path/to/eve_auth_manager.sqlite")
 ```
 
 ## Using the API
+
+The canonical Python imports come from `pfmsoft.eve_auth_manager`. The package
+exports the service and its result types, settings and `get_settings`, the
+SQLite manager and protocol, domain models and exceptions, name lookup, and
+SQLite maintenance functions. OAuth callback helpers remain in the `auth`
+modules.
 
 Use the application service to authorize a character with a stored credential.
 The callback must verify the returned OAuth state before returning the code;
@@ -469,11 +475,10 @@ the provided callback-server helper performs that verification.
 ```python
 import webbrowser
 
+from pfmsoft.eve_auth_manager import EveAuthManager, get_settings
 from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
     start_web_server_and_listen_for_code,
 )
-from pfmsoft.eve_auth_manager.service import EveAuthManager
-from pfmsoft.eve_auth_manager.settings import get_settings
 
 
 def receive_code(url: str, callback_url: str, expected_state: str) -> str:
@@ -497,8 +502,7 @@ print(result.character_name)
 For an already-authorized character, retrieve an access-token payload directly:
 
 ```python
-from pfmsoft.eve_auth_manager.service import EveAuthManager
-from pfmsoft.eve_auth_manager.settings import get_settings
+from pfmsoft.eve_auth_manager import EveAuthManager, get_settings
 
 with EveAuthManager(get_settings().authorization_database_path) as manager:
     payload = manager.get_authorization_payload(
@@ -514,8 +518,7 @@ precedence when both credential selectors are provided.
 The service also supports credential management:
 
 ```python
-from pfmsoft.eve_auth_manager.service import EveAuthManager
-from pfmsoft.eve_auth_manager.settings import get_settings
+from pfmsoft.eve_auth_manager import EveAuthManager, get_settings
 
 with EveAuthManager(get_settings().authorization_database_path) as manager:
     credentials = manager.list_credentials()
@@ -553,8 +556,7 @@ Other programmatic operations are available through the SQLite-backed auth
 manager after credentials and characters have been added:
 
 ```python
-from pfmsoft.eve_auth_manager.settings import get_settings
-from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager import SqliteAuthManager, get_settings
 
 db_path = get_settings().authorization_database_path
 

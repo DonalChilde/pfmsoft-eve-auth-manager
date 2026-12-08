@@ -55,6 +55,8 @@ _Overview of the changes_
   character authorizations.
 - Add `reset_database` for programmatic deletion and recreation of the auth
   database.
+- Expose the service, settings, managers, domain types and exceptions, lookup,
+  and maintenance operations from the `pfmsoft.eve_auth_manager` namespace.
 
 ### Changed
 

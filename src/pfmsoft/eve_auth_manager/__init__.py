@@ -1,6 +1,58 @@
 """The Authentication Manager module."""
 
+from importlib import import_module
 from importlib.metadata import version
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
+        DecodeTokenError,
+        NewTokenRequestError,
+        TokenRefreshError,
+        TokenRevocationError,
+        TokenValidationError,
+    )
+    from pfmsoft.eve_auth_manager.models import (
+        AuthCredential,
+        AuthorizedCharacter,
+        AuthorizedDict,
+        EsiAppCredential,
+        OAuthMetadataTD,
+        OAuthMetadataTimestamped,
+        OauthToken,
+        ValidatedToken,
+    )
+    from pfmsoft.eve_auth_manager.name_lookup import (
+        NameLookupEntity,
+        NameLookupResult,
+        lookup_names,
+    )
+    from pfmsoft.eve_auth_manager.protocols import (
+        AuthManagerError,
+        AuthManagerProtocol,
+        CharacterNotFoundError,
+        CharactersNotFoundError,
+        CredentialNotFoundError,
+    )
+    from pfmsoft.eve_auth_manager.service import (
+        AuthorizationCodeNotReceivedError,
+        CharacterAuthorizationResult,
+        CharacterIdentity,
+        CharacterIdentityMismatchError,
+        CredentialIdentity,
+        EveAuthManager,
+    )
+    from pfmsoft.eve_auth_manager.settings import (
+        EveAuthManagerSettings,
+        EveAuthManagerSettingsPydantic,
+        get_settings,
+    )
+    from pfmsoft.eve_auth_manager.sqlite.maintenance import (
+        check_database,
+        reset_database,
+        vacuum_database,
+    )
+    from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
 
 __project_namespace__ = "pfmsoft"
 __author__ = "Chad Lowe"
@@ -11,3 +63,96 @@ __description__ = "CLI and API helpers for acquiring, storing, and refreshing EV
 __release__ = __version__
 __url__ = "https://github.com/DonalChilde/pfmsoft-eve-auth-manager"
 __license__ = "MIT"
+
+_EXPORT_MODULES: dict[str, tuple[str, ...]] = {
+    "auth.oauth_tokens": (
+        "DecodeTokenError",
+        "NewTokenRequestError",
+        "TokenRefreshError",
+        "TokenRevocationError",
+        "TokenValidationError",
+    ),
+    "models": (
+        "AuthCredential",
+        "AuthorizedCharacter",
+        "AuthorizedDict",
+        "EsiAppCredential",
+        "OAuthMetadataTD",
+        "OAuthMetadataTimestamped",
+        "OauthToken",
+        "ValidatedToken",
+    ),
+    "name_lookup": ("NameLookupEntity", "NameLookupResult", "lookup_names"),
+    "protocols": (
+        "AuthManagerError",
+        "AuthManagerProtocol",
+        "CharacterNotFoundError",
+        "CharactersNotFoundError",
+        "CredentialNotFoundError",
+    ),
+    "service": (
+        "AuthorizationCodeNotReceivedError",
+        "CharacterAuthorizationResult",
+        "CharacterIdentity",
+        "CharacterIdentityMismatchError",
+        "CredentialIdentity",
+        "EveAuthManager",
+    ),
+    "settings": (
+        "EveAuthManagerSettings",
+        "EveAuthManagerSettingsPydantic",
+        "get_settings",
+    ),
+    "sqlite.maintenance": ("check_database", "reset_database", "vacuum_database"),
+    "sqlite.manager": ("SqliteAuthManager",),
+}
+_EXPORTS = {name: module for module, names in _EXPORT_MODULES.items() for name in names}
+__all__ = [
+    "AuthCredential",
+    "AuthManagerError",
+    "AuthManagerProtocol",
+    "AuthorizationCodeNotReceivedError",
+    "AuthorizedCharacter",
+    "AuthorizedDict",
+    "CharacterAuthorizationResult",
+    "CharacterIdentity",
+    "CharacterIdentityMismatchError",
+    "CharacterNotFoundError",
+    "CharactersNotFoundError",
+    "CredentialIdentity",
+    "CredentialNotFoundError",
+    "DecodeTokenError",
+    "EsiAppCredential",
+    "EveAuthManager",
+    "EveAuthManagerSettings",
+    "EveAuthManagerSettingsPydantic",
+    "NameLookupEntity",
+    "NameLookupResult",
+    "NewTokenRequestError",
+    "OAuthMetadataTD",
+    "OAuthMetadataTimestamped",
+    "OauthToken",
+    "SqliteAuthManager",
+    "TokenRefreshError",
+    "TokenRevocationError",
+    "TokenValidationError",
+    "ValidatedToken",
+    "check_database",
+    "get_settings",
+    "lookup_names",
+    "reset_database",
+    "vacuum_database",
+]
+
+
+def __getattr__(name: str) -> object:
+    """Load public API objects only when requested."""
+    module = _EXPORTS.get(name)
+    if module is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    return getattr(import_module(f".{module}", __name__), name)
+
+
+def __dir__() -> list[str]:
+    """Include lazy public exports in module introspection."""
+    return sorted(set(globals()) | set(__all__))
