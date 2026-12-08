@@ -1,0 +1,136 @@
+"""Public application operations for managing EVE authorization."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from types import TracebackType
+from uuid import UUID
+
+from pfmsoft.eve_auth_manager.auth import token_tools
+from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
+    generate_request_params,
+)
+from pfmsoft.eve_auth_manager.protocols import AuthManagerError
+from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+
+
+class AuthorizationCodeNotReceivedError(AuthManagerError):
+    """Raised when an authorization callback returns no code."""
+
+
+class CharacterIdentityMismatchError(AuthManagerError):
+    """Raised when the validated token belongs to a different character."""
+
+
+@dataclass(slots=True, frozen=True, kw_only=True)
+class CharacterAuthorizationResult:
+    """Identity and outcome of a character authorization."""
+
+    credential_id: UUID
+    character_id: int
+    character_name: str
+    already_authorized: bool
+
+
+class EveAuthManager:
+    """High-level authorization service owning a SQLite auth manager."""
+
+    def __init__(self, database_path: str | Path) -> None:
+        """Create a service for the given SQLite database path."""
+        self._manager = SqliteAuthManager(database_path)
+
+    def __enter__(self) -> EveAuthManager:
+        """Open the database and OAuth resources."""
+        self._manager.__enter__()
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        """Close the database and OAuth resources."""
+        self._manager.__exit__(exc_type, exc_value, traceback)
+
+    def authorize_character(
+        self,
+        *,
+        character_id: int,
+        get_authorization_code: Callable[[str, str, str], str],
+        credential_id: UUID | None = None,
+        credential_name: str | None = None,
+    ) -> CharacterAuthorizationResult:
+        """Authorize and persist a character with a caller-provided code callback.
+
+        Args:
+            character_id: Expected character ID from the validated token.
+            get_authorization_code: Called with the authorization URL, registered
+                callback URL, and expected OAuth state; returns an authorization code.
+                The caller is responsible for validating the callback state.
+            credential_id: Credential ID, taking precedence over credential_name.
+            credential_name: Credential name when credential_id is not provided.
+
+        Returns:
+            Character identity and whether it was already authorized.
+
+        Raises:
+            ValueError: If no credential selector is provided.
+            AuthorizationCodeNotReceivedError: If the callback returns no code.
+            CharacterIdentityMismatchError: If the token identifies another character.
+        """
+        if credential_id is None and credential_name is None:
+            raise ValueError("A credential ID or name is required.")
+        if credential_id is not None:
+            credential = self._manager.get_credential(cred_id=credential_id)
+        else:
+            credential = self._manager.get_credential(cred_name=credential_name)
+
+        existing = self._manager.get_all_character_ids(credential.cred_id)
+        if character_id in existing:
+            return CharacterAuthorizationResult(
+                credential_id=credential.cred_id,
+                character_id=character_id,
+                character_name=existing[character_id],
+                already_authorized=True,
+            )
+
+        metadata = self._manager.oauth_metadata
+        request = generate_request_params(
+            client_id=credential.clientId,
+            callback_url=credential.callbackUrl,
+            authorization_endpoint=metadata.authorization_endpoint,
+            scopes=credential.scopes,
+        )
+        code = get_authorization_code(
+            request.redirect_url, credential.callbackUrl, request.state
+        )
+        if not code:
+            raise AuthorizationCodeNotReceivedError("No authorization code received.")
+        token = token_tools.request_new_token(
+            session=self._manager.session,
+            client_id=credential.clientId,
+            authorization_code=code,
+            code_verifier=request.code_verifier,
+            oauth_metadata=metadata,
+        )
+        validated = token_tools.validate_token(
+            access_token=token.access_token,
+            jwks_client=self._manager.jwks_client,
+            oauth_metadata=metadata,
+        )
+        character = token_tools.create_character_token(
+            cred_id=credential.cred_id, oauth_token=token, validated_token=validated
+        )
+        if character.character_id != character_id:
+            raise CharacterIdentityMismatchError(
+                f"Received token for character ID {character.character_id}, "
+                f"but expected {character_id}."
+            )
+        self._manager.add_character(cred_id=credential.cred_id, character=character)
+        return CharacterAuthorizationResult(
+            credential_id=credential.cred_id,
+            character_id=character.character_id,
+            character_name=character.character_name,
+            already_authorized=False,
+        )

@@ -1,6 +1,7 @@
 """Tests for the SQLite-backed auth manager."""
 
 # pyright: standard
+import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID, uuid5
@@ -174,6 +175,35 @@ def test_manager_enter_fetches_and_caches_oauth_metadata(
         assert second.oauth_metadata.metadata == _metadata_payload()
     finally:
         second.__exit__(None, None, None)
+
+
+def test_manager_closes_resources_when_enter_fails(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A failed metadata fetch does not leave the database or HTTP client open."""
+    db_path = tmp_path / "auth.db"
+    connection = create_read_write_connection(
+        db_path, init_sql=load_table_definitions()
+    )
+    closed: list[bool] = []
+    session = SimpleNamespace(close=lambda: closed.append(True))
+    manager = SqliteAuthManager(db_path)
+    monkeypatch.setattr(
+        manager_module,
+        "create_read_write_connection",
+        lambda *args, **kwargs: connection,
+    )
+    monkeypatch.setattr(manager_module, "config_http_client", lambda: session)
+
+    def fail_metadata() -> None:
+        raise RuntimeError("metadata unavailable")
+
+    monkeypatch.setattr(manager, "_ensure_oauth_metadata", fail_metadata)
+    with pytest.raises(RuntimeError, match="metadata unavailable"):
+        manager.__enter__()
+    assert closed == [True]
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        connection.execute("SELECT 1")
 
 
 def test_manager_refreshes_stale_cached_oauth_metadata(

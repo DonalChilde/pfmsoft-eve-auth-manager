@@ -17,15 +17,18 @@ Work started:
 - Replaced the two deprecated Whenever nanosecond calls and added a warning test.
 - Moved name lookup to `util name-lookup` and extracted a public, typed
   `name_lookup.lookup_names` API. Results, including empty results, are JSON on
-  stdout. The high-level application service remains to be designed.
+  stdout.
 - Added explicit `util check` and `util vacuum` commands with Python operations
   for existing SQLite databases, without OAuth initialization.
-- Validation: 168 tests pass with Whenever deprecation warnings treated as errors;
-  changed source files have no Pylance diagnostics. The pre-existing
+- Added `EveAuthManager.authorize_character` and routed `characters add` through
+  it. The service owns the SQLite manager context and uses a caller-provided
+  authorization-code callback; the callback must verify OAuth state.
+- Validation: 176 tests pass with Whenever deprecation warnings treated as errors;
+  changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 
-The high-level public service, remaining CLI renaming, API review, and broader
-documentation update are not yet implemented.
+The remaining high-level service operations, CLI renaming, API review, and
+broader documentation update are not yet implemented.
 
 Initial API and command inventory:
 
@@ -36,11 +39,12 @@ Initial API and command inventory:
 - `models.py`: credential, character, token, metadata, and payload models.
 - `name_lookup.py`: typed ESI entity lookup independent of the CLI and database.
 - `sqlite/maintenance.py`: database integrity checking and vacuum operations.
+- `service.py`: high-level character authorization with an explicit caller callback.
 - CLI command groups: `credentials` (add/display/remove), `characters`
   (add/display/refresh/revoke), `util` (check/name-lookup/reset/vacuum);
   standalone commands `authorize` and `version`.
-- Character authorization, payload creation, and reset still
-  contain orchestration in CLI modules and need public API counterparts.
+- Payload creation and reset still contain orchestration in CLI modules and need
+  public API counterparts.
 
 The downstream ecosystem is owned by the same project maintainers. This refactor
 does not need backward-compatible aliases or shims. Prefer complete, consistent
@@ -52,7 +56,7 @@ Key findings:
 - The SQLite manager is the closest existing public API, but it requires context
   manager setup and exposes resource properties as well as domain operations.
 - Character authorization and browser/callback handling are implemented in the
-  CLI rather than a reusable public service.
+  public service and CLI respectively.
 - The standalone CLI owns settings initialization. Embedded Typer applications
   must initialize and inject settings manually.
 - Settings support `application_directory`, including the standalone option.
@@ -421,6 +425,9 @@ The following scope decisions are approved:
 7. Coordination with downstream pfmsoft projects is required before release.
 8. Entity exact-name lookup belongs under `util name-lookup`, not under
    `characters`, because ESI can return all supported universe entity types.
+9. Character authorization is a single service operation with a caller-provided
+   authorization-code callback.
+10. `EveAuthManager` owns and closes its underlying SQLite manager resources.
 
 The remaining implementation details should follow the architecture and phases
 above unless repository evidence requires a documented correction.

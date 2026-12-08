@@ -428,16 +428,46 @@ uv run eve-auth util reset --force
 
 ## Using the API
 
-Most programmatic operations are available through the SQLite-backed auth
-manager after credentials and characters have been added.
+Use the application service to authorize a character with a stored credential.
+The callback must verify the returned OAuth state before returning the code;
+the provided callback-server helper performs that verification.
 
 ```python
-from pathlib import Path
+import webbrowser
 
-from eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
+    start_web_server_and_listen_for_code,
+)
+from pfmsoft.eve_auth_manager.service import EveAuthManager
+from pfmsoft.eve_auth_manager.settings import get_settings
 
 
-db_path = Path("./auth_manager.db")
+def receive_code(url: str, callback_url: str, expected_state: str) -> str:
+    if not webbrowser.open(url):
+        print(f"Visit: {url}")
+    return start_web_server_and_listen_for_code(
+        redirect_url=callback_url, expected_state=expected_state, timeout_seconds=120
+    )
+
+
+settings = get_settings()
+with EveAuthManager(settings.authorization_database_path) as manager:
+    result = manager.authorize_character(
+        credential_name="my-app",
+        character_id=123456789,
+        get_authorization_code=receive_code,
+    )
+print(result.character_name)
+```
+
+Other programmatic operations are available through the SQLite-backed auth
+manager after credentials and characters have been added:
+
+```python
+from pfmsoft.eve_auth_manager.settings import get_settings
+from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+
+db_path = get_settings().authorization_database_path
 
 with SqliteAuthManager(db_path) as auth_manager:
     credential = auth_manager.get_credential(cred_name="my-app")

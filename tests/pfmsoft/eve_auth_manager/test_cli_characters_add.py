@@ -8,6 +8,7 @@ import pytest
 import typer
 
 import pfmsoft.eve_auth_manager.cli.characters.add as add_module
+import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli.characters.add import add
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
@@ -84,17 +85,14 @@ def test_add_exits_cleanly_when_character_is_already_authorized(
             assert credential_id == cred_id
             return {77: "Jane Capsuleer"}
 
-    monkeypatch.setattr(add_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
-        add_module,
+        service_module,
         "generate_request_params",
         lambda **kwargs: pytest.fail("generate_request_params should not be called"),
     )
 
-    with pytest.raises(typer.Exit) as exc_info:
-        add(ctx, 77, cred_id=cred_id, quiet=True)  # type: ignore[arg-type]
-
-    assert exc_info.value.exit_code == 0
+    add(ctx, 77, cred_id=cred_id, quiet=True)  # type: ignore[arg-type]
 
 
 def test_add_completes_successful_authorization_flow(
@@ -159,9 +157,9 @@ def test_add_completes_successful_authorization_flow(
     )
     character_token = _make_character(cred_id=cred_id, character_id=42)
 
-    monkeypatch.setattr(add_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
-        add_module,
+        service_module,
         "generate_request_params",
         lambda **kwargs: (
             calls.__setitem__("request_params_kwargs", kwargs) or request_params
@@ -173,21 +171,21 @@ def test_add_completes_successful_authorization_flow(
         lambda **kwargs: calls.__setitem__("listen_kwargs", kwargs) or "auth-code",
     )
     monkeypatch.setattr(
-        add_module.token_tools,
+        service_module.token_tools,
         "request_new_token",
         lambda **kwargs: (
             calls.__setitem__("request_new_token_kwargs", kwargs) or oauth_token
         ),
     )
     monkeypatch.setattr(
-        add_module.token_tools,
+        service_module.token_tools,
         "validate_token",
         lambda **kwargs: (
             calls.__setitem__("validate_token_kwargs", kwargs) or validated_token
         ),
     )
     monkeypatch.setattr(
-        add_module.token_tools,
+        service_module.token_tools,
         "create_character_token",
         lambda **kwargs: (
             calls.__setitem__("create_character_token_kwargs", kwargs)
@@ -279,9 +277,9 @@ def test_add_exits_when_authorization_code_is_not_received(
         code_verifier="verifier-value",
     )
 
-    monkeypatch.setattr(add_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
-        add_module, "generate_request_params", lambda **kwargs: request_params
+        service_module, "generate_request_params", lambda **kwargs: request_params
     )
     monkeypatch.setattr(
         add_module,
@@ -289,7 +287,7 @@ def test_add_exits_when_authorization_code_is_not_received(
         lambda **kwargs: None,
     )
     monkeypatch.setattr(
-        add_module.token_tools,
+        service_module.token_tools,
         "request_new_token",
         lambda **kwargs: pytest.fail("request_new_token should not be called"),
     )
@@ -355,9 +353,9 @@ def test_add_exits_when_validated_character_does_not_match_request(
     )
     mismatched_character = _make_character(cred_id=cred_id, character_id=999)
 
-    monkeypatch.setattr(add_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
-        add_module, "generate_request_params", lambda **kwargs: request_params
+        service_module, "generate_request_params", lambda **kwargs: request_params
     )
     monkeypatch.setattr(
         add_module,
@@ -365,19 +363,19 @@ def test_add_exits_when_validated_character_does_not_match_request(
         lambda **kwargs: "auth-code",
     )
     monkeypatch.setattr(
-        add_module.token_tools,
+        service_module.token_tools,
         "request_new_token",
         lambda **kwargs: oauth_token,
     )
     monkeypatch.setattr(
-        add_module.token_tools,
+        service_module.token_tools,
         "validate_token",
         lambda **kwargs: SimpleNamespace(
             character_id=999, character_name="Other Character"
         ),
     )
     monkeypatch.setattr(
-        add_module.token_tools,
+        service_module.token_tools,
         "create_character_token",
         lambda **kwargs: mismatched_character,
     )
@@ -473,12 +471,12 @@ def test_add_browser_auto_open_reports_result(
             )
 
     monkeypatch.setattr(add_module, "Console", FakeConsole)
-    monkeypatch.setattr(add_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
         add_module, "webbrowser", SimpleNamespace(open=lambda url: opened)
     )
     monkeypatch.setattr(
-        add_module, "generate_request_params", lambda **kwargs: request_params
+        service_module, "generate_request_params", lambda **kwargs: request_params
     )
     monkeypatch.setattr(
         add_module,
@@ -486,13 +484,13 @@ def test_add_browser_auto_open_reports_result(
         lambda **kwargs: "auth-code",
     )
     monkeypatch.setattr(
-        add_module.token_tools, "request_new_token", lambda **kwargs: oauth_token
+        service_module.token_tools, "request_new_token", lambda **kwargs: oauth_token
     )
     monkeypatch.setattr(
-        add_module.token_tools, "validate_token", lambda **kwargs: validated_token
+        service_module.token_tools, "validate_token", lambda **kwargs: validated_token
     )
     monkeypatch.setattr(
-        add_module.token_tools,
+        service_module.token_tools,
         "create_character_token",
         lambda **kwargs: character_token,
     )
@@ -561,9 +559,9 @@ def test_add_resolves_credentials_by_name(
         ) -> None:
             calls["add_character"] = {"cred_id": cred_id, "character": character}
 
-    monkeypatch.setattr(add_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
-        add_module, "generate_request_params", lambda **kwargs: request_params
+        service_module, "generate_request_params", lambda **kwargs: request_params
     )
     monkeypatch.setattr(
         add_module,
@@ -571,13 +569,13 @@ def test_add_resolves_credentials_by_name(
         lambda **kwargs: "auth-code",
     )
     monkeypatch.setattr(
-        add_module.token_tools, "request_new_token", lambda **kwargs: oauth_token
+        service_module.token_tools, "request_new_token", lambda **kwargs: oauth_token
     )
     monkeypatch.setattr(
-        add_module.token_tools, "validate_token", lambda **kwargs: validated_token
+        service_module.token_tools, "validate_token", lambda **kwargs: validated_token
     )
     monkeypatch.setattr(
-        add_module.token_tools,
+        service_module.token_tools,
         "create_character_token",
         lambda **kwargs: character_token,
     )
@@ -590,3 +588,45 @@ def test_add_resolves_credentials_by_name(
         "cred_id": resolved_cred_id,
         "character": character_token,
     }
+
+
+def test_add_quiet_still_shows_manual_url_and_timeout_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Quiet mode must not hide information needed to complete authorization."""
+
+    class FakeService:
+        def __enter__(self) -> "FakeService":
+            return self
+
+        def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+            pass
+
+        def authorize_character(self, **kwargs: object) -> object:
+            callback = kwargs["get_authorization_code"]
+            assert callable(callback)
+            return callback("https://sso.example/auth", "http://localhost", "state")
+
+    def wait_for_code(**kwargs: object) -> str:
+        raise TimeoutError("callback timed out")
+
+    monkeypatch.setattr(add_module, "EveAuthManager", lambda path: FakeService())
+    monkeypatch.setattr(
+        add_module, "start_web_server_and_listen_for_code", wait_for_code
+    )
+
+    with pytest.raises(typer.Exit) as exc_info:
+        add(
+            _make_context(tmp_path),
+            42,
+            cred_name="main",
+            browser_auto_open=False,
+            quiet=True,
+        )  # type: ignore[arg-type]
+
+    assert exc_info.value.exit_code == 1
+    captured = capsys.readouterr()
+    assert "https://sso.example/auth" in captured.err
+    assert "callback timed out" in captured.err

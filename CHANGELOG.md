@@ -45,6 +45,8 @@ _Overview of the changes_
 - Add `lookup_names` for programmatic EVE entity name lookup.
 - Add `util check` and `util vacuum`, with matching Python functions, for
   explicit SQLite integrity checks and space reclamation.
+- Add `EveAuthManager.authorize_character` for programmatic authorization using
+  a caller-provided authorization-code callback.
 
 ### Changed
 
@@ -60,6 +62,8 @@ _Overview of the changes_
 
 - Preserve JSON input values for `authorize` when the corresponding CLI options
   are omitted.
+- Keep authorization URLs and timeout errors visible when `characters add` uses
+  quiet mode.
 
 ### Security
 
