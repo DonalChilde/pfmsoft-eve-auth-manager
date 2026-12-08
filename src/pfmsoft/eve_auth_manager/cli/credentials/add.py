@@ -11,7 +11,7 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     get_stdin,
 )
 from pfmsoft.eve_auth_manager.models import EsiAppCredentialRoot
-from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager.service import EveAuthManager
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -77,10 +77,9 @@ def add_credentials(
         messenger.print(f"Loading credentials from {credentials_file}...")
         creds_text = credentials_file.read_text()
     credentials = EsiAppCredentialRoot.model_validate_json(creds_text).root
-    with SqliteAuthManager(settings.authorization_database_path) as auth_manager:
+    with EveAuthManager(settings.authorization_database_path) as auth_manager:
         added_creds = auth_manager.add_credential(credentials)
-    # get the UUID of the added credentials and print it
-    cred_id = next(iter(added_creds))
     messenger.print(
-        f"Credentials added successfully for {added_creds[cred_id]} with ID: {cred_id}"
+        f"Credentials added successfully for {added_creds.credential_name}"
+        f" with ID: {added_creds.credential_id}"
     )

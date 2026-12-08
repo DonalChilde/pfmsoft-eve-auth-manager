@@ -49,6 +49,8 @@ _Overview of the changes_
   a caller-provided authorization-code callback.
 - Add `EveAuthManager.get_authorization_payload` to obtain a current access-token
   payload from Python.
+- Add `EveAuthManager` operations for adding, retrieving, listing, and removing
+  credentials, and counting their authorized characters.
 
 ### Changed
 

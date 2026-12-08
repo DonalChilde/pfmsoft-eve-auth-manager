@@ -477,6 +477,23 @@ The method refreshes the token when necessary and returns the same
 is sensitive; protect any output containing it. A credential ID takes
 precedence when both credential selectors are provided.
 
+The service also supports credential management:
+
+```python
+from pfmsoft.eve_auth_manager.service import EveAuthManager
+from pfmsoft.eve_auth_manager.settings import get_settings
+
+with EveAuthManager(get_settings().authorization_database_path) as manager:
+    credentials = manager.list_credentials()
+    credential = manager.get_credential(credential_name="my-app")
+    count = manager.count_authorized_characters(credential_id=credential.cred_id)
+```
+
+Use `add_credential` with an `EsiAppCredential` to store a credential, and
+`remove_credential(credential_id=...)` to remove it and revoke its associated
+character tokens. Both return a `CredentialIdentity`. Retrieved credentials
+include client secrets, so handle them securely.
+
 Other programmatic operations are available through the SQLite-backed auth
 manager after credentials and characters have been added:
 

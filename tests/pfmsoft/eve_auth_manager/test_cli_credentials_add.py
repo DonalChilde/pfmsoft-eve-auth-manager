@@ -8,6 +8,7 @@ from uuid import UUID
 import pytest
 
 import pfmsoft.eve_auth_manager.cli.credentials.add as add_module
+import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli.credentials.add import add_credentials
 from pfmsoft.eve_auth_manager.models import EsiAppCredential
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
@@ -43,7 +44,7 @@ def test_add_credentials_reads_json_from_stdin(
             calls["credentials"] = credentials
             return {added_id: credentials.name}
 
-    monkeypatch.setattr(add_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
         add_module,
         "get_stdin",
@@ -100,7 +101,7 @@ def test_add_credentials_reads_json_from_file(
             calls["credentials"] = credentials
             return {UUID("22222222-2222-2222-2222-222222222222"): credentials.name}
 
-    monkeypatch.setattr(add_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     add_credentials(ctx, credentials_file=creds_path, quiet=True)  # type: ignore[arg-type]
 
@@ -154,7 +155,7 @@ def test_add_credentials_reports_file_load_and_success_when_not_quiet(
             return {added_id: credentials.name}
 
     monkeypatch.setattr(add_module, "Console", FakeConsole)
-    monkeypatch.setattr(add_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     add_credentials(ctx, credentials_file=creds_path, quiet=False)  # type: ignore[arg-type]
 

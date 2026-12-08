@@ -9,7 +9,7 @@ from rich.console import Console
 from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
 )
-from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager.service import EveAuthManager
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -41,9 +41,9 @@ def remove_credential(
     else:
         messenger = Console(stderr=True)
     settings = get_auth_manager_settings_from_context(ctx)
-    with SqliteAuthManager(settings.authorization_database_path) as auth_manager:
-        removed = auth_manager.remove_credential(cred_id)
-        removed_cred_id = next(iter(removed))
+    with EveAuthManager(settings.authorization_database_path) as auth_manager:
+        removed = auth_manager.remove_credential(credential_id=cred_id)
     messenger.print(
-        f"Credential with ID {removed_cred_id} - {removed[removed_cred_id]} has been removed."
+        f"Credential with ID {removed.credential_id} - "
+        f"{removed.credential_name} has been removed."
     )

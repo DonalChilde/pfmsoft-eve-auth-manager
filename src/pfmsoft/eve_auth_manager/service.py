@@ -10,7 +10,11 @@ from pfmsoft.eve_auth_manager.auth import token_tools
 from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
     generate_request_params,
 )
-from pfmsoft.eve_auth_manager.models import AuthCredential, AuthorizedDict
+from pfmsoft.eve_auth_manager.models import (
+    AuthCredential,
+    AuthorizedDict,
+    EsiAppCredential,
+)
 from pfmsoft.eve_auth_manager.protocols import AuthManagerError
 from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
 
@@ -21,6 +25,14 @@ class AuthorizationCodeNotReceivedError(AuthManagerError):
 
 class CharacterIdentityMismatchError(AuthManagerError):
     """Raised when the validated token belongs to a different character."""
+
+
+@dataclass(slots=True, frozen=True, kw_only=True)
+class CredentialIdentity:
+    """Identity of an added or removed credential."""
+
+    credential_id: UUID
+    credential_name: str
 
 
 @dataclass(slots=True, frozen=True, kw_only=True)
@@ -54,6 +66,46 @@ class EveAuthManager:
         """Close the database and OAuth resources."""
         self._manager.__exit__(exc_type, exc_value, traceback)
 
+    def add_credential(self, credential: EsiAppCredential) -> CredentialIdentity:
+        """Store an ESI application credential and return its identity."""
+        credential_id, credential_name = next(
+            iter(self._manager.add_credential(credential).items())
+        )
+        return CredentialIdentity(
+            credential_id=credential_id, credential_name=credential_name
+        )
+
+    def get_credential(
+        self, *, credential_id: UUID | None = None, credential_name: str | None = None
+    ) -> AuthCredential:
+        """Retrieve a credential by ID or name, preferring ID if both are supplied.
+
+        Raises:
+            ValueError: If no credential selector is provided.
+        """
+        if credential_id is None and credential_name is None:
+            raise ValueError("A credential ID or name is required.")
+        return self._manager.get_credential(
+            cred_id=credential_id, cred_name=credential_name
+        )
+
+    def list_credentials(self) -> list[AuthCredential]:
+        """Return all stored application credentials."""
+        return self._manager.get_all_credentials()
+
+    def count_authorized_characters(self, *, credential_id: UUID) -> int:
+        """Count authorized characters associated with a credential."""
+        return len(self._manager.get_all_character_ids(credential_id))
+
+    def remove_credential(self, *, credential_id: UUID) -> CredentialIdentity:
+        """Remove a credential and revoke its associated character tokens."""
+        removed_id, credential_name = next(
+            iter(self._manager.remove_credential(credential_id).items())
+        )
+        return CredentialIdentity(
+            credential_id=removed_id, credential_name=credential_name
+        )
+
     def authorize_character(
         self,
         *,
@@ -80,7 +132,7 @@ class EveAuthManager:
             AuthorizationCodeNotReceivedError: If the callback returns no code.
             CharacterIdentityMismatchError: If the token identifies another character.
         """
-        credential = self._get_credential(
+        credential = self.get_credential(
             credential_id=credential_id, credential_name=credential_name
         )
 
@@ -155,7 +207,7 @@ class EveAuthManager:
         Raises:
             ValueError: If no credential selector is provided.
         """
-        credential = self._get_credential(
+        credential = self.get_credential(
             credential_id=credential_id, credential_name=credential_name
         )
         character = self._manager.refresh_character(
@@ -169,14 +221,4 @@ class EveAuthManager:
             character_name=character.character_name,
             access_token=character.oauth_token.access_token,
             expires_at=character.expires_at,
-        )
-
-    def _get_credential(
-        self, *, credential_id: UUID | None, credential_name: str | None
-    ) -> AuthCredential:
-        """Resolve the selected credential, preferring its ID."""
-        if credential_id is None and credential_name is None:
-            raise ValueError("A credential ID or name is required.")
-        return self._manager.get_credential(
-            cred_id=credential_id, cred_name=credential_name
         )

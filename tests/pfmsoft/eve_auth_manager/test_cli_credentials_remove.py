@@ -7,6 +7,7 @@ from uuid import UUID
 import pytest
 
 import pfmsoft.eve_auth_manager.cli.credentials.remove as remove_module
+import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli.credentials.remove import remove_credential
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
@@ -41,7 +42,7 @@ def test_remove_credential_delegates_to_auth_manager(
             calls["cred_id"] = requested_cred_id
             return {requested_cred_id: "Main App"}
 
-    monkeypatch.setattr(remove_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     remove_credential(ctx, cred_id, quiet=True)  # type: ignore[arg-type]
 
@@ -77,7 +78,7 @@ def test_remove_credential_prints_confirmation_when_not_quiet(
             return {requested_cred_id: "Main App"}
 
     monkeypatch.setattr(remove_module, "Console", FakeConsole)
-    monkeypatch.setattr(remove_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     remove_credential(ctx, cred_id, quiet=False)  # type: ignore[arg-type]
 

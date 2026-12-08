@@ -16,7 +16,7 @@ from whenever import Instant
 
 from pfmsoft.eve_auth_manager.cli.helpers import get_auth_manager_settings_from_context
 from pfmsoft.eve_auth_manager.models import AuthCredential
-from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager.service import EveAuthManager
 
 app = typer.Typer(
     no_args_is_help=True, help="Display the currently stored credentials."
@@ -179,34 +179,24 @@ def _get_credentials_details(
     when provided. If neither selector is provided, details for all credentials
     are returned.
     """
-    with SqliteAuthManager(db_path) as auth_manager:
-        if cred_id is not None:
-            credentials = auth_manager.get_credential(cred_id=cred_id)
-            credential_details = CredentialDetails(
-                auth_credentials=credentials,
-                authorized_character_count=len(
-                    auth_manager.get_all_character_ids(cred_id)
+    with EveAuthManager(db_path) as auth_manager:
+        if cred_id is not None or cred_name is not None:
+            credential = auth_manager.get_credential(
+                credential_id=cred_id, credential_name=cred_name
+            )
+            return CredentialDetails(
+                auth_credentials=credential,
+                authorized_character_count=auth_manager.count_authorized_characters(
+                    credential_id=credential.cred_id
                 ),
             )
-            return credential_details
-        elif cred_name is not None:
-            credentials = auth_manager.get_credential(cred_name=cred_name)
-            credential_details = CredentialDetails(
-                auth_credentials=credentials,
-                authorized_character_count=len(
-                    auth_manager.get_all_character_ids(credentials.cred_id)
-                ),
-            )
-            return credential_details
         else:
-            all_credentials = auth_manager.get_all_credentials()
-            credential_details_list = [
+            return [
                 CredentialDetails(
                     auth_credentials=cred,
-                    authorized_character_count=len(
-                        auth_manager.get_all_character_ids(cred.cred_id)
+                    authorized_character_count=auth_manager.count_authorized_characters(
+                        credential_id=cred.cred_id
                     ),
                 )
-                for cred in all_credentials
+                for cred in auth_manager.list_credentials()
             ]
-            return credential_details_list

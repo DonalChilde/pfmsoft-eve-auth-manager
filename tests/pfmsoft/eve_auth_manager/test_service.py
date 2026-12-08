@@ -7,15 +7,18 @@ from uuid import UUID
 import pytest
 
 import pfmsoft.eve_auth_manager.service as service_module
+import pfmsoft.eve_auth_manager.sqlite.manager as sqlite_manager_module
 from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
     AuthenticationRequestParams,
 )
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
     AuthorizedCharacter,
+    EsiAppCredential,
     OauthToken,
     ValidatedToken,
 )
+from pfmsoft.eve_auth_manager.protocols import CredentialNotFoundError
 from pfmsoft.eve_auth_manager.service import (
     AuthorizationCodeNotReceivedError,
     CharacterIdentityMismatchError,
@@ -262,3 +265,128 @@ def test_get_authorization_payload_requires_credential_selector(
             service.get_authorization_payload(character_id=42)
     manager.get_credential.assert_not_called()
     manager.refresh_character.assert_not_called()
+
+
+def test_add_credential_returns_identity(
+    tmp_path: Path, authorization_setup: tuple[MagicMock, MagicMock, MagicMock]
+) -> None:
+    """Adding a credential returns its identity without exposing its secret."""
+    manager, _, _ = authorization_setup
+    credential = EsiAppCredential(
+        name="main",
+        description="",
+        clientId="client",
+        clientSecret="secret",
+        callbackUrl="http://localhost/callback",
+        scopes=[],
+    )
+    manager.add_credential.return_value = {CREDENTIAL_ID: "main"}
+
+    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+        result = service.add_credential(credential)
+
+    manager.add_credential.assert_called_once_with(credential)
+    assert result.credential_id == CREDENTIAL_ID
+    assert result.credential_name == "main"
+
+
+@pytest.mark.parametrize(
+    ("credential_id", "credential_name"),
+    [(CREDENTIAL_ID, "other"), (None, "main")],
+)
+def test_get_credential_resolves_selectors(
+    tmp_path: Path,
+    authorization_setup: tuple[MagicMock, MagicMock, MagicMock],
+    credential_id: UUID | None,
+    credential_name: str,
+) -> None:
+    """Credential retrieval forwards selectors using ID precedence."""
+    manager, _, _ = authorization_setup
+    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+        result = service.get_credential(
+            credential_id=credential_id, credential_name=credential_name
+        )
+    assert result is manager.get_credential.return_value
+    manager.get_credential.assert_called_once_with(
+        cred_id=credential_id, cred_name=credential_name
+    )
+
+
+def test_get_credential_requires_selector(
+    tmp_path: Path, authorization_setup: tuple[MagicMock, MagicMock, MagicMock]
+) -> None:
+    """Credential retrieval rejects missing selectors before accessing storage."""
+    manager, _, _ = authorization_setup
+    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+        with pytest.raises(ValueError, match="credential"):
+            service.get_credential()
+    manager.get_credential.assert_not_called()
+
+
+def test_list_credentials_and_count_authorized_characters(
+    tmp_path: Path, authorization_setup: tuple[MagicMock, MagicMock, MagicMock]
+) -> None:
+    """Listing preserves stored credentials and counts associated characters."""
+    manager, _, _ = authorization_setup
+    credential = manager.get_credential.return_value
+    manager.get_all_credentials.return_value = [credential]
+    manager.get_all_character_ids.return_value = {42: "Jane", 43: "John"}
+    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+        assert service.list_credentials() == [credential]
+        assert service.count_authorized_characters(credential_id=CREDENTIAL_ID) == 2
+    manager.get_all_character_ids.assert_called_once_with(CREDENTIAL_ID)
+
+
+def test_remove_credential_returns_identity_and_propagates_failures(
+    tmp_path: Path, authorization_setup: tuple[MagicMock, MagicMock, MagicMock]
+) -> None:
+    """Removal delegates revocation and does not hide a missing credential."""
+    manager, _, _ = authorization_setup
+    manager.remove_credential.return_value = {CREDENTIAL_ID: "main"}
+    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+        result = service.remove_credential(credential_id=CREDENTIAL_ID)
+        assert result.credential_id == CREDENTIAL_ID
+        assert result.credential_name == "main"
+        manager.remove_credential.side_effect = CredentialNotFoundError(
+            cred_id=CREDENTIAL_ID
+        )
+        with pytest.raises(CredentialNotFoundError):
+            service.remove_credential(credential_id=CREDENTIAL_ID)
+    assert manager.remove_credential.call_count == 2
+
+
+def test_credential_service_persists_and_resolves_against_sqlite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Credential operations persist across contexts and honor ID precedence."""
+    monkeypatch.setattr(sqlite_manager_module, "config_http_client", MagicMock())
+    monkeypatch.setattr(SqliteAuthManager, "_ensure_oauth_metadata", MagicMock())
+    credential = EsiAppCredential(
+        name="main",
+        description="",
+        clientId="client",
+        clientSecret="secret",
+        callbackUrl="http://localhost/callback",
+        scopes=[],
+    )
+    db_path = tmp_path / "auth.sqlite"
+    with EveAuthManager(db_path) as service:
+        identity = service.add_credential(credential)
+
+    with EveAuthManager(db_path) as service:
+        stored = service.get_credential(
+            credential_id=identity.credential_id, credential_name="nonexistent"
+        )
+        assert stored.name == "main"
+        assert service.get_credential(credential_name="main") == stored
+        assert service.list_credentials() == [stored]
+        assert (
+            service.count_authorized_characters(credential_id=identity.credential_id)
+            == 0
+        )
+        assert (
+            service.remove_credential(credential_id=identity.credential_id) == identity
+        )
+        assert service.list_credentials() == []
+        with pytest.raises(CredentialNotFoundError):
+            service.get_credential(credential_name="main")

@@ -8,6 +8,7 @@ import pytest
 import typer
 
 import pfmsoft.eve_auth_manager.cli.credentials.display as display_module
+import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli.credentials.display import (
     CredentialDetails,
     _get_credentials_details,
@@ -239,7 +240,7 @@ def test_get_credentials_details_returns_single_entry_by_id(
             assert requested_cred_id == credential.cred_id
             return {7: "Jane Capsuleer", 9: "John Capsuleer"}
 
-    monkeypatch.setattr(display_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     result = _get_credentials_details(tmp_path / "auth.db", cred_id, None)
 
@@ -279,7 +280,7 @@ def test_get_credentials_details_returns_single_entry_by_name(
             assert requested_cred_id == credential.cred_id
             return {42: "Jane Capsuleer"}
 
-    monkeypatch.setattr(display_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     result = _get_credentials_details(tmp_path / "auth.db", None, credential.name)
 
@@ -322,7 +323,7 @@ def test_get_credentials_details_returns_summary_for_all_credentials(
                 return {2: "Two", 3: "Three"}
             raise AssertionError(f"Unexpected credential id: {requested_cred_id}")
 
-    monkeypatch.setattr(display_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     result = _get_credentials_details(tmp_path / "auth.db", None, None)
 
