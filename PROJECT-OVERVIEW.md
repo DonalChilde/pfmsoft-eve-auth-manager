@@ -2,21 +2,80 @@
 
 ## Project Overview
 
-_A description of the project_
+Eve Auth Manager is a Python CLI and API package for managing EVE Online ESI
+OAuth authorization state. It acquires EVE SSO tokens with PKCE, validates
+access-token JWTs, stores ESI application credentials and authorized characters
+locally, refreshes and revokes tokens, and emits a public
+`AuthorizedDict` payload for authenticated ESI requests.
+
+The package is both a standalone application and an embeddable Typer command
+tree. Its SQLite-backed `SqliteAuthManager` implementation can also be used
+directly from Python.
 
 ## Repository URL
 
-https://github.com/DonalChilde/_PROJECT_NAME_
+https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 
 ## Architecture and Key Files
 
-_Describe the project's architecture, important paths, and non-obvious patterns._
+- `src/pfmsoft/eve_auth_manager/`: Main Python package.
+- `src/pfmsoft/eve_auth_manager/models.py`: Typed dataclass and `TypedDict`
+  models for credentials, OAuth tokens, authorized characters, metadata, and
+  public authorization payloads.
+- `src/pfmsoft/eve_auth_manager/protocols.py`: `AuthManagerProtocol` and
+  domain-specific not-found exceptions that define the auth-manager contract.
+- `src/pfmsoft/eve_auth_manager/sqlite/manager.py`: `SqliteAuthManager`
+  implementation. It owns the SQLite connection and HTTP/JWKS resources,
+  caches OAuth discovery metadata, and implements credential, character,
+  refresh, revoke, and lookup operations.
+- `src/pfmsoft/eve_auth_manager/sqlite/query_helpers.py`: SQL serialization
+  and deserialization helpers for credentials, character tokens, and OAuth
+  metadata.
+- `src/pfmsoft/eve_auth_manager/sqlite/table_definitions.sql`: Packaged SQLite
+  schema for credentials, authorized characters, and singleton OAuth metadata.
+- `src/pfmsoft/eve_auth_manager/auth/`: EVE SSO helpers for PKCE code
+  challenges, authorization-code callbacks, secure random values, token
+  exchange/refresh/revoke operations, and JWT validation.
+- `src/pfmsoft/eve_auth_manager/settings.py`: Environment and application
+  directory settings. The default database is
+  `<application-directory>/eve_auth_manager.sqlite`, with logs in
+  `<application-directory>/logs`.
+- `src/pfmsoft/eve_auth_manager/cli/main_typer.py`: Standalone `eve-auth`
+  entry point; initializes settings and logging and mounts the command groups.
+- `src/pfmsoft/eve_auth_manager/cli/`: Typer command implementation.
+  `authorize` emits JSON; `credentials` manages ESI app credentials;
+  `characters` authorizes, displays, refreshes, revokes, and searches characters;
+  `util` provides maintenance commands.
+- `tests/pfmsoft/eve_auth_manager/`: Maintained pytest suite mirroring the
+  package structure. External HTTP and browser interactions are mocked.
+- `pyproject.toml`: Authoritative package metadata, Python constraint,
+  dependencies, test configuration, lint configuration, and CLI entry point.
 
 ## Key Dependencies
 
-_Describe the dependencies important to understanding the project. See
-pyproject.toml for the authoritative dependency requirements._
+- Python 3.15 or newer.
+- Typer and Rich for the CLI.
+- Pydantic and pydantic-settings for input models and configuration.
+- `httpx2` for OAuth and ESI HTTP requests.
+- PyJWT for access-token validation and PyJWK signing-key lookup.
+- `cryptography` for OAuth security operations.
+- `pfmsoft-eve-snippets` for shared HTTP and SQLite helpers.
+- `whenever` for timestamp and duration handling.
+- `uv` for environment and dependency management.
+- pytest and pytest-cov for tests; Ruff for linting and formatting.
 
 ## Project-Specific Commands
 
-_List project-specific commands and the application entry point, if any._
+- Create/update the project environment and dependencies: `uv sync`
+- Run the CLI: `uv run eve-auth --help`
+- Show CLI version: `uv run eve-auth version`
+- Add credentials: `uv run eve-auth credentials add --from <json-file>`
+- Add a character: `uv run eve-auth characters add <character-id> --cred-name <name>`
+- Emit an authorization payload:
+  `uv run eve-auth authorize --cred-name <name> --character-id <id> --indent 2`
+- Run tests: `uv run pytest`
+- Run targeted tests:
+  `uv run pytest tests/pfmsoft/eve_auth_manager/test_sqlite_manager.py`
+- Lint: `uv run ruff check`
+- Check formatting: `uv run ruff format --check`
+- Format Python: `uv run ruff format`
