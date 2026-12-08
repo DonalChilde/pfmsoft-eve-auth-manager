@@ -1,5 +1,5 @@
 {
-  "python.defaultInterpreterPath": ".venv/bin/python",
+  
   
   "python.autoComplete.extraPaths": [
     "./src"
@@ -8,8 +8,8 @@
   "python.testing.pytestEnabled": true,
   "python.testing.cwd": "${workspaceFolder}",
   "python.testing.pytestArgs": [
-    "tests/pfmsoft/eve_auth_manager",
-    "--cov=src/pfmsoft/eve_auth_manager",
+    "tests/namespace/example_project",
+    "--cov=src/namespace/example_project",
     "--cov-report=term-missing",
     "--cov-report=xml:coverage.xml"
   ],
@@ -33,17 +33,21 @@
     },
     "editor.defaultFormatter": "charliermarsh.ruff",
   },
-  "insertDateString.format": "iso",
   "python.analysis.extraPaths": [
     "./src"
   ],
-  "liveServer.settings.port": 5501,
-  "esbonio.server.enabled": true,
-  "esbonio.sphinx.confDir": "${workspaceFolder}/docs/source",
-  "esbonio.sphinx.buildDir": "${workspaceFolder}/docs/build",
   "editor.quickSuggestions": {
     "comments": "on"
   },
   "python.analysis.typeCheckingMode": "strict",
-  "ruff.format.preview": true
+  "ruff.format.preview": true,
+  "[markdown]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "github.copilot.chat.commitMessageGeneration.instructions": [
+    {
+      "file": "COMMIT.md"
+    }
+  ]
 }

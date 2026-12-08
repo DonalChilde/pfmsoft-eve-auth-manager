@@ -7,6 +7,7 @@ set -e
 cd "$(dirname "$0")"
 
 FORCE=false
+RELEASABLE_BRANCH="${RELEASABLE_BRANCH:-dev}"
 
 usage() {
     echo "Usage: $0 [options] VERSION"
@@ -20,6 +21,8 @@ usage() {
     echo "  -f, --force:  skip confirmation prompt"
     echo "  -h, --help:   show this help message"
     echo
+    echo "Environment variables:"
+    echo "  RELEASABLE_BRANCH: required git branch for running bump (default: dev)"
     exit 1
 }
 
@@ -49,7 +52,12 @@ fi
 
 current_branch="$(git rev-parse --abbrev-ref HEAD)"
 if [ "$current_branch" = "HEAD" ]; then
-    echo "Error: detached HEAD is not allowed for bump."
+    echo "Error: detached HEAD is not allowed for bump. Check out '$RELEASABLE_BRANCH'."
+    exit 1
+fi
+
+if [ "$current_branch" != "$RELEASABLE_BRANCH" ]; then
+    echo "Error: bump must be run on branch '$RELEASABLE_BRANCH' (current: '$current_branch')."
     exit 1
 fi
 
@@ -80,9 +88,9 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
 
     git add pyproject.toml uv.lock
     git commit -m "bump version to $new_version"
-    git push origin "$current_branch"
+    git push origin "$RELEASABLE_BRANCH"
 
-    echo "Bumped to $new_version and pushed branch '$current_branch'."
+    echo "Bumped to $new_version and pushed branch '$RELEASABLE_BRANCH'."
 else
     echo "Aborted."
     exit 1
