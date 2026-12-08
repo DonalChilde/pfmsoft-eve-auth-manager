@@ -33,12 +33,15 @@ Work started:
   closure and retained errors in quiet mode.
 - Added a reusable destructive `reset_database` operation and routed `util reset`
   through it while retaining CLI confirmation.
-- Validation: 201 tests pass with Whenever deprecation warnings treated as errors;
+- Renamed credential and character `display` commands to `list`, standardized CLI
+  selector options and `authorize` JSON input fields to `credential_*`, and
+  documented migration without aliases. Authorization output still uses `cred_id`.
+- Validation: 213 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 
-The remaining high-level service operations, CLI renaming, API review, and
-broader documentation update are not yet implemented.
+The remaining CLI standardization, API review, and broader documentation update
+are not yet implemented.
 
 Initial API and command inventory:
 
@@ -51,8 +54,8 @@ Initial API and command inventory:
 - `sqlite/maintenance.py`: database integrity checking, vacuum, and reset operations.
 - `service.py`: high-level credential and character operations, authorization with
   an explicit caller callback, and access-token payload generation.
-- CLI command groups: `credentials` (add/display/remove), `characters`
-  (add/display/refresh/revoke), `util` (check/name-lookup/reset/vacuum);
+- CLI command groups: `credentials` (add/list/remove), `characters`
+  (add/list/refresh/revoke), `util` (check/name-lookup/reset/vacuum);
   standalone commands `authorize` and `version`.
 
 The downstream ecosystem is owned by the same project maintainers. This refactor
@@ -69,8 +72,7 @@ Key findings:
 - The standalone CLI owns settings initialization. Embedded Typer applications
   must initialize and inject settings manually.
 - Settings support `application_directory`, including the standalone option.
-- `credentials display` and `characters display` use `display` where `list`
-  would be more consistent for summaries.
+- Credential and character summary commands now use `list`.
 - The README is inconsistent with the package name and requires Python `3.14`,
   while `pyproject.toml` requires Python `3.15`.
 - API imports in the README use incorrect legacy module paths.

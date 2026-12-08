@@ -71,6 +71,49 @@ def test_main_app_help_lists_top_level_command_groups(
     assert "util" in result.stdout
 
 
+@pytest.mark.parametrize("group", ["credentials", "characters"])
+def test_list_replaces_display_command(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, group: str
+) -> None:
+    """Only the canonical list command is registered."""
+    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    runner = CliRunner()
+    common = ["--application-directory", str(tmp_path), group]
+    listing = runner.invoke(main_typer.app, [*common, "list", "--help"])
+    legacy = runner.invoke(main_typer.app, [*common, "display", "--help"])
+    assert listing.exit_code == 0, listing.output
+    assert legacy.exit_code != 0
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["authorize"],
+        ["credentials", "list"],
+        ["characters", "add"],
+        ["characters", "list"],
+        ["characters", "refresh"],
+        ["characters", "revoke"],
+    ],
+)
+def test_credential_selectors_use_canonical_options(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, command: list[str]
+) -> None:
+    """All selector-bearing commands expose the same canonical option names."""
+    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    runner = CliRunner()
+    args = ["--application-directory", str(tmp_path), *command]
+    result = runner.invoke(main_typer.app, [*args, "--help"], terminal_width=200)
+    assert result.exit_code == 0, result.output
+    assert "--credential-id" in result.stdout
+    assert "--credential-name" in result.stdout
+    assert "--cred-id" not in result.stdout
+    assert "--cred-name" not in result.stdout
+    legacy = runner.invoke(main_typer.app, [*args, "--cred-name", "main"])
+    assert legacy.exit_code != 0
+    assert "No such option" in legacy.output
+
+
 def test_application_directory_option_overrides_environment_and_dotenv(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

@@ -15,19 +15,19 @@ app = typer.Typer(no_args_is_help=True)
 @app.command(name="revoke")
 def revoke(
     ctx: typer.Context,
-    cred_id: Annotated[
+    credential_id: Annotated[
         UUID | None,
         typer.Option(
-            "--cred-id",
-            help="Credential ID to use. One of --cred-id or --cred-name is required."
-            " Takes precedence over --cred-name.",
+            "--credential-id",
+            help="Credential ID to use. One of --credential-id or --credential-name is required."
+            " Takes precedence over --credential-name.",
         ),
     ] = None,
-    cred_name: Annotated[
+    credential_name: Annotated[
         str | None,
         typer.Option(
-            "--cred-name",
-            help="Credential name to use when --cred-id is not provided.",
+            "--credential-name",
+            help="Credential name to use when --credential-id is not provided.",
         ),
     ] = None,
     character_id: Annotated[
@@ -52,8 +52,8 @@ def revoke(
     """Revoke one or more authorized characters for a credential.
 
     Notes:
-        1. One of --cred-id or --cred-name must be provided.
-        2. If both --cred-id and --cred-name are provided, --cred-id takes
+        1. One of --credential-id or --credential-name must be provided.
+        2. If both --credential-id and --credential-name are provided, --credential-id takes
            precedence.
         3. If --character-id is omitted, all authorized characters for the
            selected credential are targeted.
@@ -68,13 +68,15 @@ def revoke(
         messenger = Console(stderr=True, quiet=True)
     else:
         messenger = Console(stderr=True)
-    if cred_id is None and cred_name is None:
-        typer.echo("Either --cred-id or --cred-name must be provided.", err=True)
+    if credential_id is None and credential_name is None:
+        typer.echo(
+            "Either --credential-id or --credential-name must be provided.", err=True
+        )
         raise typer.Exit(1)
     settings = get_auth_manager_settings_from_context(ctx)
     with EveAuthManager(settings.authorization_database_path) as auth_manager:
         credentials = auth_manager.get_credential(
-            credential_id=cred_id, credential_name=cred_name
+            credential_id=credential_id, credential_name=credential_name
         )
         identities = auth_manager.list_character_identities(
             credential_id=credentials.cred_id

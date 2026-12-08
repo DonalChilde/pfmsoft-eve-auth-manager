@@ -52,7 +52,7 @@ def test_refresh_requires_credential_selector(
         refresh(ctx, quiet=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 1
-    assert "Either --cred-id or --cred-name" in capsys.readouterr().err
+    assert "Either --credential-id or --credential-name" in capsys.readouterr().err
 
 
 def test_refresh_single_character_delegates_to_refresh_character(
@@ -95,7 +95,7 @@ def test_refresh_single_character_delegates_to_refresh_character(
 
     refresh(
         ctx,
-        cred_id=cred_id,
+        credential_id=cred_id,
         character_id=55,
         min_seconds=180,
         quiet=True,
@@ -148,7 +148,7 @@ def test_refresh_all_characters_exits_cleanly_when_none_found(
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     with pytest.raises(typer.Exit) as exc_info:
-        refresh(ctx, cred_name="main", quiet=True)  # type: ignore[arg-type]
+        refresh(ctx, credential_name="main", quiet=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 0
     assert calls["get_credential"] == {"cred_id": None, "cred_name": "main"}
@@ -206,7 +206,7 @@ def test_refresh_all_characters_prints_updated_entries(
     monkeypatch.setattr(refresh_module, "Console", FakeConsole)
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
-    refresh(ctx, cred_name="main", min_seconds=450, quiet=False)  # type: ignore[arg-type]
+    refresh(ctx, credential_name="main", min_seconds=450, quiet=False)  # type: ignore[arg-type]
 
     assert console_kwargs == [{"stderr": True}]
     assert printed == [

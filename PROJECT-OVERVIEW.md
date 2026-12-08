@@ -78,9 +78,9 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 - Run the CLI: `uv run eve-auth --help`
 - Show CLI version: `uv run eve-auth version`
 - Add credentials: `uv run eve-auth credentials add --from <json-file>`
-- Add a character: `uv run eve-auth characters add <character-id> --cred-name <name>`
+- Add a character: `uv run eve-auth characters add <character-id> --credential-name <name>`
 - Emit an authorization payload:
-  `uv run eve-auth authorize --cred-name <name> --character-id <id> --indent 2`
+  `uv run eve-auth authorize --credential-name <name> --character-id <id> --indent 2`
 - Check or vacuum the existing database: `uv run eve-auth util check` or
   `uv run eve-auth util vacuum`
 - Run tests: `uv run pytest`

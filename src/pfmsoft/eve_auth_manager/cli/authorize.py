@@ -20,21 +20,22 @@ app = typer.Typer(no_args_is_help=True)
 
 
 class _ParsedArgs(TypedDict):
-    cred_id: NotRequired[UUID]
-    cred_name: NotRequired[str]
+    credential_id: NotRequired[UUID]
+    credential_name: NotRequired[str]
     character_id: NotRequired[int]
     min_seconds: NotRequired[int]
 
 
 class _Arguments(TypedDict):
-    cred_id: UUID | None
-    cred_name: str | None
+    credential_id: UUID | None
+    credential_name: str | None
     character_id: int
     min_seconds: int
 
 
 ParsedArgsRoot = RootModel[_ParsedArgs]
 ArgumentsRoot = RootModel[_Arguments]
+JsonObjectRoot = RootModel[dict[str, object]]
 
 
 @app.command(name="authorize")
@@ -60,19 +61,19 @@ def authorize(
             allow_dash=True,
         ),
     ] = Path("-"),
-    cred_id: Annotated[
+    credential_id: Annotated[
         UUID | None,
         typer.Option(
-            "--cred-id",
-            help="Credential ID to use. One of --cred-id or --cred-name is required."
-            " Takes precedence over --cred-name.",
+            "--credential-id",
+            help="Credential ID to use. One of --credential-id or --credential-name is required."
+            " Takes precedence over --credential-name.",
         ),
     ] = None,
-    cred_name: Annotated[
+    credential_name: Annotated[
         str | None,
         typer.Option(
-            "--cred-name",
-            help="Credential name to use when --cred-id is not provided.",
+            "--credential-name",
+            help="Credential name to use when --credential-id is not provided.",
         ),
     ] = None,
     character_id: Annotated[
@@ -119,18 +120,18 @@ def authorize(
         Arguments may be provided by CLI options and optionally by --from JSON.
         The --from JSON object supports these fields:
 
-        cred_id: Credential UUID to use for authorization.
-        cred_name: Credential name to use when cred_id is not provided.
+        credential_id: Credential UUID to use for authorization.
+        credential_name: Credential name to use when credential_id is not provided.
         character_id: Character ID to authorize.
         min_seconds: Minimum token lifetime required before refresh.
 
     Notes:
-        1. At least one of --cred-id or --cred-name must be provided.
+        1. At least one of --credential-id or --credential-name must be provided.
         2. CLI option values take precedence over values loaded from JSON
            input.
         3. Validation is performed after combining the JSON and CLI argument
            sources.
-        4. If both --cred-id and --cred-name are provided, --cred-id takes
+        4. If both --credential-id and --credential-name are provided, --credential-id takes
            precedence.
 
     Output:
@@ -155,34 +156,40 @@ def authorize(
         messenger = Console(stderr=True)
 
     parsed_arguments: _ParsedArgs = {}
-    # If json_args is provided, parse it and combine it with the CLI args, with CLI args taking precedence.
     if json_args is not None:
         if json_args == Path("-"):
-            parsed_arguments = ParsedArgsRoot.model_validate_json(
-                get_stdin(), extra="ignore"
-            ).root
+            json_text = get_stdin()
         else:
-            parsed_arguments = ParsedArgsRoot.model_validate_json(
-                json_args.read_text(), extra="ignore"
-            ).root
+            json_text = json_args.read_text()
+        json_object = JsonObjectRoot.model_validate_json(json_text).root
+        if "cred_id" in json_object or "cred_name" in json_object:
+            raise typer.BadParameter(
+                "Legacy JSON credential selectors are not supported; use "
+                "credential_id and credential_name.",
+                param_hint="--from",
+            )
+        parsed_arguments = ParsedArgsRoot.model_validate(
+            json_object, extra="ignore"
+        ).root
     combined: dict[str, object] = {
-        "cred_id": None,
-        "cred_name": None,
+        "credential_id": None,
+        "credential_name": None,
         "min_seconds": 300,
         **parsed_arguments,
     }
-    if cred_id is not None:
-        combined["cred_id"] = cred_id
-    if cred_name is not None:
-        combined["cred_name"] = cred_name
+    if credential_id is not None:
+        combined["credential_id"] = credential_id
+    if credential_name is not None:
+        combined["credential_name"] = credential_name
     if character_id is not None:
         combined["character_id"] = character_id
     if min_seconds is not None:
         combined["min_seconds"] = min_seconds
     arguments = ArgumentsRoot.model_validate(combined).root
-    if arguments["cred_id"] is None and arguments["cred_name"] is None:
+    if arguments["credential_id"] is None and arguments["credential_name"] is None:
         raise typer.BadParameter(
-            "Either --cred-id or --cred-name must be provided.", param_hint="cred-id"
+            "Either --credential-id or --credential-name must be provided.",
+            param_hint="credential-id",
         )
     if file_out != Path("-") and file_out.exists() and not overwrite:
         raise typer.BadParameter(
@@ -192,8 +199,8 @@ def authorize(
     settings = get_auth_manager_settings_from_context(ctx)
     with EveAuthManager(settings.authorization_database_path) as auth_manager:
         authorized_dict = auth_manager.get_authorization_payload(
-            credential_id=arguments["cred_id"],
-            credential_name=arguments["cred_name"],
+            credential_id=arguments["credential_id"],
+            credential_name=arguments["credential_name"],
             character_id=arguments["character_id"],
             min_seconds=arguments["min_seconds"],
         )

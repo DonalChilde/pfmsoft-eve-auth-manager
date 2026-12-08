@@ -41,7 +41,7 @@ def test_revoke_requires_credential_selector(
         revoke(ctx, quiet=True, force=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 1
-    assert "Either --cred-id or --cred-name" in capsys.readouterr().err
+    assert "Either --credential-id or --credential-name" in capsys.readouterr().err
 
 
 def test_revoke_keeps_manager_open_until_revocation(
@@ -77,7 +77,7 @@ def test_revoke_keeps_manager_open_until_revocation(
     monkeypatch.setattr(
         service_module, "SqliteAuthManager", MagicMock(return_value=FakeManager())
     )
-    revoke(_make_context(tmp_path), cred_id=cred_id, force=True, quiet=True)  # type: ignore[arg-type]
+    revoke(_make_context(tmp_path), credential_id=cred_id, force=True, quiet=True)  # type: ignore[arg-type]
 
 
 def test_revoke_rejects_unknown_character_id(
@@ -108,7 +108,7 @@ def test_revoke_rejects_unknown_character_id(
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     with pytest.raises(typer.Exit) as exc_info:
-        revoke(ctx, cred_id=cred_id, character_id=[99], quiet=True, force=True)  # type: ignore[arg-type]
+        revoke(ctx, credential_id=cred_id, character_id=[99], quiet=True, force=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 1
     assert "Character ID 99 is not authorized" in capsys.readouterr().err
@@ -154,7 +154,7 @@ def test_revoke_removes_character_from_real_database(
             ),
         )
 
-    revoke(_make_context(tmp_path), cred_id=credential_id, force=True, quiet=True)  # type: ignore[arg-type]
+    revoke(_make_context(tmp_path), credential_id=credential_id, force=True, quiet=True)  # type: ignore[arg-type]
 
     revoke_token.assert_called_once()
     assert revoke_token.call_args.kwargs["refresh_token"] == "refresh-token"
@@ -201,7 +201,7 @@ def test_revoke_specific_characters_delegates_to_manager(
 
     revoke(
         ctx,
-        cred_name="main",
+        credential_name="main",
         character_id=[7, 9, 9],
         quiet=True,
         force=True,
@@ -248,7 +248,7 @@ def test_revoke_exits_cleanly_when_confirmation_is_declined(
     monkeypatch.setattr(revoke_module.typer, "confirm", lambda *args, **kwargs: False)
 
     with pytest.raises(typer.Exit) as exc_info:
-        revoke(ctx, cred_id=cred_id, quiet=True, force=False)  # type: ignore[arg-type]
+        revoke(ctx, credential_id=cred_id, quiet=True, force=False)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code in (None, 0)
 
@@ -287,7 +287,7 @@ def test_revoke_exits_cleanly_when_manager_returns_no_revocations(
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     with pytest.raises(typer.Exit) as exc_info:
-        revoke(ctx, cred_id=cred_id, character_id=[7], quiet=True, force=True)  # type: ignore[arg-type]
+        revoke(ctx, credential_id=cred_id, character_id=[7], quiet=True, force=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 0
 
@@ -340,7 +340,7 @@ def test_revoke_all_prompts_then_prints_revoked_characters(
         lambda prompt, abort=True: prompts.append(prompt) or True,
     )
 
-    revoke(ctx, cred_id=cred_id, quiet=False, force=False)  # type: ignore[arg-type]
+    revoke(ctx, credential_id=cred_id, quiet=False, force=False)  # type: ignore[arg-type]
 
     assert prompts == [
         "Are you sure you want to revoke all characters? This action cannot be undone.\n- 7 - Jane Capsuleer\n- 9 - John Capsuleer"
@@ -391,7 +391,7 @@ def test_revoke_selected_characters_prompts_with_selected_names(
         lambda prompt, abort=True: prompts.append(prompt) or True,
     )
 
-    revoke(ctx, cred_id=cred_id, character_id=[9], quiet=True, force=False)  # type: ignore[arg-type]
+    revoke(ctx, credential_id=cred_id, character_id=[9], quiet=True, force=False)  # type: ignore[arg-type]
 
     assert prompts == [
         "Are you sure you want to revoke the following characters? This action cannot be undone.\n- 9 - John Capsuleer"

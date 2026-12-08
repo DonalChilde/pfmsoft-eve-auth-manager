@@ -29,19 +29,19 @@ def add(
             help="Character ID expected from the authorization flow.",
         ),
     ],
-    cred_id: Annotated[
+    credential_id: Annotated[
         UUID | None,
         typer.Option(
-            "--cred-id",
-            help="Credential ID to use. One of --cred-id or --cred-name is required."
-            " Takes precedence over --cred-name.",
+            "--credential-id",
+            help="Credential ID to use. One of --credential-id or --credential-name is required."
+            " Takes precedence over --credential-name.",
         ),
     ] = None,
-    cred_name: Annotated[
+    credential_name: Annotated[
         str | None,
         typer.Option(
-            "--cred-name",
-            help="Credential name to use when --cred-id is not provided.",
+            "--credential-name",
+            help="Credential name to use when --credential-id is not provided.",
         ),
     ] = None,
     browser_auto_open: Annotated[
@@ -68,8 +68,8 @@ def add(
     """Authorize and add one character for the selected credential.
 
     Notes:
-        1. One of --cred-id or --cred-name must be provided.
-        2. If both --cred-id and --cred-name are provided, --cred-id takes
+        1. One of --credential-id or --credential-name must be provided.
+        2. If both --credential-id and --credential-name are provided, --credential-id takes
            precedence.
         3. The command opens an authorization URL unless browser auto-open is
            disabled or unavailable.
@@ -85,8 +85,10 @@ def add(
     """
     messenger = Console(stderr=True, quiet=quiet)
     errors = Console(stderr=True)
-    if cred_id is None and cred_name is None:
-        errors.print("[red]Either --cred-id or --cred-name must be provided.[/red]")
+    if credential_id is None and credential_name is None:
+        errors.print(
+            "[red]Either --credential-id or --credential-name must be provided.[/red]"
+        )
         raise typer.Exit(1)
 
     def get_authorization_code(url: str, callback_url: str, state: str) -> str:
@@ -116,8 +118,8 @@ def add(
         with EveAuthManager(settings.authorization_database_path) as service:
             result = service.authorize_character(
                 character_id=character_id,
-                credential_id=cred_id,
-                credential_name=cred_name,
+                credential_id=credential_id,
+                credential_name=credential_name,
                 get_authorization_code=get_authorization_code,
             )
     except (

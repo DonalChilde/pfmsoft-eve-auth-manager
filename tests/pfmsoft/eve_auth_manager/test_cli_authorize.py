@@ -52,7 +52,9 @@ def test_authorize_requires_credential_selector(tmp_path: Path) -> None:
     """Authorize should require either a credential ID or credential name."""
     ctx = _make_context(tmp_path)
 
-    with pytest.raises(typer.BadParameter, match="Either --cred-id or --cred-name"):
+    with pytest.raises(
+        typer.BadParameter, match="Either --credential-id or --credential-name"
+    ):
         authorize(ctx, character_id=42, quiet=True)  # type: ignore[arg-type]
 
 
@@ -74,7 +76,9 @@ def test_authorize_delegates_payload_creation_to_service(
     fake_service.get_authorization_payload.return_value = expected
     monkeypatch.setattr(authorize_module, "EveAuthManager", lambda path: fake_service)
 
-    authorize(_make_context(tmp_path), cred_name="main", character_id=42, quiet=True)  # type: ignore[arg-type]
+    authorize(
+        _make_context(tmp_path), credential_name="main", character_id=42, quiet=True
+    )  # type: ignore[arg-type]
 
     fake_service.get_authorization_payload.assert_called_once_with(
         credential_id=None, credential_name="main", character_id=42, min_seconds=300
@@ -93,7 +97,10 @@ def test_authorize_does_not_refresh_when_output_exists(
 
     with pytest.raises(typer.BadParameter, match="already exists"):
         authorize(
-            _make_context(tmp_path), cred_name="main", character_id=42, file_out=path
+            _make_context(tmp_path),
+            credential_name="main",
+            character_id=42,
+            file_out=path,
         )  # type: ignore[arg-type]
     manager.assert_not_called()
     assert path.read_text(encoding="utf-8") == "unchanged"
@@ -104,7 +111,7 @@ def test_authorize_does_not_refresh_when_output_exists(
     [
         ({}, "json-credential", 42, 120),
         (
-            {"cred_name": "cli-credential", "character_id": 84, "min_seconds": 0},
+            {"credential_name": "cli-credential", "character_id": 84, "min_seconds": 0},
             "cli-credential",
             84,
             0,
@@ -147,7 +154,11 @@ def test_authorize_combines_json_with_explicit_cli_options(
     path = tmp_path / "input.json"
     path.write_text(
         json.dumps(
-            {"cred_name": "json-credential", "character_id": 42, "min_seconds": 120}
+            {
+                "credential_name": "json-credential",
+                "character_id": 42,
+                "min_seconds": 120,
+            }
         )
     )
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
@@ -192,12 +203,106 @@ def test_authorize_cli_uses_json_fields_and_default_lifetime(
     result = CliRunner().invoke(
         main_typer.app,
         ["--application-directory", str(tmp_path), "authorize", "--from", "-"],
-        input='{"cred_name":"json-credential","character_id":42}',
+        input='{"credential_name":"json-credential","character_id":42}',
     )
 
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["cred_id"] == str(cred_id)
     assert calls == {"name": "json-credential", "seconds": 300}
+
+
+def test_authorize_json_credential_id_is_overridden_by_cli(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Canonical JSON selectors respect explicit CLI ID precedence."""
+    fake_service = MagicMock(spec=EveAuthManager)
+    fake_service.__enter__.return_value = fake_service
+    fake_service.get_authorization_payload.return_value = {
+        "cred_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        "character_id": 42,
+        "character_name": "Jane",
+        "access_token": "access-token",
+        "expires_at": 1000,
+    }
+    monkeypatch.setattr(
+        authorize_module, "EveAuthManager", MagicMock(return_value=fake_service)
+    )
+    path = tmp_path / "input.json"
+    path.write_text(
+        '{"credential_id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",'
+        '"credential_name":"main","character_id":42}',
+        encoding="utf-8",
+    )
+    cli_id = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+    authorize(_make_context(tmp_path), json_args=path, credential_id=cli_id, quiet=True)  # type: ignore[arg-type]
+    fake_service.get_authorization_payload.assert_called_once_with(
+        credential_id=cli_id, credential_name="main", character_id=42, min_seconds=300
+    )
+
+
+def test_authorize_cli_accepts_canonical_selectors_with_json(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Canonical CLI selectors override the corresponding JSON input fields."""
+    fake_service = MagicMock(spec=EveAuthManager)
+    fake_service.__enter__.return_value = fake_service
+    fake_service.get_authorization_payload.return_value = {
+        "cred_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        "character_id": 42,
+        "character_name": "Jane",
+        "access_token": "access-token",
+        "expires_at": 1000,
+    }
+    monkeypatch.setattr(
+        authorize_module, "EveAuthManager", MagicMock(return_value=fake_service)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    cli_id = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "authorize",
+            "--from",
+            "-",
+            "--credential-id",
+            str(cli_id),
+            "--credential-name",
+            "cli-name",
+        ],
+        input='{"credential_id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",'
+        '"credential_name":"json-name","character_id":42}',
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["cred_id"] == str(cli_id)
+    fake_service.get_authorization_payload.assert_called_once_with(
+        credential_id=cli_id,
+        credential_name="cli-name",
+        character_id=42,
+        min_seconds=300,
+    )
+
+
+@pytest.mark.parametrize(
+    "json_input",
+    [
+        '{"cred_name":"main","character_id":42}',
+        '{"cred_id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",'
+        '"credential_name":"main","character_id":42}',
+    ],
+)
+def test_authorize_rejects_legacy_json_selectors(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, json_input: str
+) -> None:
+    """Legacy selectors must not be silently ignored in favor of a different credential."""
+    path = tmp_path / "input.json"
+    path.write_text(json_input, encoding="utf-8")
+    manager = MagicMock()
+    monkeypatch.setattr(authorize_module, "EveAuthManager", manager)
+    with pytest.raises(typer.BadParameter, match="credential_id.*credential_name"):
+        authorize(_make_context(tmp_path), json_args=path, quiet=True)  # type: ignore[arg-type]
+    manager.assert_not_called()
 
 
 def test_authorize_prints_authorized_json_to_stdout(
@@ -241,7 +346,7 @@ def test_authorize_prints_authorized_json_to_stdout(
 
     authorize(
         ctx,
-        cred_name="main-credential",
+        credential_name="main-credential",
         character_id=42,
         min_seconds=120,
         quiet=True,
@@ -308,13 +413,13 @@ def test_authorize_reads_json_from_stdin_when_requested(
     monkeypatch.setattr(
         authorize_module,
         "get_stdin",
-        lambda: '{"cred_name": "stdin-credential", "ignored": true}',
+        lambda: '{"credential_name": "stdin-credential", "ignored": true}',
     )
 
     authorize(
         ctx,
         json_args=Path("-"),
-        cred_id=cred_id,
+        credential_id=cred_id,
         character_id=84,
         min_seconds=180,
         quiet=True,
@@ -344,7 +449,7 @@ def test_authorize_writes_authorized_json_to_file(
     cred_id = UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
     input_path = tmp_path / "authorize-args.json"
     input_path.write_text(
-        json.dumps({"cred_name": "file-credential", "character_id": 7}),
+        json.dumps({"credential_name": "file-credential", "character_id": 7}),
         encoding="utf-8",
     )
     output_path = tmp_path / "authorized.json"
@@ -384,7 +489,7 @@ def test_authorize_writes_authorized_json_to_file(
         ctx,
         json_args=input_path,
         file_out=output_path,
-        cred_id=cred_id,
+        credential_id=cred_id,
         character_id=7,
         min_seconds=240,
         overwrite=True,
@@ -455,7 +560,7 @@ def test_authorize_reports_saved_output_path_when_not_quiet(
 
     authorize(
         ctx,
-        cred_id=cred_id,
+        credential_id=cred_id,
         character_id=9,
         file_out=output_path,
         overwrite=True,

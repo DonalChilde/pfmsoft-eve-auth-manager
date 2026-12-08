@@ -145,7 +145,7 @@ def test_display_requires_credential_selector(
         display(ctx, quiet=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 1
-    assert "Either --cred-id or --cred-name" in capsys.readouterr().err
+    assert "Either --credential-id or --credential-name" in capsys.readouterr().err
 
 
 def test_display_exits_cleanly_when_no_characters_found(
@@ -175,7 +175,7 @@ def test_display_exits_cleanly_when_no_characters_found(
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     with pytest.raises(typer.Exit) as exc_info:
-        display(ctx, cred_name="main", quiet=True)  # type: ignore[arg-type]
+        display(ctx, credential_name="main", quiet=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 0
 
@@ -216,7 +216,7 @@ def test_display_prints_plain_detailed_markdown_to_stdout(
         lambda requested_character: "# Character Detail\n\nbody",
     )
 
-    display(ctx, cred_id=cred_id, character_id=42, plain=True, quiet=True)  # type: ignore[arg-type]
+    display(ctx, credential_id=cred_id, character_id=42, plain=True, quiet=True)  # type: ignore[arg-type]
 
     assert capsys.readouterr().out == "# Character Detail\n\nbody\n"
 
@@ -259,7 +259,7 @@ def test_display_writes_summary_markdown_to_file(
 
     display(  # type: ignore[arg-type]
         ctx,
-        cred_name="main",
+        credential_name="main",
         file_path=output_path,
         overwrite=True,
         quiet=True,
@@ -313,7 +313,7 @@ def test_display_prints_rich_markdown_to_stdout(
         lambda requested_characters: "# Characters Summary\n\ncontent",
     )
 
-    display(ctx, cred_name="main", plain=False, quiet=False)  # type: ignore[arg-type]
+    display(ctx, credential_name="main", plain=False, quiet=False)  # type: ignore[arg-type]
 
     assert console_kwargs == [{"stderr": True}]
     assert printed == [("markdown", "# Characters Summary\n\ncontent")]

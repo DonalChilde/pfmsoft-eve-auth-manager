@@ -43,33 +43,35 @@ def display_characters_summary(
         headers=["character_id", "character_name", "cred_id", "expires_in"],
     )
     for character in characters:
-        table.add_row([
-            character.character_id,
-            character.character_name,
-            character.cred_id,
-            character.expires_in,
-        ])
+        table.add_row(
+            [
+                character.character_id,
+                character.character_name,
+                character.cred_id,
+                character.expires_in,
+            ]
+        )
 
     report_string = "\n".join(["# Characters Summary", "", table.render()])
     return mdformat_text(report_string, extensions=["tables"])
 
 
-@app.command(name="display")
+@app.command(name="list")
 def display(
     ctx: typer.Context,
-    cred_id: Annotated[
+    credential_id: Annotated[
         UUID | None,
         typer.Option(
-            "--cred-id",
-            help="Credential ID to use. One of --cred-id or --cred-name is required."
-            " Takes precedence over --cred-name.",
+            "--credential-id",
+            help="Credential ID to use. One of --credential-id or --credential-name is required."
+            " Takes precedence over --credential-name.",
         ),
     ] = None,
-    cred_name: Annotated[
+    credential_name: Annotated[
         str | None,
         typer.Option(
-            "--cred-name",
-            help="Credential name to use when --cred-id is not provided.",
+            "--credential-name",
+            help="Credential name to use when --credential-id is not provided.",
         ),
     ] = None,
     character_id: Annotated[
@@ -111,8 +113,8 @@ def display(
     """Display authorized characters for the selected credential.
 
     Notes:
-        1. One of --cred-id or --cred-name must be provided.
-        2. If both --cred-id and --cred-name are provided, --cred-id takes
+        1. One of --credential-id or --credential-name must be provided.
+        2. If both --credential-id and --credential-name are provided, --credential-id takes
            precedence.
         3. If character_id is provided, the command outputs a detailed view for
            that character.
@@ -130,13 +132,15 @@ def display(
         messenger = Console(stderr=True, quiet=True)
     else:
         messenger = Console(stderr=True)
-    if cred_id is None and cred_name is None:
-        typer.echo("Either --cred-id or --cred-name must be provided.", err=True)
+    if credential_id is None and credential_name is None:
+        typer.echo(
+            "Either --credential-id or --credential-name must be provided.", err=True
+        )
         raise typer.Exit(1)
     settings = get_auth_manager_settings_from_context(ctx)
     with EveAuthManager(settings.authorization_database_path) as auth_manager:
         credentials = auth_manager.get_credential(
-            credential_id=cred_id, credential_name=cred_name
+            credential_id=credential_id, credential_name=credential_name
         )
         if character_id is not None:
             character = auth_manager.get_character(

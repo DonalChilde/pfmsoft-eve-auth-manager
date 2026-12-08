@@ -62,35 +62,37 @@ def display_credentials_summary(
     )
     for details in credential_details:
         credentials = details.auth_credentials
-        table.add_row([
-            credentials.cred_id,
-            credentials.name,
-            credentials.description,
-            details.authorized_character_count,
-        ])
+        table.add_row(
+            [
+                credentials.cred_id,
+                credentials.name,
+                credentials.description,
+                details.authorized_character_count,
+            ]
+        )
 
     report_string = "\n".join(["# Credentials Summary", "", table.render()])
     return mdformat_text(report_string, extensions=["tables"])
 
 
-@app.command(name="display")
+@app.command(name="list")
 def display(
     ctx: typer.Context,
-    cred_id: Annotated[
+    credential_id: Annotated[
         UUID | None,
         typer.Option(
-            "--cred-id",
+            "--credential-id",
             help="ID of the credentials to display. If provided, display detailed "
-            "information for the specified credentials. If neither --cred-id nor --cred-name "
+            "information for the specified credentials. If neither --credential-id nor --credential-name "
             "is provided, a summary of all credentials will be displayed.",
         ),
     ] = None,
-    cred_name: Annotated[
+    credential_name: Annotated[
         str | None,
         typer.Option(
-            "--cred-name",
+            "--credential-name",
             help="Name of the credentials to display. If provided, display detailed "
-            "information for the specified credentials. If neither --cred-id nor --cred-name "
+            "information for the specified credentials. If neither --credential-id nor --credential-name "
             "is provided, a summary of all credentials will be displayed.",
         ),
     ] = None,
@@ -127,11 +129,11 @@ def display(
     """Display stored credentials as markdown output.
 
     Shows either:
-    1. A detailed report for a selected credential (--cred-id or --cred-name), or
+    1. A detailed report for a selected credential (--credential-id or --credential-name), or
     2. A summary table for all credentials when no selector is provided.
 
     Notes:
-        1. If both --cred-id and --cred-name are provided, --cred-id takes
+        1. If both --credential-id and --credential-name are provided, --credential-id takes
            precedence.
         2. Use --plain to emit plain markdown text instead of Rich-rendered
            markdown.
@@ -146,7 +148,7 @@ def display(
         messenger = Console(stderr=True)
     settings = get_auth_manager_settings_from_context(ctx)
     credentials = _get_credentials_details(
-        settings.authorization_database_path, cred_id, cred_name
+        settings.authorization_database_path, credential_id, credential_name
     )
     if isinstance(credentials, list):
         if not credentials:
@@ -171,18 +173,18 @@ def display(
 
 
 def _get_credentials_details(
-    db_path: Path, cred_id: UUID | None, cred_name: str | None
+    db_path: Path, credential_id: UUID | None, credential_name: str | None
 ) -> CredentialDetails | list[CredentialDetails]:
     """Fetch credential display details for one credential or all credentials.
 
-    If cred_id is provided, it is used for lookup. Otherwise cred_name is used
+    If credential_id is provided, it is used for lookup. Otherwise credential_name is used
     when provided. If neither selector is provided, details for all credentials
     are returned.
     """
     with EveAuthManager(db_path) as auth_manager:
-        if cred_id is not None or cred_name is not None:
+        if credential_id is not None or credential_name is not None:
             credential = auth_manager.get_credential(
-                credential_id=cred_id, credential_name=cred_name
+                credential_id=credential_id, credential_name=credential_name
             )
             return CredentialDetails(
                 auth_credentials=credential,

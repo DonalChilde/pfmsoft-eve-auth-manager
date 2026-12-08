@@ -17,7 +17,7 @@ app = typer.Typer(no_args_is_help=True)
 @app.command(name="remove")
 def remove_credential(
     ctx: typer.Context,
-    cred_id: Annotated[UUID, typer.Argument(help="Credential ID to remove.")],
+    credential_id: Annotated[UUID, typer.Argument(help="Credential ID to remove.")],
     quiet: Annotated[
         bool,
         typer.Option(
@@ -28,7 +28,7 @@ def remove_credential(
 ) -> None:
     """Remove one stored credential by ID.
 
-    Deletes the credential identified by cred_id from the auth database and
+    Deletes the credential identified by credential_id from the auth database and
     prints a confirmation message unless quiet mode is enabled.
 
     Notes:
@@ -42,7 +42,7 @@ def remove_credential(
         messenger = Console(stderr=True)
     settings = get_auth_manager_settings_from_context(ctx)
     with EveAuthManager(settings.authorization_database_path) as auth_manager:
-        removed = auth_manager.remove_credential(credential_id=cred_id)
+        removed = auth_manager.remove_credential(credential_id=credential_id)
     messenger.print(
         f"Credential with ID {removed.credential_id} - "
         f"{removed.credential_name} has been removed."

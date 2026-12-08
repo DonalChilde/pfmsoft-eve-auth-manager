@@ -100,6 +100,15 @@ Top-level commands:
 - `util`: Look up entity names and perform maintenance such as database reset.
 - `version`: Show the installed CLI version and project URL.
 
+Credential selectors use `--credential-id` and `--credential-name`; an ID takes
+precedence if both are provided. For `authorize --from`, use the JSON fields
+`credential_id` and `credential_name`. Explicit CLI options override the
+corresponding JSON fields. The authorization output still uses `cred_id`.
+
+The former `display` commands and `--cred-id`/`--cred-name` options are no
+longer accepted; use `credentials list`, `characters list`, and the selector
+names above. Update `authorize` JSON inputs from `cred_id`/`cred_name` as well.
+
 ## Quick Start
 
 ### 1. Create `credentials.json` from EVE Developers
@@ -160,21 +169,21 @@ cat ./credentials.json | uv run eve-auth credentials add --from -
 Summary:
 
 ```bash
-uv run eve-auth credentials display
+uv run eve-auth credentials list
 ```
 
 Detailed by credential ID:
 
 ```bash
-uv run eve-auth credentials display --cred-id <credential-uuid>
+uv run eve-auth credentials list --credential-id <credential-uuid>
 ```
 
 ### 6. Authorize and add a character
 
 ```bash
-uv run eve-auth characters add <character-id> --cred-id <credential-uuid>
+uv run eve-auth characters add <character-id> --credential-id <credential-uuid>
 # or
-uv run eve-auth characters add <character-id> --cred-name <credential-name>
+uv run eve-auth characters add <character-id> --credential-name <credential-name>
 ```
 
 ### 7. Get an authorization payload
@@ -183,7 +192,7 @@ Use `authorize` to refresh a character if needed and emit an `AuthorizedDict`
 JSON payload.
 
 ```bash
-uv run eve-auth authorize --cred-name <credential-name> --character-id <character-id> --indent 2 --min-seconds 1200
+uv run eve-auth authorize --credential-name <credential-name> --character-id <character-id> --indent 2 --min-seconds 1200
 ```
 
 `--min-seconds 1200` requests refresh behavior for the maximum supported token
@@ -220,7 +229,7 @@ credentials were created.
 
 ```bash
 # Extract fields with Python.
-AUTH_JSON="$(uv run eve-auth authorize --cred-id <credential-uuid> --character-id <character-id>)"
+AUTH_JSON="$(uv run eve-auth authorize --credential-id <credential-uuid> --character-id <character-id>)"
 ACCESS_TOKEN="$(printf '%s' "$AUTH_JSON" | python -c "import sys, json; print(json.load(sys.stdin)['access_token'])")"
 CHARACTER_ID="$(printf '%s' "$AUTH_JSON" | python -c "import sys, json; print(json.load(sys.stdin)['character_id'])")"
 USER_AGENT="eve-auth-manager-readme-example/0.1"
@@ -232,7 +241,7 @@ curl -H "Authorization: Bearer $ACCESS_TOKEN" \
 
 ```bash
 # Extract fields with jq.
-uv run eve-auth authorize --cred-id <credential-uuid> --character-id <character-id> \
+uv run eve-auth authorize --credential-id <credential-uuid> --character-id <character-id> \
 	| jq -r '"\(.access_token) \(.character_id)"' \
 	| {
 			read -r ACCESS_TOKEN CHARACTER_ID
@@ -245,7 +254,7 @@ uv run eve-auth authorize --cred-id <credential-uuid> --character-id <character-
 
 ```bash
 # Save output to a file and read it later.
-uv run eve-auth authorize --cred-id <credential-uuid> --character-id <character-id> \
+uv run eve-auth authorize --credential-id <credential-uuid> --character-id <character-id> \
 	> /tmp/eve-auth-authorized.json
 
 ACCESS_TOKEN="$(jq -r '.access_token' /tmp/eve-auth-authorized.json)"
@@ -285,7 +294,7 @@ with urlopen(request) as response:
 
 ```bash
 # Example invocation for the Python script above.
-uv run eve-auth authorize --cred-id <credential-uuid> --character-id <character-id> \
+uv run eve-auth authorize --credential-id <credential-uuid> --character-id <character-id> \
 	| python ./esi_attributes_from_authorize.py
 ```
 
@@ -329,14 +338,14 @@ if __name__ == "__main__":
 
 ```bash
 # Example invocation for the PEP 723 script above.
-uv run eve-auth authorize --cred-id <credential-uuid> --character-id <character-id> \
+uv run eve-auth authorize --credential-id <credential-uuid> --character-id <character-id> \
 	| uv run ./esi_attributes_from_authorize.py
 ```
 
 ### 10. Display character authorizations
 
 ```bash
-uv run eve-auth characters display --cred-id <credential-uuid>
+uv run eve-auth characters list --credential-id <credential-uuid>
 ```
 
 ### 11. Refresh character tokens
@@ -344,13 +353,13 @@ uv run eve-auth characters display --cred-id <credential-uuid>
 Refresh all for a credential:
 
 ```bash
-uv run eve-auth characters refresh --cred-id <credential-uuid>
+uv run eve-auth characters refresh --credential-id <credential-uuid>
 ```
 
 Refresh one character:
 
 ```bash
-uv run eve-auth characters refresh --cred-id <credential-uuid> <character-id>
+uv run eve-auth characters refresh --credential-id <credential-uuid> <character-id>
 ```
 
 ### 12. Revoke character authorizations
@@ -358,13 +367,13 @@ uv run eve-auth characters refresh --cred-id <credential-uuid> <character-id>
 Revoke all authorized characters for a credential:
 
 ```bash
-uv run eve-auth characters revoke --cred-id <credential-uuid>
+uv run eve-auth characters revoke --credential-id <credential-uuid>
 ```
 
 Revoke specific characters:
 
 ```bash
-uv run eve-auth characters revoke --cred-id <credential-uuid> --character-id <id1> --character-id <id2>
+uv run eve-auth characters revoke --credential-id <credential-uuid> --character-id <id1> --character-id <id2>
 ```
 
 ### 13. Look up EVE entity IDs

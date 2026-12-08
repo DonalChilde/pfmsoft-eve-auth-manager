@@ -92,7 +92,7 @@ def test_add_exits_cleanly_when_character_is_already_authorized(
         lambda **kwargs: pytest.fail("generate_request_params should not be called"),
     )
 
-    add(ctx, 77, cred_id=cred_id, quiet=True)  # type: ignore[arg-type]
+    add(ctx, 77, credential_id=cred_id, quiet=True)  # type: ignore[arg-type]
 
 
 def test_add_completes_successful_authorization_flow(
@@ -196,7 +196,7 @@ def test_add_completes_successful_authorization_flow(
     add(
         ctx,
         42,
-        cred_id=cred_id,
+        credential_id=cred_id,
         browser_auto_open=False,
         server_timeout=45,
         quiet=True,
@@ -293,7 +293,7 @@ def test_add_exits_when_authorization_code_is_not_received(
     )
 
     with pytest.raises(typer.Exit) as exc_info:
-        add(ctx, 42, cred_id=cred_id, browser_auto_open=False, quiet=True)  # type: ignore[arg-type]
+        add(ctx, 42, credential_id=cred_id, browser_auto_open=False, quiet=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 1
 
@@ -381,7 +381,7 @@ def test_add_exits_when_validated_character_does_not_match_request(
     )
 
     with pytest.raises(typer.Exit) as exc_info:
-        add(ctx, 42, cred_id=cred_id, browser_auto_open=False, quiet=True)  # type: ignore[arg-type]
+        add(ctx, 42, credential_id=cred_id, browser_auto_open=False, quiet=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 1
 
@@ -495,7 +495,7 @@ def test_add_browser_auto_open_reports_result(
         lambda **kwargs: character_token,
     )
 
-    add(ctx, 42, cred_id=cred_id, browser_auto_open=True, quiet=False)  # type: ignore[arg-type]
+    add(ctx, 42, credential_id=cred_id, browser_auto_open=True, quiet=False)  # type: ignore[arg-type]
 
     assert printed[: len(expected_messages)] == expected_messages
 
@@ -580,7 +580,7 @@ def test_add_resolves_credentials_by_name(
         lambda **kwargs: character_token,
     )
 
-    add(ctx, 42, cred_name="main", browser_auto_open=False, quiet=True)  # type: ignore[arg-type]
+    add(ctx, 42, credential_name="main", browser_auto_open=False, quiet=True)  # type: ignore[arg-type]
 
     assert calls["get_credential"] == {"cred_id": None, "cred_name": "main"}
     assert calls["get_all_character_ids"] == resolved_cred_id
@@ -621,7 +621,7 @@ def test_add_quiet_still_shows_manual_url_and_timeout_error(
         add(
             _make_context(tmp_path),
             42,
-            cred_name="main",
+            credential_name="main",
             browser_auto_open=False,
             quiet=True,
         )  # type: ignore[arg-type]
