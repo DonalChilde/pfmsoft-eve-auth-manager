@@ -24,11 +24,11 @@ def _make_context(tmp_path: Path) -> SimpleNamespace:
     return SimpleNamespace(obj={SETTINGS_KEY: settings})
 
 
-def _make_character(*, cred_id: UUID, character_id: int) -> AuthorizedCharacter:
+def _make_character(*, credential_id: UUID, character_id: int) -> AuthorizedCharacter:
     """Create an authorized character value for mocked token flow results."""
     return AuthorizedCharacter(
         character_id=character_id,
-        cred_id=cred_id,
+        credential_id=credential_id,
         character_name="Jane Capsuleer",
         expires_at=4_600,
         oauth_token=OauthToken(
@@ -58,7 +58,7 @@ def test_add_exits_cleanly_when_character_is_already_authorized(
 ) -> None:
     """Add should stop before OAuth work when the character already exists."""
     ctx = _make_context(tmp_path)
-    cred_id = UUID("88888888-8888-8888-8888-888888888888")
+    credential_id = UUID("88888888-8888-8888-8888-888888888888")
 
     class FakeManager:
         oauth_metadata = SimpleNamespace(
@@ -72,17 +72,17 @@ def test_add_exits_cleanly_when_character_is_already_authorized(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None = None, cred_name: str | None = None
+            self, *, credential_id: UUID | None = None, credential_name: str | None = None
         ) -> object:
             return SimpleNamespace(
-                cred_id=cred_id,
+                credential_id=credential_id,
                 clientId="client-id",
                 callbackUrl="http://localhost/callback",
                 scopes=["scope.one"],
             )
 
-        def get_all_character_ids(self, credential_id: UUID) -> dict[int, str]:
-            assert credential_id == cred_id
+        def get_all_character_ids(self, requested_id: UUID) -> dict[int, str]:
+            assert requested_id == credential_id
             return {77: "Jane Capsuleer"}
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
@@ -92,7 +92,7 @@ def test_add_exits_cleanly_when_character_is_already_authorized(
         lambda **kwargs: pytest.fail("generate_request_params should not be called"),
     )
 
-    add(ctx, 77, credential_id=cred_id, quiet=True)  # type: ignore[arg-type]
+    add(ctx, 77, credential_id=credential_id, quiet=True)  # type: ignore[arg-type]
 
 
 def test_add_completes_successful_authorization_flow(
@@ -101,7 +101,7 @@ def test_add_completes_successful_authorization_flow(
 ) -> None:
     """Add should request, validate, and store a new authorized character."""
     ctx = _make_context(tmp_path)
-    cred_id = UUID("99999999-9999-9999-9999-999999999999")
+    credential_id = UUID("99999999-9999-9999-9999-999999999999")
     calls: dict[str, object] = {}
     session = object()
     jwks_client = object()
@@ -123,11 +123,11 @@ def test_add_completes_successful_authorization_flow(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None = None, cred_name: str | None = None
+            self, *, credential_id: UUID | None = None, credential_name: str | None = None
         ) -> object:
-            calls["get_credential"] = {"cred_id": cred_id, "cred_name": cred_name}
+            calls["get_credential"] = {"credential_id": credential_id, "credential_name": credential_name}
             return SimpleNamespace(
-                cred_id=cred_id,
+                credential_id=credential_id,
                 clientId="client-id",
                 callbackUrl="http://localhost/callback",
                 scopes=["scope.one", "scope.two"],
@@ -138,9 +138,9 @@ def test_add_completes_successful_authorization_flow(
             return {}
 
         def add_character(
-            self, *, cred_id: UUID, character: AuthorizedCharacter
+            self, *, credential_id: UUID, character: AuthorizedCharacter
         ) -> None:
-            calls["add_character"] = {"cred_id": cred_id, "character": character}
+            calls["add_character"] = {"credential_id": credential_id, "character": character}
 
     request_params = SimpleNamespace(
         redirect_url="https://login.eveonline.com/authorize?foo=bar",
@@ -155,7 +155,7 @@ def test_add_completes_successful_authorization_flow(
             "token_type": "Bearer",
         }
     )
-    character_token = _make_character(cred_id=cred_id, character_id=42)
+    character_token = _make_character(credential_id=credential_id, character_id=42)
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
@@ -196,14 +196,14 @@ def test_add_completes_successful_authorization_flow(
     add(
         ctx,
         42,
-        credential_id=cred_id,
+        credential_id=credential_id,
         browser_auto_open=False,
         server_timeout=45,
         quiet=True,
     )  # type: ignore[arg-type]
 
-    assert calls["get_credential"] == {"cred_id": cred_id, "cred_name": None}
-    assert calls["get_all_character_ids"] == cred_id
+    assert calls["get_credential"] == {"credential_id": credential_id, "credential_name": None}
+    assert calls["get_all_character_ids"] == credential_id
     assert calls["request_params_kwargs"] == {
         "client_id": "client-id",
         "callback_url": "http://localhost/callback",
@@ -228,12 +228,12 @@ def test_add_completes_successful_authorization_flow(
         "oauth_metadata": oauth_metadata,
     }
     assert calls["create_character_token_kwargs"] == {
-        "cred_id": cred_id,
+        "credential_id": credential_id,
         "oauth_token": oauth_token,
         "validated_token": validated_token,
     }
     assert calls["add_character"] == {
-        "cred_id": cred_id,
+        "credential_id": credential_id,
         "character": character_token,
     }
 
@@ -244,7 +244,7 @@ def test_add_exits_when_authorization_code_is_not_received(
 ) -> None:
     """Add should fail when the local callback server does not receive a code."""
     ctx = _make_context(tmp_path)
-    cred_id = UUID("15151515-1515-1515-1515-151515151515")
+    credential_id = UUID("15151515-1515-1515-1515-151515151515")
 
     class FakeManager:
         oauth_metadata = SimpleNamespace(
@@ -258,17 +258,17 @@ def test_add_exits_when_authorization_code_is_not_received(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None = None, cred_name: str | None = None
+            self, *, credential_id: UUID | None = None, credential_name: str | None = None
         ) -> object:
             return SimpleNamespace(
-                cred_id=cred_id,
+                credential_id=credential_id,
                 clientId="client-id",
                 callbackUrl="http://localhost/callback",
                 scopes=["scope.one"],
             )
 
-        def get_all_character_ids(self, credential_id: UUID) -> dict[int, str]:
-            assert credential_id == cred_id
+        def get_all_character_ids(self, requested_id: UUID) -> dict[int, str]:
+            assert requested_id == credential_id
             return {}
 
     request_params = SimpleNamespace(
@@ -293,7 +293,7 @@ def test_add_exits_when_authorization_code_is_not_received(
     )
 
     with pytest.raises(typer.Exit) as exc_info:
-        add(ctx, 42, credential_id=cred_id, browser_auto_open=False, quiet=True)  # type: ignore[arg-type]
+        add(ctx, 42, credential_id=credential_id, browser_auto_open=False, quiet=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 1
 
@@ -304,7 +304,7 @@ def test_add_exits_when_validated_character_does_not_match_request(
 ) -> None:
     """Add should fail when the returned token belongs to a different character."""
     ctx = _make_context(tmp_path)
-    cred_id = UUID("16161616-1616-1616-1616-161616161616")
+    credential_id = UUID("16161616-1616-1616-1616-161616161616")
 
     class FakeManager:
         oauth_metadata = SimpleNamespace(
@@ -320,21 +320,21 @@ def test_add_exits_when_validated_character_does_not_match_request(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None = None, cred_name: str | None = None
+            self, *, credential_id: UUID | None = None, credential_name: str | None = None
         ) -> object:
             return SimpleNamespace(
-                cred_id=cred_id,
+                credential_id=credential_id,
                 clientId="client-id",
                 callbackUrl="http://localhost/callback",
                 scopes=["scope.one"],
             )
 
-        def get_all_character_ids(self, credential_id: UUID) -> dict[int, str]:
-            assert credential_id == cred_id
+        def get_all_character_ids(self, requested_id: UUID) -> dict[int, str]:
+            assert requested_id == credential_id
             return {}
 
         def add_character(
-            self, *, cred_id: UUID, character: AuthorizedCharacter
+            self, *, credential_id: UUID, character: AuthorizedCharacter
         ) -> None:
             pytest.fail("add_character should not be called")
 
@@ -351,7 +351,7 @@ def test_add_exits_when_validated_character_does_not_match_request(
             "token_type": "Bearer",
         }
     )
-    mismatched_character = _make_character(cred_id=cred_id, character_id=999)
+    mismatched_character = _make_character(credential_id=credential_id, character_id=999)
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
@@ -381,7 +381,7 @@ def test_add_exits_when_validated_character_does_not_match_request(
     )
 
     with pytest.raises(typer.Exit) as exc_info:
-        add(ctx, 42, credential_id=cred_id, browser_auto_open=False, quiet=True)  # type: ignore[arg-type]
+        add(ctx, 42, credential_id=credential_id, browser_auto_open=False, quiet=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 1
 
@@ -407,7 +407,7 @@ def test_add_browser_auto_open_reports_result(
 ) -> None:
     """Add should report whether automatic browser launch succeeded."""
     ctx = _make_context(tmp_path)
-    cred_id = UUID("20202020-2020-2020-2020-202020202020")
+    credential_id = UUID("20202020-2020-2020-2020-202020202020")
     oauth_metadata = SimpleNamespace(
         authorization_endpoint="https://login.eveonline.com/authorize"
     )
@@ -420,7 +420,7 @@ def test_add_browser_auto_open_reports_result(
         }
     )
     validated_token = SimpleNamespace(character_id=42, character_name="Jane Capsuleer")
-    character_token = _make_character(cred_id=cred_id, character_id=42)
+    character_token = _make_character(credential_id=credential_id, character_id=42)
     request_params = SimpleNamespace(
         redirect_url="https://login.eveonline.com/authorize?foo=bar",
         state="expected-state",
@@ -448,25 +448,25 @@ def test_add_browser_auto_open_reports_result(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None = None, cred_name: str | None = None
+            self, *, credential_id: UUID | None = None, credential_name: str | None = None
         ) -> object:
             return SimpleNamespace(
-                cred_id=cred_id,
+                credential_id=credential_id,
                 clientId="client-id",
                 callbackUrl="http://localhost/callback",
                 scopes=["scope.one"],
             )
 
-        def get_all_character_ids(self, credential_id: UUID) -> dict[int, str]:
-            assert credential_id == cred_id
+        def get_all_character_ids(self, requested_id: UUID) -> dict[int, str]:
+            assert requested_id == credential_id
             return {}
 
         def add_character(
-            self, *, cred_id: UUID, character: AuthorizedCharacter
+            self, *, credential_id: UUID, character: AuthorizedCharacter
         ) -> None:
             assert (
-                cred_id
-                == character.cred_id
+                credential_id
+                == character.credential_id
                 == UUID("20202020-2020-2020-2020-202020202020")
             )
 
@@ -495,7 +495,7 @@ def test_add_browser_auto_open_reports_result(
         lambda **kwargs: character_token,
     )
 
-    add(ctx, 42, credential_id=cred_id, browser_auto_open=True, quiet=False)  # type: ignore[arg-type]
+    add(ctx, 42, credential_id=credential_id, browser_auto_open=True, quiet=False)  # type: ignore[arg-type]
 
     assert printed[: len(expected_messages)] == expected_messages
 
@@ -504,7 +504,7 @@ def test_add_resolves_credentials_by_name(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """Add should use `cred_name` when no credential ID is provided."""
+    """Add should use `credential_name` when no credential ID is provided."""
     ctx = _make_context(tmp_path)
     resolved_cred_id = UUID("23232323-2323-2323-2323-232323232323")
     calls: dict[str, object] = {}
@@ -525,7 +525,7 @@ def test_add_resolves_credentials_by_name(
         }
     )
     validated_token = SimpleNamespace(character_id=42, character_name="Jane Capsuleer")
-    character_token = _make_character(cred_id=resolved_cred_id, character_id=42)
+    character_token = _make_character(credential_id=resolved_cred_id, character_id=42)
 
     class FakeManager:
         def __init__(self) -> None:
@@ -540,11 +540,11 @@ def test_add_resolves_credentials_by_name(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None = None, cred_name: str | None = None
+            self, *, credential_id: UUID | None = None, credential_name: str | None = None
         ) -> object:
-            calls["get_credential"] = {"cred_id": cred_id, "cred_name": cred_name}
+            calls["get_credential"] = {"credential_id": credential_id, "credential_name": credential_name}
             return SimpleNamespace(
-                cred_id=resolved_cred_id,
+                credential_id=resolved_cred_id,
                 clientId="client-id",
                 callbackUrl="http://localhost/callback",
                 scopes=["scope.one"],
@@ -555,9 +555,9 @@ def test_add_resolves_credentials_by_name(
             return {}
 
         def add_character(
-            self, *, cred_id: UUID, character: AuthorizedCharacter
+            self, *, credential_id: UUID, character: AuthorizedCharacter
         ) -> None:
-            calls["add_character"] = {"cred_id": cred_id, "character": character}
+            calls["add_character"] = {"credential_id": credential_id, "character": character}
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
@@ -582,10 +582,10 @@ def test_add_resolves_credentials_by_name(
 
     add(ctx, 42, credential_name="main", browser_auto_open=False, quiet=True)  # type: ignore[arg-type]
 
-    assert calls["get_credential"] == {"cred_id": None, "cred_name": "main"}
+    assert calls["get_credential"] == {"credential_id": None, "credential_name": "main"}
     assert calls["get_all_character_ids"] == resolved_cred_id
     assert calls["add_character"] == {
-        "cred_id": resolved_cred_id,
+        "credential_id": resolved_cred_id,
         "character": character_token,
     }
 

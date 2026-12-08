@@ -56,12 +56,12 @@ def _make_app_credential(name: str = "primary-app") -> EsiAppCredential:
 
 
 def _make_authorized_character(
-    *, cred_id: UUID, character_id: int
+    *, credential_id: UUID, character_id: int
 ) -> AuthorizedCharacter:
     """Create an authorized character fixture with a live-ish token payload."""
     return AuthorizedCharacter(
         character_id=character_id,
-        cred_id=cred_id,
+        credential_id=credential_id,
         character_name=f"Character {character_id}",
         expires_at=Instant.now().timestamp() + 3_600,
         oauth_token=OauthToken(
@@ -286,7 +286,7 @@ def test_manager_credential_lifecycle_and_remove_with_revoke(
     monkeypatch.setattr(manager_module, "Instant", FakeInstant)
     try:
         with pytest.raises(
-            ValueError, match="Either cred_id or cred_name must be provided"
+            ValueError, match="Either credential_id or credential_name must be provided"
         ):
             manager.get_credential()
 
@@ -295,9 +295,9 @@ def test_manager_credential_lifecycle_and_remove_with_revoke(
         added = manager.add_credential(app_credential)
 
         assert added == {expected_cred_id: app_credential.name}
-        fetched = manager.get_credential(cred_id=expected_cred_id)
+        fetched = manager.get_credential(credential_id=expected_cred_id)
         assert fetched == AuthCredential(
-            cred_id=expected_cred_id,
+            credential_id=expected_cred_id,
             name=app_credential.name,
             description=app_credential.description,
             clientId=app_credential.clientId,
@@ -306,18 +306,20 @@ def test_manager_credential_lifecycle_and_remove_with_revoke(
             scopes=app_credential.scopes,
             created_at=1_234,
         )
-        assert manager.get_credential(cred_name=app_credential.name) == fetched
+        assert manager.get_credential(credential_name=app_credential.name) == fetched
         assert manager.get_all_credentials() == [fetched]
 
         with pytest.raises(CredentialNotFoundError):
-            manager.get_credential(cred_id=UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"))
+            manager.get_credential(
+                credential_id=UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+            )
 
         calls: list[tuple[UUID, set[int] | None]] = []
         monkeypatch.setattr(
             manager,
             "revoke_characters",
-            lambda cred_id, character_ids=None: (
-                calls.append((cred_id, character_ids)) or {}
+            lambda credential_id, character_ids=None: (
+                calls.append((credential_id, character_ids)) or {}
             ),
         )
         assert manager.remove_credential(expected_cred_id) == {
@@ -326,6 +328,66 @@ def test_manager_credential_lifecycle_and_remove_with_revoke(
         assert calls == []
         with pytest.raises(CredentialNotFoundError):
             manager.remove_credential(expected_cred_id)
+    finally:
+        manager.__exit__(None, None, None)
+
+
+def test_manager_uses_canonical_credential_keywords(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Canonical selectors work through credential and character operations."""
+    manager, _events = _enter_manager(tmp_path, monkeypatch)
+    try:
+        app_credential = _make_app_credential()
+        credential_id = next(iter(manager.add_credential(app_credential)))
+        character = _make_authorized_character(
+            credential_id=credential_id, character_id=7
+        )
+        assert (
+            manager.get_credential(
+                credential_id=credential_id, credential_name="different"
+            ).name
+            == app_credential.name
+        )
+        assert (
+            manager.get_credential(credential_name=app_credential.name).credential_id
+            == credential_id
+        )
+        assert manager.add_character(
+            credential_id=credential_id, character=character
+        ) == {7: "Character 7"}
+        assert (
+            manager.get_character(credential_id=credential_id, character_id=7)
+            == character
+        )
+        assert manager.get_all_characters(credential_id=credential_id) == [character]
+        assert manager.get_all_character_ids(credential_id=credential_id) == {
+            7: "Character 7"
+        }
+        assert (
+            manager.refresh_character(
+                credential_id=credential_id, character_id=7, min_seconds=0
+            )
+            == character
+        )
+        assert manager.refresh_characters(
+            credential_id=credential_id, min_seconds=0
+        ) == [character]
+        monkeypatch.setattr(
+            manager_module.token_tools, "revoke_refresh_token", lambda **kwargs: None
+        )
+        assert manager.revoke_character(
+            credential_id=credential_id, character_id=7
+        ) == {7: "Character 7"}
+        manager.add_character(credential_id=credential_id, character=character)
+        assert manager.revoke_characters(credential_id=credential_id) == {
+            7: "Character 7"
+        }
+        assert manager.remove_credential(credential_id=credential_id) == {
+            credential_id: app_credential.name
+        }
+        with pytest.raises(TypeError, match="cred_id"):
+            manager.get_credential(**{"cred_id": credential_id})
     finally:
         manager.__exit__(None, None, None)
 
@@ -341,18 +403,18 @@ def test_manager_get_credential_by_name_and_remove_existing_characters(
         manager.add_credential(app_credential)
         manager.add_character(
             expected_cred_id,
-            _make_authorized_character(cred_id=expected_cred_id, character_id=77),
+            _make_authorized_character(credential_id=expected_cred_id, character_id=77),
         )
 
         with pytest.raises(CredentialNotFoundError):
-            manager.get_credential(cred_name="missing-name")
+            manager.get_credential(credential_name="missing-name")
 
         calls: list[tuple[UUID, set[int] | None]] = []
         monkeypatch.setattr(
             manager,
             "revoke_characters",
-            lambda cred_id, character_ids=None: (
-                calls.append((cred_id, character_ids)) or {77: "Character 77"}
+            lambda credential_id, character_ids=None: (
+                calls.append((credential_id, character_ids)) or {77: "Character 77"}
             ),
         )
 
@@ -373,7 +435,7 @@ def test_manager_character_and_revocation_operations(
     try:
         app_credential = _make_app_credential()
         credential = AuthCredential(
-            cred_id=credential_id,
+            credential_id=credential_id,
             name=app_credential.name,
             description=app_credential.description,
             clientId=app_credential.clientId,
@@ -385,8 +447,8 @@ def test_manager_character_and_revocation_operations(
         manager_module.query.write_credentials(
             manager._connection_check(), credentials=credential
         )
-        first = _make_authorized_character(cred_id=credential_id, character_id=7)
-        second = _make_authorized_character(cred_id=credential_id, character_id=9)
+        first = _make_authorized_character(credential_id=credential_id, character_id=7)
+        second = _make_authorized_character(credential_id=credential_id, character_id=9)
 
         with pytest.raises(CredentialNotFoundError):
             manager.add_character(UUID("dddddddd-dddd-dddd-dddd-dddddddddddd"), first)
@@ -458,7 +520,7 @@ def test_manager_revoke_characters_without_id_filter_revokes_all(
     try:
         app_credential = _make_app_credential("bulk-revoke-app")
         credential = AuthCredential(
-            cred_id=credential_id,
+            credential_id=credential_id,
             name=app_credential.name,
             description=app_credential.description,
             clientId=app_credential.clientId,
@@ -470,8 +532,8 @@ def test_manager_revoke_characters_without_id_filter_revokes_all(
         manager_module.query.write_credentials(
             manager._connection_check(), credentials=credential
         )
-        first = _make_authorized_character(cred_id=credential_id, character_id=7)
-        second = _make_authorized_character(cred_id=credential_id, character_id=9)
+        first = _make_authorized_character(credential_id=credential_id, character_id=7)
+        second = _make_authorized_character(credential_id=credential_id, character_id=9)
         manager_module.query.write_authorized_character(
             manager._connection_check(), character=first
         )
@@ -506,7 +568,7 @@ def test_manager_refresh_operations_update_only_needed_characters(
     try:
         app_credential = _make_app_credential()
         credential = AuthCredential(
-            cred_id=credential_id,
+            credential_id=credential_id,
             name=app_credential.name,
             description=app_credential.description,
             clientId=app_credential.clientId,
@@ -520,7 +582,7 @@ def test_manager_refresh_operations_update_only_needed_characters(
         )
         expiring = AuthorizedCharacter(
             character_id=7,
-            cred_id=credential_id,
+            credential_id=credential_id,
             character_name="Expiring Character",
             expires_at=current_timestamp - 10,
             oauth_token=OauthToken(
@@ -534,7 +596,7 @@ def test_manager_refresh_operations_update_only_needed_characters(
         )
         fresh = AuthorizedCharacter(
             character_id=9,
-            cred_id=credential_id,
+            credential_id=credential_id,
             character_name="Fresh Character",
             expires_at=current_timestamp + 50_000,
             oauth_token=OauthToken(
@@ -563,7 +625,7 @@ def test_manager_refresh_operations_update_only_needed_characters(
         )
         refreshed_character = AuthorizedCharacter(
             character_id=7,
-            cred_id=credential_id,
+            credential_id=credential_id,
             character_name="Expiring Character",
             expires_at=current_timestamp + 7_200,
             oauth_token=refreshed_token,
@@ -619,7 +681,7 @@ def test_manager_refresh_operations_update_only_needed_characters(
             ],
             "create": [
                 {
-                    "cred_id": credential_id,
+                    "credential_id": credential_id,
                     "oauth_token": refreshed_token,
                     "validated_token": SimpleNamespace(
                         character_id=7, character_name="Expiring Character"
@@ -645,7 +707,7 @@ def test_manager_refresh_characters_subset_refreshes_only_selected_expiring_rows
     try:
         app_credential = _make_app_credential("subset-app")
         credential = AuthCredential(
-            cred_id=credential_id,
+            credential_id=credential_id,
             name=app_credential.name,
             description=app_credential.description,
             clientId=app_credential.clientId,
@@ -659,7 +721,7 @@ def test_manager_refresh_characters_subset_refreshes_only_selected_expiring_rows
         )
         expiring = AuthorizedCharacter(
             character_id=7,
-            cred_id=credential_id,
+            credential_id=credential_id,
             character_name="Expiring Character",
             expires_at=current_timestamp - 1,
             oauth_token=OauthToken(
@@ -673,7 +735,7 @@ def test_manager_refresh_characters_subset_refreshes_only_selected_expiring_rows
         )
         other = AuthorizedCharacter(
             character_id=9,
-            cred_id=credential_id,
+            credential_id=credential_id,
             character_name="Other Character",
             expires_at=current_timestamp - 1,
             oauth_token=OauthToken(
@@ -702,7 +764,7 @@ def test_manager_refresh_characters_subset_refreshes_only_selected_expiring_rows
         )
         refreshed_character = AuthorizedCharacter(
             character_id=7,
-            cred_id=credential_id,
+            credential_id=credential_id,
             character_name="Expiring Character",
             expires_at=current_timestamp + 7_200,
             oauth_token=refreshed_token,

@@ -206,7 +206,7 @@ def validate_token(
 
 
 def create_character_token(
-    cred_id: UUID, oauth_token: OauthToken, validated_token: ValidatedToken
+    credential_id: UUID, oauth_token: OauthToken, validated_token: ValidatedToken
 ) -> AuthorizedCharacter:
     """Create an `AuthorizedCharacter` from validated token data.
 
@@ -215,7 +215,7 @@ def create_character_token(
     authorized character.
 
     Args:
-        cred_id: Credential identifier that owns the authorized character.
+        credential_id: Credential identifier that owns the authorized character.
         oauth_token: Raw OAuth token response wrapped in the application model.
         validated_token: Validated token claims containing character identity
             and expiration data.
@@ -227,6 +227,6 @@ def create_character_token(
         oauth_token=oauth_token,
         character_id=validated_token.character_id,
         character_name=validated_token.character_name,
-        cred_id=cred_id,
+        credential_id=credential_id,
         expires_at=validated_token.expires_at,
     )

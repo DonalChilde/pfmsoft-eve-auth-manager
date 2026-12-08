@@ -29,11 +29,11 @@ def _make_context(tmp_path: Path) -> SimpleNamespace:
     return SimpleNamespace(obj={SETTINGS_KEY: settings})
 
 
-def _make_character(*, cred_id: UUID, character_id: int) -> AuthorizedCharacter:
+def _make_character(*, credential_id: UUID, character_id: int) -> AuthorizedCharacter:
     """Create an authorized character fixture for display tests."""
     return AuthorizedCharacter(
         character_id=character_id,
-        cred_id=cred_id,
+        credential_id=credential_id,
         character_name=f"Character {character_id}",
         expires_at=4_600,
         oauth_token=OauthToken(
@@ -51,7 +51,7 @@ def test_detailed_display_includes_all_character_fields() -> None:
     """Detailed display should include stored and computed character data."""
     character = AuthorizedCharacter(
         character_id=42,
-        cred_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+        credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
         character_name="Jane Capsuleer",
         expires_at=4_600,
         oauth_token=OauthToken(
@@ -69,7 +69,7 @@ def test_detailed_display_includes_all_character_fields() -> None:
     assert "# Character Details" in output
     assert "character_id" in output
     assert "42" in output
-    assert "cred_id" in output
+    assert "credential_id" in output
     assert "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" in output
     assert "character_name" in output
     assert "Jane Capsuleer" in output
@@ -85,7 +85,7 @@ def test_character_summary_lists_requested_columns() -> None:
     """Summary display should list identity, credential, and expiration data."""
     first = AuthorizedCharacter(
         character_id=42,
-        cred_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+        credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
         character_name="Jane Capsuleer",
         expires_at=4_600,
         oauth_token=OauthToken(
@@ -99,7 +99,7 @@ def test_character_summary_lists_requested_columns() -> None:
     )
     second = AuthorizedCharacter(
         character_id=84,
-        cred_id=UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+        credential_id=UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
         character_name="John Capsuleer",
         expires_at=8_200,
         oauth_token=OauthToken(
@@ -117,7 +117,7 @@ def test_character_summary_lists_requested_columns() -> None:
     assert "# Characters Summary" in output
     assert "character_id" in output
     assert "character_name" in output
-    assert "cred_id" in output
+    assert "credential_id" in output
     assert "expires_in" in output
     assert "42" in output
     assert "Jane Capsuleer" in output
@@ -164,9 +164,9 @@ def test_display_exits_cleanly_when_no_characters_found(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None = None, cred_name: str | None = None
+            self, *, credential_id: UUID | None = None, credential_name: str | None = None
         ) -> object:
-            return SimpleNamespace(cred_id=cred_id or resolved_cred_id)
+            return SimpleNamespace(credential_id=credential_id or resolved_cred_id)
 
         def get_all_characters(self, credential_id: UUID) -> list[AuthorizedCharacter]:
             assert credential_id == resolved_cred_id
@@ -187,8 +187,8 @@ def test_display_prints_plain_detailed_markdown_to_stdout(
 ) -> None:
     """Display should print plain markdown for a detailed single-character view."""
     ctx = _make_context(tmp_path)
-    cred_id = UUID("13131313-1313-1313-1313-131313131313")
-    character = _make_character(cred_id=cred_id, character_id=42)
+    credential_id = UUID("13131313-1313-1313-1313-131313131313")
+    character = _make_character(credential_id=credential_id, character_id=42)
 
     class FakeManager:
         def __enter__(self) -> "FakeManager":
@@ -198,14 +198,14 @@ def test_display_prints_plain_detailed_markdown_to_stdout(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None = None, cred_name: str | None = None
+            self, *, credential_id: UUID | None = None, credential_name: str | None = None
         ) -> object:
-            return SimpleNamespace(cred_id=cred_id)
+            return SimpleNamespace(credential_id=credential_id)
 
         def get_character(
-            self, credential_id: UUID, character_id: int
+            self, requested_id: UUID, character_id: int
         ) -> AuthorizedCharacter:
-            assert credential_id == cred_id
+            assert requested_id == credential_id
             assert character_id == 42
             return character
 
@@ -216,7 +216,7 @@ def test_display_prints_plain_detailed_markdown_to_stdout(
         lambda requested_character: "# Character Detail\n\nbody",
     )
 
-    display(ctx, credential_id=cred_id, character_id=42, plain=True, quiet=True)  # type: ignore[arg-type]
+    display(ctx, credential_id=credential_id, character_id=42, plain=True, quiet=True)  # type: ignore[arg-type]
 
     assert capsys.readouterr().out == "# Character Detail\n\nbody\n"
 
@@ -229,8 +229,8 @@ def test_display_writes_summary_markdown_to_file(
     ctx = _make_context(tmp_path)
     resolved_cred_id = UUID("14141414-1414-1414-1414-141414141414")
     characters = [
-        _make_character(cred_id=resolved_cred_id, character_id=7),
-        _make_character(cred_id=resolved_cred_id, character_id=9),
+        _make_character(credential_id=resolved_cred_id, character_id=7),
+        _make_character(credential_id=resolved_cred_id, character_id=9),
     ]
     output_path = tmp_path / "characters.md"
 
@@ -242,9 +242,9 @@ def test_display_writes_summary_markdown_to_file(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None = None, cred_name: str | None = None
+            self, *, credential_id: UUID | None = None, credential_name: str | None = None
         ) -> object:
-            return SimpleNamespace(cred_id=cred_id or resolved_cred_id)
+            return SimpleNamespace(credential_id=credential_id or resolved_cred_id)
 
         def get_all_characters(self, credential_id: UUID) -> list[AuthorizedCharacter]:
             assert credential_id == resolved_cred_id
@@ -279,7 +279,7 @@ def test_display_prints_rich_markdown_to_stdout(
     resolved_cred_id = UUID("15151515-1515-1515-1515-151515151515")
     printed: list[object] = []
     console_kwargs: list[dict[str, object]] = []
-    characters = [_make_character(cred_id=resolved_cred_id, character_id=7)]
+    characters = [_make_character(credential_id=resolved_cred_id, character_id=7)]
 
     class FakeConsole:
         def __init__(self, **kwargs: object) -> None:
@@ -296,9 +296,9 @@ def test_display_prints_rich_markdown_to_stdout(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None = None, cred_name: str | None = None
+            self, *, credential_id: UUID | None = None, credential_name: str | None = None
         ) -> object:
-            return SimpleNamespace(cred_id=cred_id or resolved_cred_id)
+            return SimpleNamespace(credential_id=credential_id or resolved_cred_id)
 
         def get_all_characters(self, credential_id: UUID) -> list[AuthorizedCharacter]:
             assert credential_id == resolved_cred_id

@@ -28,7 +28,7 @@ class EsiAppCredential:
 class AuthCredential(EsiAppCredential):
     """Stored application credential with database identity and creation timestamp."""
 
-    cred_id: UUID
+    credential_id: UUID
     """Identifier used to distinguish between multiple credential sets."""
     created_at: int
     """The timestamp of when the credential was created, in seconds since the epoch."""
@@ -122,7 +122,7 @@ class AuthorizedCharacter:
 
     character_id: int
     """The ID of the character."""
-    cred_id: UUID
+    credential_id: UUID
     """The ID of the credential."""
     character_name: str
     """The name of the character."""
@@ -221,7 +221,7 @@ class AuthorizedDict(TypedDict):
     to ESI, without exposing sensitive information like the refresh token.
     """
 
-    cred_id: str
+    credential_id: str
     character_id: int
     character_name: str
     expires_at: int

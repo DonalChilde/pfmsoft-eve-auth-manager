@@ -37,7 +37,7 @@ def detailed_display(credential_details: CredentialDetails) -> str:
     credentials = credential_details.auth_credentials
 
     table_rows: list[list[Any]] = []
-    table_rows.append(["cred_id", str(credentials.cred_id)])
+    table_rows.append(["credential_id", str(credentials.credential_id)])
     table_rows.append(["created_at", Instant.from_timestamp(credentials.created_at)])
     table_rows.append(["characters", credential_details.authorized_character_count])
     table_rows.append(["name", credentials.name])
@@ -58,13 +58,13 @@ def display_credentials_summary(
 ) -> str:
     """Return a markdown summary table for multiple stored credentials."""
     table = MarkdownTable(
-        headers=["cred_id", "name", "description", "authorized_character_count"]
+        headers=["credential_id", "name", "description", "authorized_character_count"]
     )
     for details in credential_details:
         credentials = details.auth_credentials
         table.add_row(
             [
-                credentials.cred_id,
+                credentials.credential_id,
                 credentials.name,
                 credentials.description,
                 details.authorized_character_count,
@@ -189,7 +189,7 @@ def _get_credentials_details(
             return CredentialDetails(
                 auth_credentials=credential,
                 authorized_character_count=auth_manager.count_authorized_characters(
-                    credential_id=credential.cred_id
+                    credential_id=credential.credential_id
                 ),
             )
         else:
@@ -197,7 +197,7 @@ def _get_credentials_details(
                 CredentialDetails(
                     auth_credentials=cred,
                     authorized_character_count=auth_manager.count_authorized_characters(
-                        credential_id=cred.cred_id
+                        credential_id=cred.credential_id
                     ),
                 )
                 for cred in auth_manager.list_credentials()

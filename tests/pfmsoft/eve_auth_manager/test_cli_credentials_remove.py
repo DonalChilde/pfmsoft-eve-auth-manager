@@ -28,7 +28,7 @@ def test_remove_credential_delegates_to_auth_manager(
 ) -> None:
     """Remove credential should call the auth manager with the requested UUID."""
     ctx = _make_context(tmp_path)
-    cred_id = UUID("33333333-3333-3333-3333-333333333333")
+    credential_id = UUID("33333333-3333-3333-3333-333333333333")
     calls: dict[str, object] = {}
 
     class FakeManager:
@@ -39,14 +39,14 @@ def test_remove_credential_delegates_to_auth_manager(
             return None
 
         def remove_credential(self, requested_cred_id: UUID) -> dict[UUID, str]:
-            calls["cred_id"] = requested_cred_id
+            calls["credential_id"] = requested_cred_id
             return {requested_cred_id: "Main App"}
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
-    remove_credential(ctx, cred_id, quiet=True)  # type: ignore[arg-type]
+    remove_credential(ctx, credential_id, quiet=True)  # type: ignore[arg-type]
 
-    assert calls["cred_id"] == cred_id
+    assert calls["credential_id"] == credential_id
 
 
 def test_remove_credential_prints_confirmation_when_not_quiet(
@@ -55,7 +55,7 @@ def test_remove_credential_prints_confirmation_when_not_quiet(
 ) -> None:
     """Remove credential should print the removal confirmation in normal mode."""
     ctx = _make_context(tmp_path)
-    cred_id = UUID("44444444-4444-4444-4444-444444444444")
+    credential_id = UUID("44444444-4444-4444-4444-444444444444")
     printed: list[str] = []
     console_kwargs: list[dict[str, object]] = []
 
@@ -74,15 +74,15 @@ def test_remove_credential_prints_confirmation_when_not_quiet(
             return None
 
         def remove_credential(self, requested_cred_id: UUID) -> dict[UUID, str]:
-            assert requested_cred_id == cred_id
+            assert requested_cred_id == credential_id
             return {requested_cred_id: "Main App"}
 
     monkeypatch.setattr(remove_module, "Console", FakeConsole)
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
-    remove_credential(ctx, cred_id, quiet=False)  # type: ignore[arg-type]
+    remove_credential(ctx, credential_id, quiet=False)  # type: ignore[arg-type]
 
     assert console_kwargs == [{"stderr": True}]
     assert printed == [
-        f"Credential with ID {cred_id} - Main App has been removed.",
+        f"Credential with ID {credential_id} - Main App has been removed.",
     ]

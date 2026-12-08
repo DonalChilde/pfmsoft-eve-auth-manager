@@ -95,7 +95,7 @@ class EveAuthManager:
         if credential_id is None and credential_name is None:
             raise ValueError("A credential ID or name is required.")
         return self._manager.get_credential(
-            cred_id=credential_id, cred_name=credential_name
+            credential_id=credential_id, credential_name=credential_name
         )
 
     def list_credentials(self) -> list[AuthCredential]:
@@ -196,10 +196,10 @@ class EveAuthManager:
             credential_id=credential_id, credential_name=credential_name
         )
 
-        existing = self._manager.get_all_character_ids(credential.cred_id)
+        existing = self._manager.get_all_character_ids(credential.credential_id)
         if character_id in existing:
             return CharacterAuthorizationResult(
-                credential_id=credential.cred_id,
+                credential_id=credential.credential_id,
                 character_id=character_id,
                 character_name=existing[character_id],
                 already_authorized=True,
@@ -230,16 +230,20 @@ class EveAuthManager:
             oauth_metadata=metadata,
         )
         character = token_tools.create_character_token(
-            cred_id=credential.cred_id, oauth_token=token, validated_token=validated
+            credential_id=credential.credential_id,
+            oauth_token=token,
+            validated_token=validated,
         )
         if character.character_id != character_id:
             raise CharacterIdentityMismatchError(
                 f"Received token for character ID {character.character_id}, "
                 f"but expected {character_id}."
             )
-        self._manager.add_character(cred_id=credential.cred_id, character=character)
+        self._manager.add_character(
+            credential_id=credential.credential_id, character=character
+        )
         return CharacterAuthorizationResult(
-            credential_id=credential.cred_id,
+            credential_id=credential.credential_id,
             character_id=character.character_id,
             character_name=character.character_name,
             already_authorized=False,
@@ -271,12 +275,12 @@ class EveAuthManager:
             credential_id=credential_id, credential_name=credential_name
         )
         character = self._manager.refresh_character(
-            cred_id=credential.cred_id,
+            credential_id=credential.credential_id,
             character_id=character_id,
             min_seconds=min_seconds,
         )
         return AuthorizedDict(
-            cred_id=str(character.cred_id),
+            credential_id=str(character.credential_id),
             character_id=character.character_id,
             character_name=character.character_name,
             access_token=character.oauth_token.access_token,

@@ -40,14 +40,14 @@ def display_characters_summary(
 ) -> str:
     """Render a markdown summary table for multiple characters."""
     table = MarkdownTable(
-        headers=["character_id", "character_name", "cred_id", "expires_in"],
+        headers=["character_id", "character_name", "credential_id", "expires_in"],
     )
     for character in characters:
         table.add_row(
             [
                 character.character_id,
                 character.character_name,
-                character.cred_id,
+                character.credential_id,
                 character.expires_in,
             ]
         )
@@ -145,11 +145,13 @@ def display(
         )
         if character_id is not None:
             character = auth_manager.get_character(
-                credential_id=credentials.cred_id, character_id=character_id
+                credential_id=credentials.credential_id, character_id=character_id
             )
             output = detailed_display(character)
         else:
-            characters = auth_manager.list_characters(credential_id=credentials.cred_id)
+            characters = auth_manager.list_characters(
+                credential_id=credentials.credential_id
+            )
             if not characters:
                 messenger.print("[yellow]No characters found in the database.[/yellow]")
                 raise typer.Exit(0)

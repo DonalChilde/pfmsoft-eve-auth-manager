@@ -35,12 +35,14 @@ Work started:
   through it while retaining CLI confirmation.
 - Renamed credential and character `display` commands to `list`, standardized CLI
   selector options and `authorize` JSON input fields to `credential_*`, and
-  documented migration without aliases. Authorization output still uses `cred_id`.
+  documented migration without aliases.
 - Standardized character selectors to `--character-id` for add, list, and refresh,
   retaining all-character behavior when the optional selector is omitted.
 - Added lazy package-level exports for public operations, models, and exceptions,
   and updated API examples to use the package namespace.
-- Validation: 233 tests pass with Whenever deprecation warnings treated as errors;
+- Renamed credential selectors, model fields, authorization payload fields, and
+  SQLite ID columns to `credential_*`. Existing databases are not migrated.
+- Validation: 237 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 

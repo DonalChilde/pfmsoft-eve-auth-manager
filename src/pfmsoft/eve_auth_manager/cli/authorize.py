@@ -139,7 +139,7 @@ def authorize(
         when --to - is used, otherwise it is written to the requested file.
 
         AuthorizedDict fields:
-            cred_id: String form of the credential UUID used for the
+            credential_id: String form of the credential UUID used for the
                 authorization.
             character_id: Numeric EVE character ID associated with the access
                 token.

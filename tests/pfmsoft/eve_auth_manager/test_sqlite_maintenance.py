@@ -23,7 +23,7 @@ def database(tmp_path: Path) -> Path:
         connection.executescript(load_table_definitions())
         connection.execute(
             """INSERT INTO credentials
-               (cred_id, name, description, client_id, client_secret, callback_url,
+               (credential_id, name, description, client_id, client_secret, callback_url,
                 scopes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
             ("id", "name", "description", "client", "secret", "url", "[]", 1),
         )
@@ -57,7 +57,7 @@ def test_vacuum_reclaims_free_pages_and_preserves_rows(database: Path) -> None:
     assert check_database(database) == ["ok"]
     with closing(sqlite3.connect(database)) as connection:
         assert connection.execute(
-            "SELECT cred_id, name FROM credentials"
+            "SELECT credential_id, name FROM credentials"
         ).fetchall() == [("id", "name")]
 
 
@@ -83,13 +83,13 @@ def test_reset_database_recreates_schema(
             connection.executescript(load_table_definitions())
             connection.execute(
                 """INSERT INTO credentials
-                   (cred_id, name, description, client_id, client_secret, callback_url,
+                   (credential_id, name, description, client_id, client_secret, callback_url,
                     scopes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 ("id", "name", "description", "client", "secret", "url", "[]", 1),
             )
             connection.execute(
                 """INSERT INTO authorized_characters
-                   (cred_id, character_id, character_name, expires_at, oauth_token)
+                   (credential_id, character_id, character_name, expires_at, oauth_token)
                    VALUES (?, ?, ?, ?, ?)""",
                 ("id", 42, "character", 1, "{}"),
             )

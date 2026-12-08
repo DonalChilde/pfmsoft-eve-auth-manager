@@ -30,11 +30,11 @@ def _make_context(tmp_path: Path) -> SimpleNamespace:
     return SimpleNamespace(obj={SETTINGS_KEY: settings})
 
 
-def _make_character(*, cred_id: UUID, character_id: int) -> AuthorizedCharacter:
+def _make_character(*, credential_id: UUID, character_id: int) -> AuthorizedCharacter:
     """Create an authorized character fixture for mocked auth manager calls."""
     return AuthorizedCharacter(
         character_id=character_id,
-        cred_id=cred_id,
+        credential_id=credential_id,
         character_name="Jane Capsuleer",
         expires_at=4_600,
         oauth_token=OauthToken(
@@ -67,7 +67,7 @@ def test_authorize_delegates_payload_creation_to_service(
     fake_service = MagicMock(spec=EveAuthManager)
     fake_service.__enter__.return_value = fake_service
     expected = {
-        "cred_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        "credential_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
         "character_id": 42,
         "character_name": "Jane Capsuleer",
         "access_token": "access-token",
@@ -128,7 +128,7 @@ def test_authorize_combines_json_with_explicit_cli_options(
     expected_seconds: int,
 ) -> None:
     """Unspecified options preserve JSON values; explicit options override them."""
-    cred_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    credential_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
     calls: dict[str, object] = {}
 
     class FakeManager:
@@ -139,17 +139,17 @@ def test_authorize_combines_json_with_explicit_cli_options(
             pass
 
         def get_credential(
-            self, *, cred_id: UUID | None, cred_name: str | None
+            self, *, credential_id: UUID | None, credential_name: str | None
         ) -> object:
-            calls["name"] = cred_name
-            return SimpleNamespace(cred_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
+            calls["name"] = credential_name
+            return SimpleNamespace(credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
 
         def refresh_character(
-            self, *, cred_id: UUID, character_id: int, min_seconds: int
+            self, *, credential_id: UUID, character_id: int, min_seconds: int
         ) -> AuthorizedCharacter:
             calls["character"] = character_id
             calls["seconds"] = min_seconds
-            return _make_character(cred_id=cred_id, character_id=character_id)
+            return _make_character(credential_id=credential_id, character_id=character_id)
 
     path = tmp_path / "input.json"
     path.write_text(
@@ -169,14 +169,14 @@ def test_authorize_combines_json_with_explicit_cli_options(
         "character": expected_character,
         "seconds": expected_seconds,
     }
-    assert json.loads(capsys.readouterr().out)["cred_id"] == str(cred_id)
+    assert json.loads(capsys.readouterr().out)["credential_id"] == str(credential_id)
 
 
 def test_authorize_cli_uses_json_fields_and_default_lifetime(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """The CLI accepts JSON fields without overriding them with option defaults."""
-    cred_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    credential_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
     calls: dict[str, object] = {}
 
     class FakeManager:
@@ -187,16 +187,16 @@ def test_authorize_cli_uses_json_fields_and_default_lifetime(
             pass
 
         def get_credential(
-            self, *, cred_id: UUID | None, cred_name: str | None
+            self, *, credential_id: UUID | None, credential_name: str | None
         ) -> object:
-            calls["name"] = cred_name
-            return SimpleNamespace(cred_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
+            calls["name"] = credential_name
+            return SimpleNamespace(credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
 
         def refresh_character(
-            self, *, cred_id: UUID, character_id: int, min_seconds: int
+            self, *, credential_id: UUID, character_id: int, min_seconds: int
         ) -> AuthorizedCharacter:
             calls["seconds"] = min_seconds
-            return _make_character(cred_id=cred_id, character_id=character_id)
+            return _make_character(credential_id=credential_id, character_id=character_id)
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
@@ -207,7 +207,7 @@ def test_authorize_cli_uses_json_fields_and_default_lifetime(
     )
 
     assert result.exit_code == 0, result.output
-    assert json.loads(result.stdout)["cred_id"] == str(cred_id)
+    assert json.loads(result.stdout)["credential_id"] == str(credential_id)
     assert calls == {"name": "json-credential", "seconds": 300}
 
 
@@ -218,7 +218,7 @@ def test_authorize_json_credential_id_is_overridden_by_cli(
     fake_service = MagicMock(spec=EveAuthManager)
     fake_service.__enter__.return_value = fake_service
     fake_service.get_authorization_payload.return_value = {
-        "cred_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        "credential_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
         "character_id": 42,
         "character_name": "Jane",
         "access_token": "access-token",
@@ -247,7 +247,7 @@ def test_authorize_cli_accepts_canonical_selectors_with_json(
     fake_service = MagicMock(spec=EveAuthManager)
     fake_service.__enter__.return_value = fake_service
     fake_service.get_authorization_payload.return_value = {
-        "cred_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        "credential_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
         "character_id": 42,
         "character_name": "Jane",
         "access_token": "access-token",
@@ -275,7 +275,7 @@ def test_authorize_cli_accepts_canonical_selectors_with_json(
         '"credential_name":"json-name","character_id":42}',
     )
     assert result.exit_code == 0, result.output
-    assert json.loads(result.stdout)["cred_id"] == str(cli_id)
+    assert json.loads(result.stdout)["credential_id"] == str(cli_id)
     fake_service.get_authorization_payload.assert_called_once_with(
         credential_id=cli_id,
         credential_name="cli-name",
@@ -323,24 +323,24 @@ def test_authorize_prints_authorized_json_to_stdout(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None, cred_name: str | None
+            self, *, credential_id: UUID | None, credential_name: str | None
         ) -> object:
-            calls["get_credential"] = {"cred_id": cred_id, "cred_name": cred_name}
-            return SimpleNamespace(cred_id=resolved_cred_id)
+            calls["get_credential"] = {"credential_id": credential_id, "credential_name": credential_name}
+            return SimpleNamespace(credential_id=resolved_cred_id)
 
         def refresh_character(
             self,
             *,
-            cred_id: UUID,
+            credential_id: UUID,
             character_id: int,
             min_seconds: int,
         ) -> AuthorizedCharacter:
             calls["refresh_character"] = {
-                "cred_id": cred_id,
+                "credential_id": credential_id,
                 "character_id": character_id,
                 "min_seconds": min_seconds,
             }
-            return _make_character(cred_id=cred_id, character_id=character_id)
+            return _make_character(credential_id=credential_id, character_id=character_id)
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
@@ -355,16 +355,16 @@ def test_authorize_prints_authorized_json_to_stdout(
     payload = json.loads(capsys.readouterr().out)
 
     assert calls["get_credential"] == {
-        "cred_id": None,
-        "cred_name": "main-credential",
+        "credential_id": None,
+        "credential_name": "main-credential",
     }
     assert calls["refresh_character"] == {
-        "cred_id": resolved_cred_id,
+        "credential_id": resolved_cred_id,
         "character_id": 42,
         "min_seconds": 120,
     }
     assert payload == {
-        "cred_id": str(resolved_cred_id),
+        "credential_id": str(resolved_cred_id),
         "character_id": 42,
         "character_name": "Jane Capsuleer",
         "access_token": "access-token",
@@ -379,7 +379,7 @@ def test_authorize_reads_json_from_stdin_when_requested(
 ) -> None:
     """Authorize should parse JSON from stdin when --from - is used."""
     ctx = _make_context(tmp_path)
-    cred_id = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+    credential_id = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
     calls: dict[str, object] = {}
 
     class FakeManager:
@@ -390,24 +390,24 @@ def test_authorize_reads_json_from_stdin_when_requested(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None, cred_name: str | None
+            self, *, credential_id: UUID | None, credential_name: str | None
         ) -> object:
-            calls["get_credential"] = {"cred_id": cred_id, "cred_name": cred_name}
-            return SimpleNamespace(cred_id=cred_id)
+            calls["get_credential"] = {"credential_id": credential_id, "credential_name": credential_name}
+            return SimpleNamespace(credential_id=credential_id)
 
         def refresh_character(
             self,
             *,
-            cred_id: UUID,
+            credential_id: UUID,
             character_id: int,
             min_seconds: int,
         ) -> AuthorizedCharacter:
             calls["refresh_character"] = {
-                "cred_id": cred_id,
+                "credential_id": credential_id,
                 "character_id": character_id,
                 "min_seconds": min_seconds,
             }
-            return _make_character(cred_id=cred_id, character_id=character_id)
+            return _make_character(credential_id=credential_id, character_id=character_id)
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
@@ -419,7 +419,7 @@ def test_authorize_reads_json_from_stdin_when_requested(
     authorize(
         ctx,
         json_args=Path("-"),
-        credential_id=cred_id,
+        credential_id=credential_id,
         character_id=84,
         min_seconds=180,
         quiet=True,
@@ -428,15 +428,15 @@ def test_authorize_reads_json_from_stdin_when_requested(
     payload = json.loads(capsys.readouterr().out)
 
     assert calls["get_credential"] == {
-        "cred_id": cred_id,
-        "cred_name": "stdin-credential",
+        "credential_id": credential_id,
+        "credential_name": "stdin-credential",
     }
     assert calls["refresh_character"] == {
-        "cred_id": cred_id,
+        "credential_id": credential_id,
         "character_id": 84,
         "min_seconds": 180,
     }
-    assert payload["cred_id"] == str(cred_id)
+    assert payload["credential_id"] == str(credential_id)
     assert payload["character_id"] == 84
 
 
@@ -446,7 +446,7 @@ def test_authorize_writes_authorized_json_to_file(
 ) -> None:
     """Authorize should write the payload to the requested file path."""
     ctx = _make_context(tmp_path)
-    cred_id = UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
+    credential_id = UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
     input_path = tmp_path / "authorize-args.json"
     input_path.write_text(
         json.dumps({"credential_name": "file-credential", "character_id": 7}),
@@ -464,24 +464,24 @@ def test_authorize_writes_authorized_json_to_file(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None, cred_name: str | None
+            self, *, credential_id: UUID | None, credential_name: str | None
         ) -> object:
-            calls["get_credential"] = {"cred_id": cred_id, "cred_name": cred_name}
-            return SimpleNamespace(cred_id=cred_id)
+            calls["get_credential"] = {"credential_id": credential_id, "credential_name": credential_name}
+            return SimpleNamespace(credential_id=credential_id)
 
         def refresh_character(
             self,
             *,
-            cred_id: UUID,
+            credential_id: UUID,
             character_id: int,
             min_seconds: int,
         ) -> AuthorizedCharacter:
             calls["refresh_character"] = {
-                "cred_id": cred_id,
+                "credential_id": credential_id,
                 "character_id": character_id,
                 "min_seconds": min_seconds,
             }
-            return _make_character(cred_id=cred_id, character_id=character_id)
+            return _make_character(credential_id=credential_id, character_id=character_id)
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
@@ -489,7 +489,7 @@ def test_authorize_writes_authorized_json_to_file(
         ctx,
         json_args=input_path,
         file_out=output_path,
-        credential_id=cred_id,
+        credential_id=credential_id,
         character_id=7,
         min_seconds=240,
         overwrite=True,
@@ -499,16 +499,16 @@ def test_authorize_writes_authorized_json_to_file(
     payload = json.loads(output_path.read_text(encoding="utf-8"))
 
     assert calls["get_credential"] == {
-        "cred_id": cred_id,
-        "cred_name": "file-credential",
+        "credential_id": credential_id,
+        "credential_name": "file-credential",
     }
     assert calls["refresh_character"] == {
-        "cred_id": cred_id,
+        "credential_id": credential_id,
         "character_id": 7,
         "min_seconds": 240,
     }
     assert payload == {
-        "cred_id": str(cred_id),
+        "credential_id": str(credential_id),
         "character_id": 7,
         "character_name": "Jane Capsuleer",
         "access_token": "access-token",
@@ -522,7 +522,7 @@ def test_authorize_reports_saved_output_path_when_not_quiet(
 ) -> None:
     """Authorize should print the saved file path when writing output."""
     ctx = _make_context(tmp_path)
-    cred_id = UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
+    credential_id = UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
     output_path = tmp_path / "authorized.json"
     printed: list[object] = []
     console_kwargs: list[dict[str, object]] = []
@@ -542,25 +542,25 @@ def test_authorize_reports_saved_output_path_when_not_quiet(
             return None
 
         def get_credential(
-            self, *, cred_id: UUID | None, cred_name: str | None
+            self, *, credential_id: UUID | None, credential_name: str | None
         ) -> object:
-            return SimpleNamespace(cred_id=cred_id)
+            return SimpleNamespace(credential_id=credential_id)
 
         def refresh_character(
             self,
             *,
-            cred_id: UUID,
+            credential_id: UUID,
             character_id: int,
             min_seconds: int,
         ) -> AuthorizedCharacter:
-            return _make_character(cred_id=cred_id, character_id=character_id)
+            return _make_character(credential_id=credential_id, character_id=character_id)
 
     monkeypatch.setattr(authorize_module, "Console", FakeConsole)
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     authorize(
         ctx,
-        credential_id=cred_id,
+        credential_id=credential_id,
         character_id=9,
         file_out=output_path,
         overwrite=True,

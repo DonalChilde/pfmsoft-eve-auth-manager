@@ -87,14 +87,14 @@ def refresh(
         )
         if character_id is not None:
             updated_char = auth_manager.refresh_character(
-                credential_id=credentials.cred_id,
+                credential_id=credentials.credential_id,
                 character_id=character_id,
                 min_seconds=min_seconds,
             )
             updated = [updated_char]
         else:
             updated = auth_manager.refresh_characters(
-                credential_id=credentials.cred_id, min_seconds=min_seconds
+                credential_id=credentials.credential_id, min_seconds=min_seconds
             )
             if not updated:
                 messenger.print(

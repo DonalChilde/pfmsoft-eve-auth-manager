@@ -126,7 +126,7 @@ def character_command_service(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     manager = MagicMock(spec=EveAuthManager)
     manager.__enter__.return_value = manager
     credential_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
-    manager.get_credential.return_value = SimpleNamespace(cred_id=credential_id)
+    manager.get_credential.return_value = SimpleNamespace(credential_id=credential_id)
     character = SimpleNamespace(character_id=42, character_name="Jane")
     manager.get_character.return_value = character
     manager.list_characters.return_value = [character]

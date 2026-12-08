@@ -43,7 +43,7 @@ def write_credentials(
         connection.execute(
             """
             INSERT INTO credentials (
-                cred_id,
+                credential_id,
                 name,
                 description,
                 client_id,
@@ -54,7 +54,7 @@ def write_credentials(
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                str(credentials.cred_id),
+                str(credentials.credential_id),
                 credentials.name,
                 credentials.description,
                 credentials.clientId,
@@ -67,17 +67,17 @@ def write_credentials(
 
 
 def query_credential(
-    connection: sqlite3.Connection, *, cred_id: UUID
+    connection: sqlite3.Connection, *, credential_id: UUID
 ) -> AuthCredential | None:
     """Return the credential for the given ID, or None if no row exists."""
     cursor = connection.execute(
-        "SELECT * FROM credentials WHERE cred_id = ?", (str(cred_id),)
+        "SELECT * FROM credentials WHERE credential_id = ?", (str(credential_id),)
     )
     row = cursor.fetchone()
     if row is None:
         return None
     return AuthCredential(
-        cred_id=UUID(row["cred_id"]),
+        credential_id=UUID(row["credential_id"]),
         name=row["name"],
         description=row["description"],
         clientId=row["client_id"],
@@ -89,17 +89,17 @@ def query_credential(
 
 
 def query_credential_by_name(
-    connection: sqlite3.Connection, *, cred_name: str
+    connection: sqlite3.Connection, *, credential_name: str
 ) -> AuthCredential | None:
     """Return the credential for the given name, or None if no row exists."""
     cursor = connection.execute(
-        "SELECT * FROM credentials WHERE name = ?", (cred_name,)
+        "SELECT * FROM credentials WHERE name = ?", (credential_name,)
     )
     row = cursor.fetchone()
     if row is None:
         return None
     return AuthCredential(
-        cred_id=UUID(row["cred_id"]),
+        credential_id=UUID(row["credential_id"]),
         name=row["name"],
         description=row["description"],
         clientId=row["client_id"],
@@ -116,7 +116,7 @@ def query_credentials(connection: sqlite3.Connection) -> list[AuthCredential]:
     rows = cursor.fetchall()
     return [
         AuthCredential(
-            cred_id=UUID(row["cred_id"]),
+            credential_id=UUID(row["credential_id"]),
             name=row["name"],
             description=row["description"],
             clientId=row["client_id"],
@@ -129,10 +129,12 @@ def query_credentials(connection: sqlite3.Connection) -> list[AuthCredential]:
     ]
 
 
-def delete_credentials(connection: sqlite3.Connection, *, cred_id: UUID) -> None:
+def delete_credentials(connection: sqlite3.Connection, *, credential_id: UUID) -> None:
     """Delete the credential row for the given ID if it exists."""
     with connection:
-        connection.execute("DELETE FROM credentials WHERE cred_id = ?", (str(cred_id),))
+        connection.execute(
+            "DELETE FROM credentials WHERE credential_id = ?", (str(credential_id),)
+        )
 
 
 def write_authorized_character(
@@ -152,19 +154,19 @@ def write_authorized_character(
             """
             INSERT INTO authorized_characters (
                 character_id,
-                cred_id,
+                credential_id,
                 character_name,
                 expires_at,
                 oauth_token
             ) VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT (cred_id, character_id) DO UPDATE SET
+            ON CONFLICT (credential_id, character_id) DO UPDATE SET
             character_name = excluded.character_name,
             expires_at = excluded.expires_at,
             oauth_token = excluded.oauth_token;
             """,
             (
                 character.character_id,
-                str(character.cred_id),
+                str(character.credential_id),
                 character.character_name,
                 character.expires_at,
                 json_io.json_dumps(character.oauth_token.token_data),
@@ -173,19 +175,19 @@ def write_authorized_character(
 
 
 def query_authorized_character(
-    connection: sqlite3.Connection, *, cred_id: UUID, character_id: int
+    connection: sqlite3.Connection, *, credential_id: UUID, character_id: int
 ) -> AuthorizedCharacter | None:
     """Return an authorized character, or None if no matching row exists."""
     cursor = connection.execute(
-        "SELECT * FROM authorized_characters WHERE cred_id = ? AND character_id = ?",
-        (str(cred_id), character_id),
+        "SELECT * FROM authorized_characters WHERE credential_id = ? AND character_id = ?",
+        (str(credential_id), character_id),
     )
     row = cursor.fetchone()
     if row is None:
         return None
     return AuthorizedCharacter(
         character_id=row["character_id"],
-        cred_id=UUID(row["cred_id"]),
+        credential_id=UUID(row["credential_id"]),
         character_name=row["character_name"],
         expires_at=row["expires_at"],
         oauth_token=OauthToken(token_data=json_io.json_loads(row["oauth_token"])),
@@ -193,17 +195,18 @@ def query_authorized_character(
 
 
 def query_authorized_characters(
-    connection: sqlite3.Connection, *, cred_id: UUID
+    connection: sqlite3.Connection, *, credential_id: UUID
 ) -> list[AuthorizedCharacter]:
     """Return all authorized characters linked to the given credential ID."""
     cursor = connection.execute(
-        "SELECT * FROM authorized_characters WHERE cred_id = ?", (str(cred_id),)
+        "SELECT * FROM authorized_characters WHERE credential_id = ?",
+        (str(credential_id),),
     )
     rows = cursor.fetchall()
     return [
         AuthorizedCharacter(
             character_id=row["character_id"],
-            cred_id=UUID(row["cred_id"]),
+            credential_id=UUID(row["credential_id"]),
             character_name=row["character_name"],
             expires_at=row["expires_at"],
             oauth_token=OauthToken(token_data=json_io.json_loads(row["oauth_token"])),
@@ -213,13 +216,13 @@ def query_authorized_characters(
 
 
 def delete_authorized_character(
-    connection: sqlite3.Connection, *, cred_id: UUID, character_id: int
+    connection: sqlite3.Connection, *, credential_id: UUID, character_id: int
 ) -> None:
     """Delete the authorized character row if it exists."""
     with connection:
         connection.execute(
-            "DELETE FROM authorized_characters WHERE cred_id = ? AND character_id = ?",
-            (str(cred_id), character_id),
+            "DELETE FROM authorized_characters WHERE credential_id = ? AND character_id = ?",
+            (str(credential_id), character_id),
         )
 
 

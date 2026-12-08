@@ -28,13 +28,16 @@ class CredentialNotFoundError(AuthManagerError):
     """Raised when a credential is not found for a given ID or name."""
 
     def __init__(
-        self, cred_id: UUID | None = None, cred_name: str | None = None, *args: object
+        self,
+        credential_id: UUID | None = None,
+        credential_name: str | None = None,
+        *args: object,
     ) -> None:
         """Initialize the CredentialNotFoundError with the credential ID or name."""
-        if cred_id is not None:
-            message = f"Credential with ID {cred_id} not found."
-        elif cred_name is not None:
-            message = f"Credential with name {cred_name} not found."
+        if credential_id is not None:
+            message = f"Credential with ID {credential_id} not found."
+        elif credential_name is not None:
+            message = f"Credential with name {credential_name} not found."
         else:
             message = "Credential not found."
         super().__init__(message, *args)
@@ -43,10 +46,10 @@ class CredentialNotFoundError(AuthManagerError):
 class CharacterNotFoundError(AuthManagerError):
     """Raised when a character is not found for a given ID."""
 
-    def __init__(self, cred_id: UUID, character_id: int, *args: object) -> None:
+    def __init__(self, credential_id: UUID, character_id: int, *args: object) -> None:
         """Initialize the CharacterNotFoundError with the character ID."""
         super().__init__(
-            f"Character with ID {character_id} not found for credential ID {cred_id}.",
+            f"Character with ID {character_id} not found for credential ID {credential_id}.",
             *args,
         )
 
@@ -58,10 +61,13 @@ class CharactersNotFoundError(AuthManagerError):
     """
 
     def __init__(
-        self, cred_id: UUID, character_ids: Iterable[int] | None = None, *args: object
+        self,
+        credential_id: UUID,
+        character_ids: Iterable[int] | None = None,
+        *args: object,
     ) -> None:
         """Initialize the CharactersNotFoundError with the credential ID."""
-        message = f"Characters not found for credential ID {cred_id}."
+        message = f"Characters not found for credential ID {credential_id}."
         if character_ids:
             message += f" Character IDs: {', '.join(map(str, character_ids))}."
         super().__init__(message, *args)
@@ -76,15 +82,15 @@ class AuthManagerProtocol(Protocol):
     """
 
     def get_credential(
-        self, *, cred_id: UUID | None = None, cred_name: str | None = None
+        self, *, credential_id: UUID | None = None, credential_name: str | None = None
     ) -> AuthCredential:
         """Get the credential for the given ID.
 
-        Either `cred_id` or `cred_name` must be provided.
+        Either `credential_id` or `credential_name` must be provided.
 
         Args:
-            cred_id: The ID of the credential to retrieve.
-            cred_name: The name of the credential to retrieve.
+            credential_id: The ID of the credential to retrieve.
+            credential_name: The name of the credential to retrieve.
 
         Returns:
             The AuthCredential object if found.
@@ -113,13 +119,13 @@ class AuthManagerProtocol(Protocol):
         """
         ...
 
-    def remove_credential(self, cred_id: UUID) -> dict[UUID, str]:
+    def remove_credential(self, credential_id: UUID) -> dict[UUID, str]:
         """Remove the credential for the given ID.
 
         Also revokes all associated character tokens.
 
         Args:
-            cred_id: The ID of the credential to remove.
+            credential_id: The ID of the credential to remove.
 
         Returns:
             A dictionary mapping the removed credential ID to its name.
@@ -129,11 +135,13 @@ class AuthManagerProtocol(Protocol):
         """
         ...
 
-    def get_character(self, cred_id: UUID, character_id: int) -> AuthorizedCharacter:
+    def get_character(
+        self, credential_id: UUID, character_id: int
+    ) -> AuthorizedCharacter:
         """Get the authenticated character for the given character ID.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
             character_id: The ID of the character to retrieve.
 
         Returns:
@@ -146,12 +154,12 @@ class AuthManagerProtocol(Protocol):
         ...
 
     def add_character(
-        self, cred_id: UUID, character: AuthorizedCharacter
+        self, credential_id: UUID, character: AuthorizedCharacter
     ) -> dict[int, str]:
         """Add an authenticated character.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
             character: The AuthorizedCharacter object to add.
 
         Returns:
@@ -162,13 +170,15 @@ class AuthManagerProtocol(Protocol):
         """
         ...
 
-    def revoke_character(self, cred_id: UUID, character_id: int) -> dict[int, str]:
+    def revoke_character(
+        self, credential_id: UUID, character_id: int
+    ) -> dict[int, str]:
         """Revoke the authenticated character for the given character ID.
 
         Also removes the character from the database.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
             character_id: The ID of the character to revoke.
 
         Returns:
@@ -181,7 +191,7 @@ class AuthManagerProtocol(Protocol):
         ...
 
     def revoke_characters(
-        self, cred_id: UUID, character_ids: set[int] | None = None
+        self, credential_id: UUID, character_ids: set[int] | None = None
     ) -> dict[int, str]:
         """Revoke authorized characters for the given credential ID.
 
@@ -190,7 +200,7 @@ class AuthManagerProtocol(Protocol):
         persistent storage.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
             character_ids: The IDs of the characters to revoke. If None, revoke all
                 characters.
 
@@ -202,11 +212,11 @@ class AuthManagerProtocol(Protocol):
         """
         ...
 
-    def get_all_characters(self, cred_id: UUID) -> list[AuthorizedCharacter]:
+    def get_all_characters(self, credential_id: UUID) -> list[AuthorizedCharacter]:
         """Get all authorized characters for the given credential ID.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
 
         Returns:
             A list of all AuthorizedCharacter objects.
@@ -216,11 +226,11 @@ class AuthManagerProtocol(Protocol):
         """
         ...
 
-    def get_all_character_ids(self, cred_id: UUID) -> dict[int, str]:
+    def get_all_character_ids(self, credential_id: UUID) -> dict[int, str]:
         """Get all authorized character IDs for the given credential ID.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
 
         Returns:
             A dictionary mapping character_id to name for each authenticated character.
@@ -232,7 +242,7 @@ class AuthManagerProtocol(Protocol):
 
     def refresh_character(
         self,
-        cred_id: UUID,
+        credential_id: UUID,
         character_id: int,
         *,
         min_seconds: Annotated[int, Ge(0), Le(1200)] = 300,
@@ -240,7 +250,7 @@ class AuthManagerProtocol(Protocol):
         """Refresh the authorized character for the given character ID.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
             character_id: The ID of the character to refresh.
             min_seconds: The minimum number of seconds until expiration before
                 refreshing.
@@ -256,7 +266,7 @@ class AuthManagerProtocol(Protocol):
 
     def refresh_characters(
         self,
-        cred_id: UUID,
+        credential_id: UUID,
         character_ids: set[int] | None = None,
         *,
         min_seconds: Annotated[int, Ge(0), Le(1200)] = 300,
@@ -267,7 +277,7 @@ class AuthManagerProtocol(Protocol):
         with the credential.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
             character_ids: The IDs of the characters to refresh. If None, refresh all
                 characters.
             min_seconds: The minimum number of seconds until expiration before

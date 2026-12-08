@@ -63,7 +63,10 @@ _Overview of the changes_
 - Replace `credentials display` and `characters display` with `list`, and
   replace `--cred-id`/`--cred-name` with `--credential-id`/`--credential-name`.
   The `authorize --from` JSON selectors are now `credential_id` and
-  `credential_name`; its output still uses `cred_id`. No aliases are provided.
+  `credential_name`. No aliases are provided.
+- Rename Python selector parameters to `credential_id`/`credential_name`, and
+  model fields, authorization output, and SQLite ID columns to `credential_id`.
+  Existing databases are not migrated and must be replaced or recreated.
 - Replace positional character IDs in `characters add`, `list`, and `refresh`
   with `--character-id`; the option remains optional for list and refresh.
 - Replace `characters search` with `util name-lookup` for exact-name EVE entity

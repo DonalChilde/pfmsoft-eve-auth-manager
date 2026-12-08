@@ -40,7 +40,7 @@ def authorization_setup(
     manager = MagicMock(spec=SqliteAuthManager)
     manager.__enter__.return_value = manager
     manager.get_credential.return_value = AuthCredential(
-        cred_id=CREDENTIAL_ID,
+        credential_id=CREDENTIAL_ID,
         created_at=1,
         name="main",
         description="",
@@ -107,7 +107,7 @@ def test_authorize_character_uses_callback_and_stores_validated_token(
     validate.assert_called_once()
     character = manager.add_character.call_args.kwargs["character"]
     assert character.character_id == 42
-    assert character.cred_id == CREDENTIAL_ID
+    assert character.credential_id == CREDENTIAL_ID
     assert result.character_name == "Jane Capsuleer"
     assert result.credential_id == CREDENTIAL_ID
     assert result.already_authorized is False
@@ -223,7 +223,7 @@ def test_get_authorization_payload_returns_refreshed_access_token_only(
     manager, _, _ = authorization_setup
     manager.refresh_character.return_value = AuthorizedCharacter(
         character_id=42,
-        cred_id=CREDENTIAL_ID,
+        credential_id=CREDENTIAL_ID,
         character_name="Jane Capsuleer",
         expires_at=1000,
         oauth_token=OauthToken(
@@ -244,13 +244,13 @@ def test_get_authorization_payload_returns_refreshed_access_token_only(
         )
 
     manager.get_credential.assert_called_once_with(
-        cred_id=credential_id, cred_name=credential_name
+        credential_id=credential_id, credential_name=credential_name
     )
     manager.refresh_character.assert_called_once_with(
-        cred_id=CREDENTIAL_ID, character_id=42, min_seconds=120
+        credential_id=CREDENTIAL_ID, character_id=42, min_seconds=120
     )
     assert result == {
-        "cred_id": str(CREDENTIAL_ID),
+        "credential_id": str(CREDENTIAL_ID),
         "character_id": 42,
         "character_name": "Jane Capsuleer",
         "access_token": "fresh-access-token",
@@ -311,7 +311,7 @@ def test_get_credential_resolves_selectors(
         )
     assert result is manager.get_credential.return_value
     manager.get_credential.assert_called_once_with(
-        cred_id=credential_id, cred_name=credential_name
+        credential_id=credential_id, credential_name=credential_name
     )
 
 
@@ -351,7 +351,7 @@ def test_remove_credential_returns_identity_and_propagates_failures(
         assert result.credential_id == CREDENTIAL_ID
         assert result.credential_name == "main"
         manager.remove_credential.side_effect = CredentialNotFoundError(
-            cred_id=CREDENTIAL_ID
+            credential_id=CREDENTIAL_ID
         )
         with pytest.raises(CredentialNotFoundError):
             service.remove_credential(credential_id=CREDENTIAL_ID)
@@ -467,7 +467,7 @@ def test_revoke_characters_preserves_selection_and_errors(
         )
         manager.revoke_characters.assert_called_once_with(CREDENTIAL_ID, selection)
         manager.revoke_characters.side_effect = CharactersNotFoundError(
-            cred_id=CREDENTIAL_ID, character_ids={99}
+            credential_id=CREDENTIAL_ID, character_ids={99}
         )
         with pytest.raises(CharactersNotFoundError):
             service.revoke_characters(credential_id=CREDENTIAL_ID, character_ids={99})

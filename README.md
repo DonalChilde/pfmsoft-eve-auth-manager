@@ -103,15 +103,23 @@ Top-level commands:
 Credential selectors use `--credential-id` and `--credential-name`; an ID takes
 precedence if both are provided. For `authorize --from`, use the JSON fields
 `credential_id` and `credential_name`. Explicit CLI options override the
-corresponding JSON fields. The authorization output still uses `cred_id`.
+corresponding JSON fields. Authorization output uses `credential_id`.
 
 The former `display` commands and `--cred-id`/`--cred-name` options are no
 longer accepted; use `credentials list`, `characters list`, and the selector
 names above. Update `authorize` JSON inputs from `cred_id`/`cred_name` as well.
+Python credential selector parameters now use `credential_id` and
+`credential_name`. Credential ID model fields and the authorization payload use
+`credential_id` rather than `cred_id`.
 Character IDs for `characters add`, `list`, and `refresh` now use
 `--character-id` instead of a positional argument. The option is required for
 `add` and optional for `list` and `refresh`; omitting it targets all characters
 for the selected credential.
+
+The SQLite schema has changed and existing databases are not migrated. Use a
+new application directory or recreate the database before using this version.
+Reset deletes local credentials and character authorizations without revoking
+tokens remotely; see the reset guidance below before doing so.
 
 ## Quick Start
 
@@ -206,7 +214,7 @@ Example output:
 
 ```json
 {
-  "cred_id": "credential UUID as a string",
+  "credential_id": "credential UUID as a string",
   "character_id": 123456789,
   "character_name": "Character Name",
   "access_token": "ESI bearer token",
@@ -216,7 +224,7 @@ Example output:
 
 Field meanings:
 
-- `cred_id`: Credential UUID used for the authorization.
+- `credential_id`: Credential UUID used for the authorization.
 - `character_id`: EVE character ID associated with the token.
 - `character_name`: EVE character name from the validated token.
 - `access_token`: Bearer token to send in the `Authorization` header.
@@ -523,7 +531,7 @@ from pfmsoft.eve_auth_manager import EveAuthManager, get_settings
 with EveAuthManager(get_settings().authorization_database_path) as manager:
     credentials = manager.list_credentials()
     credential = manager.get_credential(credential_name="my-app")
-    count = manager.count_authorized_characters(credential_id=credential.cred_id)
+    count = manager.count_authorized_characters(credential_id=credential.credential_id)
 ```
 
 Use `add_credential` with an `EsiAppCredential` to store a credential, and
@@ -536,12 +544,12 @@ For character management, resolve a credential and use the service methods:
 ```python
 with EveAuthManager(get_settings().authorization_database_path) as manager:
     credential = manager.get_credential(credential_name="my-app")
-    identities = manager.list_character_identities(credential_id=credential.cred_id)
+    identities = manager.list_character_identities(credential_id=credential.credential_id)
     character = manager.get_character(
-        credential_id=credential.cred_id, character_id=123456789
+        credential_id=credential.credential_id, character_id=123456789
     )
     refreshed = manager.refresh_character(
-        credential_id=credential.cred_id, character_id=123456789
+        credential_id=credential.credential_id, character_id=123456789
     )
 ```
 
@@ -561,8 +569,8 @@ from pfmsoft.eve_auth_manager import SqliteAuthManager, get_settings
 db_path = get_settings().authorization_database_path
 
 with SqliteAuthManager(db_path) as auth_manager:
-    credential = auth_manager.get_credential(cred_name="my-app")
-    characters = auth_manager.get_all_characters(credential.cred_id)
+    credential = auth_manager.get_credential(credential_name="my-app")
+    characters = auth_manager.get_all_characters(credential.credential_id)
 
 print([character.character_name for character in characters])
 ```

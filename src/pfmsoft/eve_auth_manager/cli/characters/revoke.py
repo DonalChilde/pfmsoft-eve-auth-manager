@@ -79,7 +79,7 @@ def revoke(
             credential_id=credential_id, credential_name=credential_name
         )
         identities = auth_manager.list_character_identities(
-            credential_id=credentials.cred_id
+            credential_id=credentials.credential_id
         )
         ids_with_names = {item.character_id: item.character_name for item in identities}
         revocation_set = set(character_id) if character_id is not None else None
@@ -87,7 +87,7 @@ def revoke(
             if char_id not in ids_with_names:
                 typer.echo(
                     f"Character ID {char_id} is not authorized with credentials ID "
-                    f"{credentials.cred_id}.",
+                    f"{credentials.credential_id}.",
                     err=True,
                 )
                 raise typer.Exit(1)
@@ -112,7 +112,7 @@ def revoke(
                 messenger.print("[yellow]Revocation cancelled.[/yellow]")
                 raise typer.Exit(0)
         revoked = auth_manager.revoke_characters(
-            credential_id=credentials.cred_id, character_ids=revocation_set
+            credential_id=credentials.credential_id, character_ids=revocation_set
         )
     if not revoked:
         messenger.print(
