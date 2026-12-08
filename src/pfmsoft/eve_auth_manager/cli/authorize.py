@@ -13,8 +13,8 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
     get_stdin,
 )
-from pfmsoft.eve_auth_manager.models import AuthorizedDict, AuthorizedDictRoot
-from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager.models import AuthorizedDictRoot
+from pfmsoft.eve_auth_manager.service import EveAuthManager
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -184,23 +184,19 @@ def authorize(
         raise typer.BadParameter(
             "Either --cred-id or --cred-name must be provided.", param_hint="cred-id"
         )
-    settings = get_auth_manager_settings_from_context(ctx)
-    with SqliteAuthManager(settings.authorization_database_path) as auth_manager:
-        credential = auth_manager.get_credential(
-            cred_id=arguments["cred_id"], cred_name=arguments["cred_name"]
+    if file_out != Path("-") and file_out.exists() and not overwrite:
+        raise typer.BadParameter(
+            f"Output file already exists: {file_out}. Use --overwrite to replace it.",
+            param_hint="--to",
         )
-        character = auth_manager.refresh_character(
-            cred_id=credential.cred_id,
+    settings = get_auth_manager_settings_from_context(ctx)
+    with EveAuthManager(settings.authorization_database_path) as auth_manager:
+        authorized_dict = auth_manager.get_authorization_payload(
+            credential_id=arguments["cred_id"],
+            credential_name=arguments["cred_name"],
             character_id=arguments["character_id"],
             min_seconds=arguments["min_seconds"],
         )
-    authorized_dict = AuthorizedDict(
-        cred_id=str(character.cred_id),
-        character_id=character.character_id,
-        character_name=character.character_name,
-        access_token=character.oauth_token.access_token,
-        expires_at=character.expires_at,
-    )
     authorized_root = AuthorizedDictRoot.model_validate(authorized_dict)
     if file_out == Path("-"):
         # stdout.print(authorized_root.model_dump_json(), highlight=False)

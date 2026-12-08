@@ -23,7 +23,9 @@ Work started:
 - Added `EveAuthManager.authorize_character` and routed `characters add` through
   it. The service owns the SQLite manager context and uses a caller-provided
   authorization-code callback; the callback must verify OAuth state.
-- Validation: 176 tests pass with Whenever deprecation warnings treated as errors;
+- Added `EveAuthManager.get_authorization_payload` and routed `authorize` through
+  it, retaining the existing payload shape and JSON/CLI input precedence.
+- Validation: 181 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 
@@ -39,12 +41,13 @@ Initial API and command inventory:
 - `models.py`: credential, character, token, metadata, and payload models.
 - `name_lookup.py`: typed ESI entity lookup independent of the CLI and database.
 - `sqlite/maintenance.py`: database integrity checking and vacuum operations.
-- `service.py`: high-level character authorization with an explicit caller callback.
+- `service.py`: high-level character authorization with an explicit caller callback
+  and access-token payload generation.
 - CLI command groups: `credentials` (add/display/remove), `characters`
   (add/display/refresh/revoke), `util` (check/name-lookup/reset/vacuum);
   standalone commands `authorize` and `version`.
-- Payload creation and reset still contain orchestration in CLI modules and need
-  public API counterparts.
+- Reset still contains orchestration in a CLI module and needs a public API
+  counterpart.
 
 The downstream ecosystem is owned by the same project maintainers. This refactor
 does not need backward-compatible aliases or shims. Prefer complete, consistent

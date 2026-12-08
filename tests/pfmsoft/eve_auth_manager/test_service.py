@@ -12,6 +12,7 @@ from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
 )
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
+    AuthorizedCharacter,
     OauthToken,
     ValidatedToken,
 )
@@ -200,3 +201,64 @@ def test_callback_failure_closes_service_resources(
 
     assert manager.__exit__.call_args.args[0] is TimeoutError
     exchange.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("credential_id", "credential_name"),
+    [(CREDENTIAL_ID, "other-name"), (None, "main")],
+)
+def test_get_authorization_payload_returns_refreshed_access_token_only(
+    tmp_path: Path,
+    authorization_setup: tuple[MagicMock, MagicMock, MagicMock],
+    credential_id: UUID | None,
+    credential_name: str,
+) -> None:
+    """Payloads contain the selected character's fresh token, not its refresh token."""
+    manager, _, _ = authorization_setup
+    manager.refresh_character.return_value = AuthorizedCharacter(
+        character_id=42,
+        cred_id=CREDENTIAL_ID,
+        character_name="Jane Capsuleer",
+        expires_at=1000,
+        oauth_token=OauthToken(
+            token_data={
+                "access_token": "fresh-access-token",
+                "refresh_token": "private-refresh-token",
+                "expires_in": 1200,
+                "token_type": "Bearer",
+            }
+        ),
+    )
+    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+        result = service.get_authorization_payload(
+            credential_id=credential_id,
+            credential_name=credential_name,
+            character_id=42,
+            min_seconds=120,
+        )
+
+    manager.get_credential.assert_called_once_with(
+        cred_id=credential_id, cred_name=credential_name
+    )
+    manager.refresh_character.assert_called_once_with(
+        cred_id=CREDENTIAL_ID, character_id=42, min_seconds=120
+    )
+    assert result == {
+        "cred_id": str(CREDENTIAL_ID),
+        "character_id": 42,
+        "character_name": "Jane Capsuleer",
+        "access_token": "fresh-access-token",
+        "expires_at": 1000,
+    }
+
+
+def test_get_authorization_payload_requires_credential_selector(
+    tmp_path: Path, authorization_setup: tuple[MagicMock, MagicMock, MagicMock]
+) -> None:
+    """Missing selectors fail before lookup or token refresh."""
+    manager, _, _ = authorization_setup
+    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+        with pytest.raises(ValueError, match="credential"):
+            service.get_authorization_payload(character_id=42)
+    manager.get_credential.assert_not_called()
+    manager.refresh_character.assert_not_called()

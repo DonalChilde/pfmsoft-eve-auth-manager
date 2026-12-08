@@ -47,6 +47,8 @@ _Overview of the changes_
   explicit SQLite integrity checks and space reclamation.
 - Add `EveAuthManager.authorize_character` for programmatic authorization using
   a caller-provided authorization-code callback.
+- Add `EveAuthManager.get_authorization_payload` to obtain a current access-token
+  payload from Python.
 
 ### Changed
 
@@ -64,6 +66,8 @@ _Overview of the changes_
   are omitted.
 - Keep authorization URLs and timeout errors visible when `characters add` uses
   quiet mode.
+- Reject an existing `authorize --to` destination before refreshing a token
+  unless `--overwrite` is supplied.
 
 ### Security
 

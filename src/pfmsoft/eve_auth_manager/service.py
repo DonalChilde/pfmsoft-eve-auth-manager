@@ -10,6 +10,7 @@ from pfmsoft.eve_auth_manager.auth import token_tools
 from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
     generate_request_params,
 )
+from pfmsoft.eve_auth_manager.models import AuthCredential, AuthorizedDict
 from pfmsoft.eve_auth_manager.protocols import AuthManagerError
 from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
 
@@ -79,12 +80,9 @@ class EveAuthManager:
             AuthorizationCodeNotReceivedError: If the callback returns no code.
             CharacterIdentityMismatchError: If the token identifies another character.
         """
-        if credential_id is None and credential_name is None:
-            raise ValueError("A credential ID or name is required.")
-        if credential_id is not None:
-            credential = self._manager.get_credential(cred_id=credential_id)
-        else:
-            credential = self._manager.get_credential(cred_name=credential_name)
+        credential = self._get_credential(
+            credential_id=credential_id, credential_name=credential_name
+        )
 
         existing = self._manager.get_all_character_ids(credential.cred_id)
         if character_id in existing:
@@ -133,4 +131,52 @@ class EveAuthManager:
             character_id=character.character_id,
             character_name=character.character_name,
             already_authorized=False,
+        )
+
+    def get_authorization_payload(
+        self,
+        *,
+        character_id: int,
+        credential_id: UUID | None = None,
+        credential_name: str | None = None,
+        min_seconds: int = 300,
+    ) -> AuthorizedDict:
+        """Return a current access-token payload for an authorized character.
+
+        Args:
+            character_id: Character whose access token is required.
+            credential_id: Credential ID, taking precedence over credential_name.
+            credential_name: Credential name when credential_id is not provided.
+            min_seconds: Refresh if the token has less than this lifetime remaining.
+
+        Returns:
+            An authorization payload containing the access token but no refresh token.
+
+        Raises:
+            ValueError: If no credential selector is provided.
+        """
+        credential = self._get_credential(
+            credential_id=credential_id, credential_name=credential_name
+        )
+        character = self._manager.refresh_character(
+            cred_id=credential.cred_id,
+            character_id=character_id,
+            min_seconds=min_seconds,
+        )
+        return AuthorizedDict(
+            cred_id=str(character.cred_id),
+            character_id=character.character_id,
+            character_name=character.character_name,
+            access_token=character.oauth_token.access_token,
+            expires_at=character.expires_at,
+        )
+
+    def _get_credential(
+        self, *, credential_id: UUID | None, credential_name: str | None
+    ) -> AuthCredential:
+        """Resolve the selected credential, preferring its ID."""
+        if credential_id is None and credential_name is None:
+            raise ValueError("A credential ID or name is required.")
+        return self._manager.get_credential(
+            cred_id=credential_id, cred_name=credential_name
         )

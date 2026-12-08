@@ -460,6 +460,23 @@ with EveAuthManager(settings.authorization_database_path) as manager:
 print(result.character_name)
 ```
 
+For an already-authorized character, retrieve an access-token payload directly:
+
+```python
+from pfmsoft.eve_auth_manager.service import EveAuthManager
+from pfmsoft.eve_auth_manager.settings import get_settings
+
+with EveAuthManager(get_settings().authorization_database_path) as manager:
+    payload = manager.get_authorization_payload(
+        credential_name="my-app", character_id=123456789, min_seconds=300
+    )
+```
+
+The method refreshes the token when necessary and returns the same
+`AuthorizedDict` fields as the CLI, without the refresh token. The access token
+is sensitive; protect any output containing it. A credential ID takes
+precedence when both credential selectors are provided.
+
 Other programmatic operations are available through the SQLite-backed auth
 manager after credentials and characters have been added:
 

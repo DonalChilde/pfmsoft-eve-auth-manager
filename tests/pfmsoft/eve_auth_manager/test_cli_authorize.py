@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Self
+from unittest.mock import MagicMock
 from uuid import UUID
 
 import pytest
@@ -12,8 +13,10 @@ from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.authorize as authorize_module
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
+import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli.authorize import authorize
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
+from pfmsoft.eve_auth_manager.service import EveAuthManager
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
 
@@ -51,6 +54,49 @@ def test_authorize_requires_credential_selector(tmp_path: Path) -> None:
 
     with pytest.raises(typer.BadParameter, match="Either --cred-id or --cred-name"):
         authorize(ctx, character_id=42, quiet=True)  # type: ignore[arg-type]
+
+
+def test_authorize_delegates_payload_creation_to_service(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The CLI forwards parsed arguments and emits the service's payload."""
+    fake_service = MagicMock(spec=EveAuthManager)
+    fake_service.__enter__.return_value = fake_service
+    expected = {
+        "cred_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        "character_id": 42,
+        "character_name": "Jane Capsuleer",
+        "access_token": "access-token",
+        "expires_at": 4600,
+    }
+    fake_service.get_authorization_payload.return_value = expected
+    monkeypatch.setattr(authorize_module, "EveAuthManager", lambda path: fake_service)
+
+    authorize(_make_context(tmp_path), cred_name="main", character_id=42, quiet=True)  # type: ignore[arg-type]
+
+    fake_service.get_authorization_payload.assert_called_once_with(
+        credential_id=None, credential_name="main", character_id=42, min_seconds=300
+    )
+    assert json.loads(capsys.readouterr().out) == expected
+
+
+def test_authorize_does_not_refresh_when_output_exists(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """An existing output file is rejected before the service starts."""
+    path = tmp_path / "authorized.json"
+    path.write_text("unchanged", encoding="utf-8")
+    manager = MagicMock()
+    monkeypatch.setattr(authorize_module, "EveAuthManager", manager)
+
+    with pytest.raises(typer.BadParameter, match="already exists"):
+        authorize(
+            _make_context(tmp_path), cred_name="main", character_id=42, file_out=path
+        )  # type: ignore[arg-type]
+    manager.assert_not_called()
+    assert path.read_text(encoding="utf-8") == "unchanged"
 
 
 @pytest.mark.parametrize(
@@ -104,9 +150,7 @@ def test_authorize_combines_json_with_explicit_cli_options(
             {"cred_name": "json-credential", "character_id": 42, "min_seconds": 120}
         )
     )
-    monkeypatch.setattr(
-        authorize_module, "SqliteAuthManager", lambda path: FakeManager()
-    )
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     authorize(_make_context(tmp_path), json_args=path, **cli_options)  # type: ignore[arg-type]
 
     assert calls == {
@@ -143,9 +187,7 @@ def test_authorize_cli_uses_json_fields_and_default_lifetime(
             calls["seconds"] = min_seconds
             return _make_character(cred_id=cred_id, character_id=character_id)
 
-    monkeypatch.setattr(
-        authorize_module, "SqliteAuthManager", lambda path: FakeManager()
-    )
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
     result = CliRunner().invoke(
         main_typer.app,
@@ -195,9 +237,7 @@ def test_authorize_prints_authorized_json_to_stdout(
             }
             return _make_character(cred_id=cred_id, character_id=character_id)
 
-    monkeypatch.setattr(
-        authorize_module, "SqliteAuthManager", lambda path: FakeManager()
-    )
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     authorize(
         ctx,
@@ -264,9 +304,7 @@ def test_authorize_reads_json_from_stdin_when_requested(
             }
             return _make_character(cred_id=cred_id, character_id=character_id)
 
-    monkeypatch.setattr(
-        authorize_module, "SqliteAuthManager", lambda path: FakeManager()
-    )
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
         authorize_module,
         "get_stdin",
@@ -310,6 +348,7 @@ def test_authorize_writes_authorized_json_to_file(
         encoding="utf-8",
     )
     output_path = tmp_path / "authorized.json"
+    output_path.write_text("old payload", encoding="utf-8")
     calls: dict[str, object] = {}
 
     class FakeManager:
@@ -339,9 +378,7 @@ def test_authorize_writes_authorized_json_to_file(
             }
             return _make_character(cred_id=cred_id, character_id=character_id)
 
-    monkeypatch.setattr(
-        authorize_module, "SqliteAuthManager", lambda path: FakeManager()
-    )
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     authorize(
         ctx,
@@ -414,9 +451,7 @@ def test_authorize_reports_saved_output_path_when_not_quiet(
             return _make_character(cred_id=cred_id, character_id=character_id)
 
     monkeypatch.setattr(authorize_module, "Console", FakeConsole)
-    monkeypatch.setattr(
-        authorize_module, "SqliteAuthManager", lambda path: FakeManager()
-    )
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     authorize(
         ctx,
