@@ -87,6 +87,8 @@ _Overview of the changes_
   unless `--overwrite` is supplied.
 - Keep the database open while `characters revoke` revokes tokens, and show
   character selector errors even in quiet mode.
+- Report missing credential selectors for character commands as usage errors
+  (exit status 2), including in quiet mode.
 
 ### Security
 

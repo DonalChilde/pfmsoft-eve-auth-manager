@@ -2,8 +2,10 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+from uuid import UUID
 
 import pytest
+import typer
 
 import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
 from pfmsoft.eve_auth_manager.cli.helpers import (
@@ -66,3 +68,28 @@ def test_get_stdin_rejects_interactive_terminal(
 
     with pytest.raises(ValueError, match="provide a file path or pipe data via stdin"):
         get_stdin()
+
+
+@pytest.mark.parametrize(
+    ("credential_id", "credential_name"),
+    [
+        (UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), None),
+        (None, "main"),
+        (UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), "main"),
+    ],
+)
+def test_require_credential_selector_accepts_valid_options(
+    credential_id: UUID | None, credential_name: str | None
+) -> None:
+    """Either credential selector, or both, satisfies CLI validation."""
+    cli_helpers.require_credential_selector(
+        credential_id=credential_id, credential_name=credential_name
+    )
+
+
+def test_require_credential_selector_rejects_missing_options() -> None:
+    """No selector produces a usage error."""
+    with pytest.raises(typer.BadParameter, match="Either --credential-id"):
+        cli_helpers.require_credential_selector(
+            credential_id=None, credential_name=None
+        )

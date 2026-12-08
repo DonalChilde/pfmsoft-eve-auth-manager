@@ -135,17 +135,12 @@ def test_character_summary_lists_requested_columns() -> None:
     )
 
 
-def test_display_requires_credential_selector(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_display_requires_credential_selector(tmp_path: Path) -> None:
     """Display should require either a credential ID or credential name."""
     ctx = _make_context(tmp_path)
 
-    with pytest.raises(typer.Exit) as exc_info:
+    with pytest.raises(typer.BadParameter, match="Either --credential-id"):
         display(ctx, quiet=True)  # type: ignore[arg-type]
-
-    assert exc_info.value.exit_code == 1
-    assert "Either --credential-id or --credential-name" in capsys.readouterr().err
 
 
 def test_display_exits_cleanly_when_no_characters_found(

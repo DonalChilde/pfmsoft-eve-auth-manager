@@ -116,6 +116,10 @@ Character IDs for `characters add`, `list`, and `refresh` now use
 `add` and optional for `list` and `refresh`; omitting it targets all characters
 for the selected credential.
 
+`authorize` and the character commands require a credential selector; if both
+are omitted, they report a usage error on stderr and exit with status 2, even
+in quiet mode. `credentials list` may omit both selectors to list everything.
+
 The SQLite schema has changed and existing databases are not migrated. Use a
 new application directory or recreate the database before using this version.
 Reset deletes local credentials and character authorizations without revoking

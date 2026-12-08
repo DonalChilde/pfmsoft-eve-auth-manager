@@ -10,7 +10,10 @@ from rich.console import Console
 from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
     start_web_server_and_listen_for_code,
 )
-from pfmsoft.eve_auth_manager.cli.helpers import get_auth_manager_settings_from_context
+from pfmsoft.eve_auth_manager.cli.helpers import (
+    get_auth_manager_settings_from_context,
+    require_credential_selector,
+)
 from pfmsoft.eve_auth_manager.service import (
     AuthorizationCodeNotReceivedError,
     CharacterIdentityMismatchError,
@@ -86,11 +89,9 @@ def add(
     """
     messenger = Console(stderr=True, quiet=quiet)
     errors = Console(stderr=True)
-    if credential_id is None and credential_name is None:
-        errors.print(
-            "[red]Either --credential-id or --credential-name must be provided.[/red]"
-        )
-        raise typer.Exit(1)
+    require_credential_selector(
+        credential_id=credential_id, credential_name=credential_name
+    )
 
     def get_authorization_code(url: str, callback_url: str, state: str) -> str:
         if browser_auto_open:

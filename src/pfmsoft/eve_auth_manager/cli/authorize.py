@@ -12,6 +12,7 @@ from rich.console import Console
 from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
     get_stdin,
+    require_credential_selector,
 )
 from pfmsoft.eve_auth_manager.models import AuthorizedDictRoot
 from pfmsoft.eve_auth_manager.service import EveAuthManager
@@ -186,11 +187,10 @@ def authorize(
     if min_seconds is not None:
         combined["min_seconds"] = min_seconds
     arguments = ArgumentsRoot.model_validate(combined).root
-    if arguments["credential_id"] is None and arguments["credential_name"] is None:
-        raise typer.BadParameter(
-            "Either --credential-id or --credential-name must be provided.",
-            param_hint="credential-id",
-        )
+    require_credential_selector(
+        credential_id=arguments["credential_id"],
+        credential_name=arguments["credential_name"],
+    )
     if file_out != Path("-") and file_out.exists() and not overwrite:
         raise typer.BadParameter(
             f"Output file already exists: {file_out}. Use --overwrite to replace it.",

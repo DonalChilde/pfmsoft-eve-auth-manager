@@ -42,17 +42,12 @@ def _make_character(*, credential_id: UUID, character_id: int) -> AuthorizedChar
     )
 
 
-def test_refresh_requires_credential_selector(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_refresh_requires_credential_selector(tmp_path: Path) -> None:
     """Refresh should require either a credential ID or credential name."""
     ctx = _make_context(tmp_path)
 
-    with pytest.raises(typer.Exit) as exc_info:
+    with pytest.raises(typer.BadParameter, match="Either --credential-id"):
         refresh(ctx, quiet=True)  # type: ignore[arg-type]
-
-    assert exc_info.value.exit_code == 1
-    assert "Either --credential-id or --credential-name" in capsys.readouterr().err
 
 
 def test_refresh_single_character_delegates_to_refresh_character(

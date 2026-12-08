@@ -13,7 +13,10 @@ from pfmsoft.eve_snippets.markdown.markdown_table import MarkdownTable
 from rich.console import Console
 from rich.markdown import Markdown
 
-from pfmsoft.eve_auth_manager.cli.helpers import get_auth_manager_settings_from_context
+from pfmsoft.eve_auth_manager.cli.helpers import (
+    get_auth_manager_settings_from_context,
+    require_credential_selector,
+)
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 
@@ -133,11 +136,9 @@ def display(
         messenger = Console(stderr=True, quiet=True)
     else:
         messenger = Console(stderr=True)
-    if credential_id is None and credential_name is None:
-        typer.echo(
-            "Either --credential-id or --credential-name must be provided.", err=True
-        )
-        raise typer.Exit(1)
+    require_credential_selector(
+        credential_id=credential_id, credential_name=credential_name
+    )
     settings = get_auth_manager_settings_from_context(ctx)
     with EveAuthManager(settings.authorization_database_path) as auth_manager:
         credentials = auth_manager.get_credential(

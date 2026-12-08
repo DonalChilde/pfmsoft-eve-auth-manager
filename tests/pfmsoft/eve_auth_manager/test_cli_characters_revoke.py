@@ -31,17 +31,12 @@ def _make_context(tmp_path: Path) -> SimpleNamespace:
     return SimpleNamespace(obj={SETTINGS_KEY: settings})
 
 
-def test_revoke_requires_credential_selector(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_revoke_requires_credential_selector(tmp_path: Path) -> None:
     """Revoke should require either a credential ID or credential name."""
     ctx = _make_context(tmp_path)
 
-    with pytest.raises(typer.Exit) as exc_info:
+    with pytest.raises(typer.BadParameter, match="Either --credential-id"):
         revoke(ctx, quiet=True, force=True)  # type: ignore[arg-type]
-
-    assert exc_info.value.exit_code == 1
-    assert "Either --credential-id or --credential-name" in capsys.readouterr().err
 
 
 def test_revoke_keeps_manager_open_until_revocation(

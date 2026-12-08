@@ -46,10 +46,8 @@ def test_add_requires_credential_selector(tmp_path: Path) -> None:
     """Add should require either a credential ID or credential name."""
     ctx = _make_context(tmp_path)
 
-    with pytest.raises(typer.Exit) as exc_info:
+    with pytest.raises(typer.BadParameter, match="Either --credential-id"):
         add(ctx, 77, quiet=True)  # type: ignore[arg-type]
-
-    assert exc_info.value.exit_code == 1
 
 
 def test_add_exits_cleanly_when_character_is_already_authorized(

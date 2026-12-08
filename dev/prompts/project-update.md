@@ -42,7 +42,9 @@ Work started:
   and updated API examples to use the package namespace.
 - Renamed credential selectors, model fields, authorization payload fields, and
   SQLite ID columns to `credential_*`. Existing databases are not migrated.
-- Validation: 237 tests pass with Whenever deprecation warnings treated as errors;
+- Unified missing-credential selector validation across authorize and character
+  commands; missing selectors now report usage errors even in quiet mode.
+- Validation: 254 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 

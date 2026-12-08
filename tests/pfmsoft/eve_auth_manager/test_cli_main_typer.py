@@ -8,10 +8,13 @@ from uuid import UUID
 import pytest
 from typer.testing import CliRunner
 
+import pfmsoft.eve_auth_manager.cli.authorize as authorize_module
 import pfmsoft.eve_auth_manager.cli.characters.add as characters_add
 import pfmsoft.eve_auth_manager.cli.characters.display as characters_display
 import pfmsoft.eve_auth_manager.cli.characters.refresh as characters_refresh
+import pfmsoft.eve_auth_manager.cli.characters.revoke as characters_revoke
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
+from pfmsoft.eve_auth_manager.cli import app as embedded_app
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
@@ -118,6 +121,67 @@ def test_credential_selectors_use_canonical_options(
     legacy = runner.invoke(main_typer.app, [*args, "--cred-name", "main"])
     assert legacy.exit_code != 0
     assert "No such option" in legacy.output
+
+
+@pytest.mark.parametrize(
+    ("command", "module"),
+    [
+        (["authorize", "--character-id", "42"], authorize_module),
+        (["characters", "add", "--character-id", "42"], characters_add),
+        (["characters", "list", "--character-id", "42"], characters_display),
+        (["characters", "refresh", "--character-id", "42"], characters_refresh),
+        (
+            ["characters", "revoke", "--character-id", "42", "--force"],
+            characters_revoke,
+        ),
+    ],
+)
+@pytest.mark.parametrize("quiet", [False, True])
+def test_missing_credential_selectors_are_usage_errors(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    command: list[str],
+    module: object,
+    quiet: bool,
+) -> None:
+    """Missing selectors produce visible usage errors without opening the service."""
+    service = MagicMock()
+    monkeypatch.setattr(module, "EveAuthManager", service)
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = ["--application-directory", str(tmp_path), *command]
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args, terminal_width=200)
+
+    assert result.exit_code == 2, result.output
+    assert (
+        "Either --credential-id or --credential-name must be provided." in result.stderr
+    )
+    assert result.stdout == ""
+    service.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("command", "module"),
+    [
+        ("list", characters_display),
+        ("refresh", characters_refresh),
+        ("revoke", characters_revoke),
+    ],
+)
+def test_embedded_character_commands_without_options_require_selector(
+    monkeypatch: pytest.MonkeyPatch, command: str, module: object
+) -> None:
+    """Embedded commands report missing selectors even with no options."""
+    service = MagicMock()
+    monkeypatch.setattr(module, "EveAuthManager", service)
+    result = CliRunner().invoke(embedded_app, ["characters", command])
+    assert result.exit_code == 2, result.output
+    assert (
+        "Either --credential-id or --credential-name must be provided." in result.stderr
+    )
+    service.assert_not_called()
 
 
 @pytest.fixture

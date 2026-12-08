@@ -2,10 +2,21 @@
 
 import sys
 from typing import cast
+from uuid import UUID
 
-from typer import Context
+from typer import BadParameter, Context
 
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+
+
+def require_credential_selector(
+    *, credential_id: UUID | None, credential_name: str | None
+) -> None:
+    """Require at least one credential selector for a CLI operation."""
+    if credential_id is None and credential_name is None:
+        raise BadParameter(
+            "Either --credential-id or --credential-name must be provided."
+        )
 
 
 def get_auth_manager_settings_from_context(ctx: Context) -> EveAuthManagerSettings:
