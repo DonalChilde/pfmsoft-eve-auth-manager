@@ -36,6 +36,8 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 - `src/pfmsoft/eve_auth_manager/auth/`: EVE SSO helpers for PKCE code
   challenges, authorization-code callbacks, secure random values, token
   exchange/refresh/revoke operations, and JWT validation.
+- `src/pfmsoft/eve_auth_manager/name_lookup.py`: Public exact-name ESI universe
+  entity lookup with typed results grouped by entity category.
 - `src/pfmsoft/eve_auth_manager/settings.py`: Environment and application
   directory settings. The default database is
   `<application-directory>/eve_auth_manager.sqlite`, with logs in
@@ -44,8 +46,8 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
   entry point; initializes settings and logging and mounts the command groups.
 - `src/pfmsoft/eve_auth_manager/cli/`: Typer command implementation.
   `authorize` emits JSON; `credentials` manages ESI app credentials;
-  `characters` authorizes, displays, refreshes, revokes, and searches characters;
-  `util` provides maintenance commands.
+  `characters` authorizes, displays, refreshes, and revokes characters;
+  `util` provides entity name lookup and maintenance commands.
 - `tests/pfmsoft/eve_auth_manager/`: Maintained pytest suite mirroring the
   package structure. External HTTP and browser interactions are mocked.
 - `pyproject.toml`: Authoritative package metadata, Python constraint,

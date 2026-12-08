@@ -42,8 +42,13 @@ _Overview of the changes_
 
 - Add `--application-directory` to select the database and log directory for a
   standalone CLI invocation.
+- Add `lookup_names` for programmatic EVE entity name lookup.
 
 ### Changed
+
+- Replace `characters search` with `util name-lookup` for exact-name EVE entity
+  lookups. Results are emitted as JSON on stdout, including empty results; the
+  redundant `--plain` option was removed.
 
 ### Deprecated
 

@@ -15,12 +15,15 @@ Work started:
   precedence and documented the current configuration.
 - Fixed `authorize` so omitted CLI options no longer override JSON input.
 - Replaced the two deprecated Whenever nanosecond calls and added a warning test.
-- Validation: 146 tests pass with Whenever deprecation warnings treated as errors;
+- Moved name lookup to `util name-lookup` and extracted a public, typed
+  `name_lookup.lookup_names` API. Results, including empty results, are JSON on
+  stdout. The high-level application service remains to be designed.
+- Validation: 157 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance diagnostics. The pre-existing
   repository-wide Ruff lint and format failures remain.
 
-The public service, CLI renaming and lookup move, database maintenance, remaining
-API review, and broader documentation update are not yet implemented.
+The high-level public service, remaining CLI renaming, database maintenance, API
+review, and broader documentation update are not yet implemented.
 
 Initial API and command inventory:
 
@@ -29,10 +32,11 @@ Initial API and command inventory:
   token refresh/revocation, and access to HTTP/JWKS/OAuth metadata resources.
 - `auth/`: PKCE, callback server, token exchange and validation helpers.
 - `models.py`: credential, character, token, metadata, and payload models.
+- `name_lookup.py`: typed ESI entity lookup independent of the CLI and database.
 - CLI command groups: `credentials` (add/display/remove), `characters`
-  (add/display/refresh/revoke/search), `util` (reset); standalone commands
-  `authorize` and `version`.
-- Character authorization, name lookup, payload creation, and reset still
+  (add/display/refresh/revoke), `util` (name-lookup/reset); standalone
+  commands `authorize` and `version`.
+- Character authorization, payload creation, and reset still
   contain orchestration in CLI modules and need public API counterparts.
 
 The downstream ecosystem is owned by the same project maintainers. This refactor

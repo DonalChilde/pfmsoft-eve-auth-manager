@@ -6,19 +6,15 @@ from typing import Annotated
 
 import typer
 from pfmsoft.eve_snippets import save_text_file
-from pfmsoft.eve_snippets.httpx2.http_session_factory import client_manager
 from rich.console import Console
 
-from pfmsoft.eve_auth_manager.settings import USER_AGENT
+from pfmsoft.eve_auth_manager.name_lookup import lookup_names
 
 app = typer.Typer(no_args_is_help=True, help="Search EVE Online entity IDs by name.")
 
-SEARCH_ENDPOINT = "https://esi.evetech.net/universe/ids"
-"""ESI universe IDs lookup endpoint."""
 
-
-@app.command(name="search")
-def search(
+@app.command(name="name-lookup")
+def name_lookup(
     search_strings: Annotated[
         list[str],
         typer.Option(
@@ -36,19 +32,11 @@ def search(
             allow_dash=True,
         ),
     ] = Path("-"),
-    plain: Annotated[
-        bool,
-        typer.Option(
-            "--plain",
-            help="When writing to stdout, emit plain JSON text instead of Rich output.",
-        ),
-    ] = False,
     indent: Annotated[
         int | None,
         typer.Option(
             "--indent",
-            help="Number of spaces to use for indentation in the plain or file output "
-            "JSON. Defaults to None.",
+            help="Number of spaces to use for indentation in the JSON output.",
         ),
     ] = None,
     overwrite: Annotated[
@@ -72,11 +60,10 @@ def search(
     type.
 
     Example:
-        uv run eve-auth characters search --search Tritanium
+        uv run eve-auth util name-lookup --name Tritanium
 
     Output shape:
         {
-            "characters": [{"id": 243070982, "name": "Tritanium"}],
             "inventory_types": [{"id": 34, "name": "Tritanium"}]
         }
 
@@ -84,32 +71,26 @@ def search(
         1. Matching is exact but case-insensitive, as defined by ESI.
         2. Result keys vary based on matching entity types.
     """
+    if file_path != Path("-") and file_path.exists() and not overwrite:
+        raise typer.BadParameter(
+            f"Output file '{file_path}' already exists; use --overwrite to replace it.",
+            param_hint="--to",
+        )
     if quiet:
         messenger = Console(stderr=True, quiet=True)
     else:
         messenger = Console(stderr=True)
-    assert isinstance(search_strings, list) and all(
-        isinstance(s, str) for s in search_strings
-    ), "search_strings must be a list of strings"
     messenger.print(f"Searching for the following names: {', '.join(search_strings)}")
-    with client_manager(user_agent=USER_AGENT) as session:
-        # Send a POST request to the ESI search endpoint with the search strings as JSON
-        response = session.post(url=SEARCH_ENDPOINT, json=search_strings)
-        response.raise_for_status()
-        search_results = response.json()
-        if not search_results:
-            messenger.print("[yellow]No results found.[/yellow]")
-            raise typer.Exit(0)
-        if file_path == Path("-"):
-            if plain:
-                print(json.dumps(search_results, indent=indent))
-            else:
-                messenger.print(search_results)
-        else:
-            output_path = save_text_file(
-                text=json.dumps(search_results, indent=indent),
-                directory=file_path.parent,
-                filename=file_path.name,
-                overwrite=overwrite,
-            )
-            messenger.print(f"Output written to {output_path}")
+    search_results = lookup_names(search_strings)
+    if not search_results:
+        messenger.print("[yellow]No results found.[/yellow]")
+    if file_path == Path("-"):
+        print(json.dumps(search_results, indent=indent))
+    else:
+        output_path = save_text_file(
+            text=json.dumps(search_results, indent=indent),
+            directory=file_path.parent,
+            filename=file_path.name,
+            overwrite=overwrite,
+        )
+        messenger.print(f"Output written to {output_path}")

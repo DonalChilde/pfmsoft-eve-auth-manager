@@ -15,7 +15,7 @@ usability improvements are still ongoing.
 - Store ESI application credentials in a local SQLite auth database.
 - Add and manage authorized EVE characters.
 - Refresh or revoke one character or all characters for a credential.
-- Search character IDs from names using the ESI universe IDs endpoint.
+- Look up EVE entity IDs by exact name using the ESI universe IDs endpoint.
 - Emit authorization JSON for other scripts and applications.
 - Reset and recreate the auth database for clean development or test state.
 - Use the SQLite-backed auth manager API for programmatic operations after
@@ -96,9 +96,8 @@ Top-level commands:
 - `authorize`: Refresh a selected character if needed and emit an
   `AuthorizedDict` JSON payload.
 - `credentials`: Add, display, and remove stored ESI application credentials.
-- `characters`: Add, display, refresh, revoke, and search character
-  authorizations.
-- `util`: Maintenance commands such as database reset.
+- `characters`: Add, display, refresh, and revoke character authorizations.
+- `util`: Look up entity names and perform maintenance such as database reset.
 - `version`: Show the installed CLI version and project URL.
 
 ## Quick Start
@@ -368,10 +367,24 @@ Revoke specific characters:
 uv run eve-auth characters revoke --cred-id <credential-uuid> --character-id <id1> --character-id <id2>
 ```
 
-### 13. Search character IDs
+### 13. Look up EVE entity IDs
 
 ```bash
-uv run eve-auth characters search --search Tritanium
+uv run eve-auth util name-lookup --name Tritanium --name "Jane Capsuleer"
+```
+
+Names are matched exactly, without regard to case. Results are JSON grouped by
+entity type, such as `characters` or `inventory_types`; unmatched names are
+omitted. An empty result is `{}`. Use `--to <path>` to save JSON, `--overwrite`
+to replace an existing file, or `--quiet` to suppress progress messages.
+
+The same lookup is available from Python without opening an auth database:
+
+```python
+from pfmsoft.eve_auth_manager.name_lookup import lookup_names
+
+entities = lookup_names(["Tritanium", "Jane Capsuleer"])
+print(entities)
 ```
 
 ### 14. Reset the auth database
