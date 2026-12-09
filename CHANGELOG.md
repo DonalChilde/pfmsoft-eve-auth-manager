@@ -104,6 +104,8 @@ _Overview of the changes_
   in quiet mode, without writing an authorization payload.
 - Report `authorize` token refresh and decode failures on stderr without
   exposing exception details or writing a payload.
+- Report `characters refresh` token refresh and decode failures without exposing
+  exception details; warn that an all-character refresh may be partially complete.
 - Report a missing credential from `characters add` on stderr, even in quiet mode.
 - Report missing credentials and characters from `characters list`, `refresh`,
   and `revoke` on stderr, even in quiet mode.

@@ -2,12 +2,19 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 from uuid import UUID
 
 import pytest
 import typer
+from typer.testing import CliRunner
 
+import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.service as service_module
+from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
+    DecodeTokenError,
+    TokenRefreshError,
+)
 from pfmsoft.eve_auth_manager.cli.characters.refresh import refresh
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
@@ -47,6 +54,101 @@ def test_refresh_requires_credential_selector(tmp_path: Path) -> None:
 
     with pytest.raises(typer.BadParameter, match="Either --credential-id"):
         refresh(ctx, quiet=True)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (TokenRefreshError("private-token-marker"), "Token refresh failed"),
+        (DecodeTokenError("private-token-marker"), "Token validation failed"),
+    ],
+)
+@pytest.mark.parametrize("single", [False, True])
+@pytest.mark.parametrize("quiet", [False, True])
+def test_refresh_reports_token_errors_and_possible_partial_updates(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    error: Exception,
+    message: str,
+    single: bool,
+    quiet: bool,
+) -> None:
+    """Token failures are visible without leaking exception details or results."""
+    fake_manager = MagicMock()
+    fake_manager.__enter__.return_value = fake_manager
+    fake_manager.get_credential.return_value = SimpleNamespace(
+        credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    )
+    method = (
+        fake_manager.refresh_character if single else fake_manager.refresh_characters
+    )
+    method.side_effect = error
+    monkeypatch.setattr(
+        service_module, "SqliteAuthManager", MagicMock(return_value=fake_manager)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "characters",
+        "refresh",
+        "--credential-name",
+        "main",
+    ]
+    if single:
+        args.extend(["--character-id", "42"])
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 1
+    assert message in result.stderr
+    assert "private-token-marker" not in result.stderr
+    assert ("Some characters may already have been refreshed" in result.stderr) is (
+        not single
+    )
+    assert result.stdout == ""
+    fake_manager.__exit__.assert_called_once()
+    assert fake_manager.__exit__.call_args.args[1] is error
+
+
+@pytest.mark.parametrize("single", [False, True])
+def test_refresh_preserves_unexpected_failures(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, single: bool
+) -> None:
+    """Unexpected failures are not converted into token errors."""
+    fake_manager = MagicMock()
+    fake_manager.__enter__.return_value = fake_manager
+    fake_manager.get_credential.return_value = SimpleNamespace(
+        credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    )
+    error = RuntimeError("unexpected failure")
+    method = (
+        fake_manager.refresh_character if single else fake_manager.refresh_characters
+    )
+    method.side_effect = error
+    monkeypatch.setattr(
+        service_module, "SqliteAuthManager", MagicMock(return_value=fake_manager)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "characters",
+        "refresh",
+        "--credential-name",
+        "main",
+        "--quiet",
+    ]
+    if single:
+        args.extend(["--character-id", "42"])
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exception is error
+    assert result.stdout == ""
+    fake_manager.__exit__.assert_called_once()
 
 
 def test_refresh_single_character_delegates_to_refresh_character(

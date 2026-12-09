@@ -6,6 +6,10 @@ from uuid import UUID
 import typer
 from rich.console import Console
 
+from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
+    DecodeTokenError,
+    TokenRefreshError,
+)
 from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
     report_missing_entities,
@@ -83,29 +87,38 @@ def refresh(
         credential_id=credential_id, credential_name=credential_name
     )
     settings = get_auth_manager_settings_from_context(ctx)
-    with (
-        report_missing_entities(),
-        EveAuthManager(settings.authorization_database_path) as auth_manager,
-    ):
-        credentials = auth_manager.get_credential(
-            credential_id=credential_id, credential_name=credential_name
-        )
-        if character_id is not None:
-            updated_char = auth_manager.refresh_character(
-                credential_id=credentials.credential_id,
-                character_id=character_id,
-                min_seconds=min_seconds,
+    try:
+        with (
+            report_missing_entities(),
+            EveAuthManager(settings.authorization_database_path) as auth_manager,
+        ):
+            credentials = auth_manager.get_credential(
+                credential_id=credential_id, credential_name=credential_name
             )
-            updated = [updated_char]
-        else:
-            updated = auth_manager.refresh_characters(
-                credential_id=credentials.credential_id, min_seconds=min_seconds
-            )
-            if not updated:
-                messenger.print(
-                    "[yellow]No characters found for the specified credentials.[/yellow]"
+            if character_id is not None:
+                updated_char = auth_manager.refresh_character(
+                    credential_id=credentials.credential_id,
+                    character_id=character_id,
+                    min_seconds=min_seconds,
                 )
-                raise typer.Exit(0)
-        typer.echo("# Processed characters:\n")
-        for character in updated:
-            typer.echo(f"- {character.character_id}: {character.character_name}")
+                updated = [updated_char]
+            else:
+                updated = auth_manager.refresh_characters(
+                    credential_id=credentials.credential_id, min_seconds=min_seconds
+                )
+                if not updated:
+                    messenger.print(
+                        "[yellow]No characters found for the specified credentials.[/yellow]"
+                    )
+                    raise typer.Exit(0)
+            typer.echo("# Processed characters:\n")
+            for character in updated:
+                typer.echo(f"- {character.character_id}: {character.character_name}")
+    except (TokenRefreshError, DecodeTokenError) as exc:
+        if isinstance(exc, TokenRefreshError):
+            typer.echo("Token refresh failed.", err=True)
+        else:
+            typer.echo("Token validation failed.", err=True)
+        if character_id is None:
+            typer.echo("Some characters may already have been refreshed.", err=True)
+        raise typer.Exit(1) from exc

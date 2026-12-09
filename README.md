@@ -416,6 +416,9 @@ uv run eve-auth characters refresh --credential-id <credential-uuid> --character
 
 The processed-character list is written to stdout even with `--quiet`.
 It includes characters whose tokens did not need refreshing.
+Token refresh and decode failures are reported on stderr without exception
+details. When refreshing all characters, a failure may occur after some tokens
+have already been refreshed.
 
 ### 12. Revoke character authorizations
 
