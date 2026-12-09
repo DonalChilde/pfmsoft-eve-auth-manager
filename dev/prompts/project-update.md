@@ -64,7 +64,9 @@ Work started:
   refresh, and revoke commands, including in quiet mode.
 - Report missing credentials in credential list and removal, and missing
   characters during removal, including in quiet mode.
-- Validation: 422 tests pass with Whenever deprecation warnings treated as errors;
+- Report expected reset failures and warn when the database may already have
+  been deleted or partially recreated, including in quiet mode.
+- Validation: 429 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 

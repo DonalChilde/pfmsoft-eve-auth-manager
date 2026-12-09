@@ -107,6 +107,8 @@ _Overview of the changes_
   and `revoke` on stderr, even in quiet mode.
 - Report missing credentials from `credentials list` and `remove`, and missing
   characters during removal, on stderr even in quiet mode.
+- Report reset filesystem, SQLite, and EVE SSO errors on stderr, warning that
+  the database may have already been deleted or partially recreated.
 
 ### Security
 

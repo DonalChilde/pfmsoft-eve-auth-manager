@@ -494,6 +494,9 @@ authorizations, then recreates the database. Close other database connections
 first. This does **not** revoke tokens remotely; revoke authorizations before
 resetting if required. Reinitialization may contact EVE SSO and can fail after
 the old database has been deleted. Deleting the database is not secure erasure.
+Filesystem, SQLite, and EVE SSO failures are reported on stderr with a warning
+that the database may already have been deleted or partially recreated, even
+when `--quiet` is used.
 
 ```bash
 uv run eve-auth util reset --force

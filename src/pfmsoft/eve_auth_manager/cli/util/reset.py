@@ -1,8 +1,10 @@
 """Destructive CLI command for deleting and recreating the auth database."""
 
+import sqlite3
 from typing import Annotated
 
 import typer
+from httpx2 import HTTPError
 from rich.console import Console
 
 from pfmsoft.eve_auth_manager.cli.helpers import get_auth_manager_settings_from_context
@@ -69,5 +71,12 @@ def reset_database(
             messenger.print("Aborting reset.")
             raise typer.Exit()
     messenger.print(f"Resetting auth database at {db_path}...")
-    maintenance.reset_database(db_path)
+    try:
+        maintenance.reset_database(db_path)
+    except (OSError, sqlite3.Error, HTTPError) as exc:
+        typer.echo(f"Database reset failed: {exc}", err=True)
+        typer.echo(
+            "The database may have been deleted or partially recreated.", err=True
+        )
+        raise typer.Exit(1) from exc
     raise typer.Exit()

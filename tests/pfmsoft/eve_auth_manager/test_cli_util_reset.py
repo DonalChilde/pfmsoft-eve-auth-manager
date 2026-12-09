@@ -1,11 +1,13 @@
 """Tests for the reset CLI command."""
 
+import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 import typer
+from httpx2 import ConnectError
 from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
@@ -96,6 +98,70 @@ def test_reset_database_propagates_reset_failure(
 
     with pytest.raises(RuntimeError, match="reset failed"):
         reset_database(_make_context(tmp_path), force=True, quiet=True)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        PermissionError("permission denied"),
+        sqlite3.OperationalError("database unavailable"),
+        ConnectError("SSO unavailable"),
+    ],
+)
+@pytest.mark.parametrize("quiet", [False, True])
+def test_reset_cli_reports_expected_failures(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    error: Exception,
+    quiet: bool,
+) -> None:
+    """Expected failures warn that reset may already have removed the database."""
+    reset = MagicMock(side_effect=error)
+    monkeypatch.setattr(reset_module.maintenance, "reset_database", reset)
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = ["--application-directory", str(tmp_path), "util", "reset", "--force"]
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 1
+    assert str(error) in result.stderr
+    assert "may have been deleted or partially recreated" in result.stderr
+    assert result.stdout == ""
+    reset.assert_called_once_with(tmp_path / "eve_auth_manager.sqlite")
+
+
+def test_reset_cli_warns_when_reinitialization_fails_after_deletion(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Reinitialization failures are visible even after the old file is removed."""
+    db_path = tmp_path / "eve_auth_manager.sqlite"
+    db_path.write_bytes(b"old database")
+    manager = MagicMock()
+    manager.__enter__.side_effect = sqlite3.OperationalError("initialization failed")
+    monkeypatch.setattr(
+        reset_module.maintenance, "SqliteAuthManager", MagicMock(return_value=manager)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "util",
+            "reset",
+            "--force",
+            "--quiet",
+        ],
+    )
+
+    assert result.exit_code == 1
+    assert "initialization failed" in result.stderr
+    assert "may have been deleted or partially recreated" in result.stderr
+    assert result.stdout == ""
+    assert not db_path.exists()
 
 
 @pytest.mark.parametrize(("response", "expected_calls"), [("n\n", 0), ("y\n", 1)])
