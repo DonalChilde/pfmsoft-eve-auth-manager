@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 import pfmsoft.eve_auth_manager.auth.oauth_tokens as oauth_tokens
+from pfmsoft.eve_auth_manager.settings import USER_AGENT
 
 
 class FakeHTTPError(Exception):
@@ -103,7 +104,10 @@ def test_request_token_posts_expected_payload(monkeypatch: pytest.MonkeyPatch) -
     assert session.calls == [
         {
             "url": "https://issuer.example/token",
-            "headers": {"Content-Type": "application/x-www-form-urlencoded"},
+            "headers": {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "User-Agent": USER_AGENT,
+            },
             "data": {
                 "grant_type": "authorization_code",
                 "code": "auth-code",
@@ -157,6 +161,10 @@ def test_refresh_token_posts_expected_payload(monkeypatch: pytest.MonkeyPatch) -
         "grant_type": "refresh_token",
         "refresh_token": "refresh-token",
     }
+    assert session.calls[0]["headers"] == {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": USER_AGENT,
+    }
 
 
 @pytest.mark.parametrize(
@@ -202,6 +210,10 @@ def test_revoke_refresh_token_posts_expected_payload(
         "token": "refresh-token",
         "token_type_hint": "refresh_token",
         "client_id": "client-id",
+    }
+    assert session.calls[0]["headers"] == {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": USER_AGENT,
     }
 
 
@@ -266,6 +278,10 @@ def test_async_request_token_posts_expected_payload(
         "client_id": "client-id",
         "code_verifier": "verifier",
     }
+    assert session.calls[0]["headers"] == {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": USER_AGENT,
+    }
 
 
 @pytest.mark.parametrize(
@@ -328,6 +344,10 @@ def test_async_refresh_token_posts_expected_payload(
         "client_id": "client-id",
         "grant_type": "refresh_token",
         "refresh_token": "refresh-token",
+    }
+    assert session.calls[0]["headers"] == {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": USER_AGENT,
     }
 
 

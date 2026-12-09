@@ -1,17 +1,20 @@
 """CLI command for adding ESI application credentials from JSON input."""
 
+import sqlite3
 from pathlib import Path
 from typing import Annotated
 
 import typer
+from pydantic import ValidationError
 from rich.console import Console
 
 from pfmsoft.eve_auth_manager.cli.helpers import (
+    format_input_validation_error,
     get_auth_manager_settings_from_context,
-    get_stdin,
+    read_input_text,
 )
 from pfmsoft.eve_auth_manager.models import EsiAppCredentialRoot
-from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager.service import EveAuthManager
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -71,16 +74,35 @@ def add_credentials(
     else:
         messenger = Console(stderr=True)
     settings = get_auth_manager_settings_from_context(ctx)
-    if credentials_file == Path("-"):
-        creds_text = get_stdin()
-    else:
+    if credentials_file != Path("-"):
         messenger.print(f"Loading credentials from {credentials_file}...")
-        creds_text = credentials_file.read_text()
-    credentials = EsiAppCredentialRoot.model_validate_json(creds_text).root
-    with SqliteAuthManager(settings.authorization_database_path) as auth_manager:
-        added_creds = auth_manager.add_credential(credentials)
-    # get the UUID of the added credentials and print it
-    cred_id = next(iter(added_creds))
+    creds_text = read_input_text(credentials_file)
+    try:
+        credentials = EsiAppCredentialRoot.model_validate_json(creds_text).root
+    except ValidationError as exc:
+        raise typer.BadParameter(
+            format_input_validation_error(
+                exc,
+                fields=frozenset(
+                    {
+                        "name",
+                        "description",
+                        "clientId",
+                        "clientSecret",
+                        "callbackUrl",
+                        "scopes",
+                    }
+                ),
+            ),
+            param_hint="--from",
+        ) from exc
+    try:
+        with EveAuthManager(settings.authorization_database_path) as auth_manager:
+            added_creds = auth_manager.add_credential(credentials)
+    except (sqlite3.Error, OSError) as exc:
+        typer.echo("Credential could not be added.", err=True)
+        raise typer.Exit(1) from exc
     messenger.print(
-        f"Credentials added successfully for {added_creds[cred_id]} with ID: {cred_id}"
+        f"Credentials added successfully for {added_creds.credential_name}"
+        f" with ID: {added_creds.credential_id}"
     )

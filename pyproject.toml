@@ -3,20 +3,20 @@ name = "pfmsoft-eve-auth-manager"
 version = "0.4.6"
 description = "CLI and API helpers for acquiring, storing, and refreshing EVE Online ESI OAuth tokens"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 dependencies = [
-    "cryptography>=50.0.1",
-    "httpx2>=2.12.0",
+    "cryptography>=50.0.2",
+    "httpx2>=2.17.0",
     "mdformat>=1.0.0",
     "mdformat-gfm>=1.0.0",
     "pfmsoft-eve-snippets>=0.1.8",
-    "pydantic>=2.13.5",
-    "pydantic-settings>=2.15.0",
-    "pyjwt>=2.13.0",
-    "pyyaml>=6.0.3",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "pyjwt>=2.15.1",
+    "pyyaml>=6.0.4",
     "rich>=15.0.0",
-    "typer>=0.27.2",
-    "whenever>=0.10.5",
+    "typer>=0.29.3",
+    "whenever>=0.11.0",
 ]
 # https://packaging.python.org/en/latest/specifications/license-expression/#specification
 license = "MIT"
@@ -24,7 +24,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 
 [build-system]
-requires = ["uv_build>=0.11.21,<0.12.0"]
+requires = ["uv_build>=0.13.12,<0.14.0"]
 build-backend = "uv_build"
 
 # For a namespaced project
@@ -45,9 +45,9 @@ pfmsoft-eve-snippets = false
 
 [dependency-groups]
 dev = [
-    "pytest>=9.1.1",
+    "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
-    "ruff>=0.16.5",
+    "ruff>=0.17.6",
 ]
 
 [project.scripts]

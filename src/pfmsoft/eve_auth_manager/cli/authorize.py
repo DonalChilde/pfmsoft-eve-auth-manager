@@ -6,42 +6,42 @@ from uuid import UUID
 
 import typer
 from pfmsoft.eve_snippets import save_text_file
-from pydantic import RootModel
+from pydantic import RootModel, ValidationError
 from rich.console import Console
 
-from pfmsoft.eve_auth_manager.cli.helpers import (
-    get_auth_manager_settings_from_context,
-    get_stdin,
+from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
+    DecodeTokenError,
+    TokenRefreshError,
 )
-from pfmsoft.eve_auth_manager.models import AuthorizedDict, AuthorizedDictRoot
-from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager.cli.helpers import (
+    format_input_validation_error,
+    get_auth_manager_settings_from_context,
+    read_input_text,
+    require_credential_selector,
+    validate_output_path,
+)
+from pfmsoft.eve_auth_manager.models import AuthorizedDictRoot
+from pfmsoft.eve_auth_manager.protocols import (
+    CharacterNotFoundError,
+    CredentialNotFoundError,
+)
+from pfmsoft.eve_auth_manager.service import EveAuthManager
 
 app = typer.Typer(no_args_is_help=True)
 
 
-class _ParsedArgs(TypedDict):
-    cred_id: NotRequired[UUID]
-    cred_name: NotRequired[str]
-    character_id: NotRequired[int]
-    min_seconds: NotRequired[int]
-
-
-class _CliArgs(TypedDict):
-    cred_id: UUID | None
-    cred_name: str | None
-    character_id: int | None
-    min_seconds: int | None
-
-
 class _Arguments(TypedDict):
-    cred_id: UUID | None
-    cred_name: str | None
+    credential_id: NotRequired[UUID]
+    credential_name: NotRequired[str]
     character_id: int
     min_seconds: int
 
 
-ParsedArgsRoot = RootModel[_ParsedArgs]
 ArgumentsRoot = RootModel[_Arguments]
+JsonObjectRoot = RootModel[dict[str, object]]
+_ARGUMENT_FIELDS = frozenset(
+    {"credential_id", "credential_name", "character_id", "min_seconds"}
+)
 
 
 @app.command(name="authorize")
@@ -67,19 +67,19 @@ def authorize(
             allow_dash=True,
         ),
     ] = Path("-"),
-    cred_id: Annotated[
+    credential_id: Annotated[
         UUID | None,
         typer.Option(
-            "--cred-id",
-            help="Credential ID to use. One of --cred-id or --cred-name is required."
-            " Takes precedence over --cred-name.",
+            "--credential-id",
+            help="Credential ID to use. One of --credential-id or --credential-name is required."
+            " Takes precedence over --credential-name.",
         ),
     ] = None,
-    cred_name: Annotated[
+    credential_name: Annotated[
         str | None,
         typer.Option(
-            "--cred-name",
-            help="Credential name to use when --cred-id is not provided.",
+            "--credential-name",
+            help="Credential name to use when --credential-id is not provided.",
         ),
     ] = None,
     character_id: Annotated[
@@ -87,13 +87,13 @@ def authorize(
         typer.Option("--character-id", help="ID of the character to authorize"),
     ] = None,
     min_seconds: Annotated[
-        int,
+        int | None,
         typer.Option(
             "--min-seconds",
             help="Minimum number of seconds remaining on the access token before it will "
-            "be refreshed.",
+            "be refreshed. Defaults to 300 when not provided in JSON.",
         ),
-    ] = 300,
+    ] = None,
     indent: Annotated[
         int | None,
         typer.Option(
@@ -126,18 +126,18 @@ def authorize(
         Arguments may be provided by CLI options and optionally by --from JSON.
         The --from JSON object supports these fields:
 
-        cred_id: Credential UUID to use for authorization.
-        cred_name: Credential name to use when cred_id is not provided.
+        credential_id: Credential UUID to use for authorization.
+        credential_name: Credential name to use when credential_id is not provided.
         character_id: Character ID to authorize.
         min_seconds: Minimum token lifetime required before refresh.
 
     Notes:
-        1. At least one of --cred-id or --cred-name must be provided.
+        1. At least one of --credential-id or --credential-name must be provided.
         2. CLI option values take precedence over values loaded from JSON
            input.
         3. Validation is performed after combining the JSON and CLI argument
            sources.
-        4. If both --cred-id and --cred-name are provided, --cred-id takes
+        4. If both --credential-id and --credential-name are provided, --credential-id takes
            precedence.
 
     Output:
@@ -145,7 +145,7 @@ def authorize(
         when --to - is used, otherwise it is written to the requested file.
 
         AuthorizedDict fields:
-            cred_id: String form of the credential UUID used for the
+            credential_id: String form of the credential UUID used for the
                 authorization.
             character_id: Numeric EVE character ID associated with the access
                 token.
@@ -161,57 +161,71 @@ def authorize(
     else:
         messenger = Console(stderr=True)
 
-    parsed_arguments: _ParsedArgs = {}
-    # If json_args is provided, parse it and combine it with the CLI args, with CLI args taking precedence.
+    json_object: dict[str, object] = {}
     if json_args is not None:
-        if json_args == Path("-"):
-            parsed_arguments = ParsedArgsRoot.model_validate_json(
-                get_stdin(), extra="ignore"
-            ).root
-        else:
-            parsed_arguments = ParsedArgsRoot.model_validate_json(
-                json_args.read_text(), extra="ignore"
-            ).root
-    cli_args: _CliArgs = {
-        "cred_id": cred_id,
-        "cred_name": cred_name,
-        "character_id": character_id,
-        "min_seconds": min_seconds,
+        json_text = read_input_text(json_args)
+        try:
+            json_object = JsonObjectRoot.model_validate_json(json_text).root
+        except ValidationError as exc:
+            raise typer.BadParameter(
+                format_input_validation_error(exc, fields=_ARGUMENT_FIELDS),
+                param_hint="--from",
+            ) from exc
+        if "cred_id" in json_object or "cred_name" in json_object:
+            raise typer.BadParameter(
+                "Legacy JSON credential selectors are not supported; use "
+                "credential_id and credential_name.",
+                param_hint="--from",
+            )
+    combined: dict[str, object] = {
+        "min_seconds": 300,
+        **json_object,
     }
-    # combine the CLI args with the JSON args, with CLI args taking precedence
-    combined: _Arguments = parsed_arguments | cli_args  # type: ignore
-    # Validate the combined arguments and ensure all required fields are present
-    arguments = ArgumentsRoot.model_validate(combined).root
-    if arguments["cred_id"] is None and arguments["cred_name"] is None:
+    if credential_id is not None:
+        combined["credential_id"] = credential_id
+    if credential_name is not None:
+        combined["credential_name"] = credential_name
+    if character_id is not None:
+        combined["character_id"] = character_id
+    if min_seconds is not None:
+        combined["min_seconds"] = min_seconds
+    try:
+        arguments = ArgumentsRoot.model_validate(combined, extra="ignore").root
+    except ValidationError as exc:
         raise typer.BadParameter(
-            "Either --cred-id or --cred-name must be provided.", param_hint="cred-id"
-        )
-    settings = get_auth_manager_settings_from_context(ctx)
-    with SqliteAuthManager(settings.authorization_database_path) as auth_manager:
-        credential = auth_manager.get_credential(
-            cred_id=arguments["cred_id"], cred_name=arguments["cred_name"]
-        )
-        character = auth_manager.refresh_character(
-            cred_id=credential.cred_id,
-            character_id=arguments["character_id"],
-            min_seconds=arguments["min_seconds"],
-        )
-    authorized_dict = AuthorizedDict(
-        cred_id=str(character.cred_id),
-        character_id=character.character_id,
-        character_name=character.character_name,
-        access_token=character.oauth_token.access_token,
-        expires_at=character.expires_at,
+            format_input_validation_error(exc, fields=_ARGUMENT_FIELDS)
+        ) from exc
+    require_credential_selector(
+        credential_id=arguments.get("credential_id"),
+        credential_name=arguments.get("credential_name"),
     )
+    output_path = validate_output_path(file_out, overwrite=overwrite)
+    settings = get_auth_manager_settings_from_context(ctx)
+    try:
+        with EveAuthManager(settings.authorization_database_path) as auth_manager:
+            authorized_dict = auth_manager.get_authorization_payload(
+                credential_id=arguments.get("credential_id"),
+                credential_name=arguments.get("credential_name"),
+                character_id=arguments["character_id"],
+                min_seconds=arguments["min_seconds"],
+            )
+    except (CredentialNotFoundError, CharacterNotFoundError) as exc:
+        typer.echo(f"Authorization failed: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    except TokenRefreshError as exc:
+        typer.echo("Authorization failed: Token refresh failed.", err=True)
+        raise typer.Exit(1) from exc
+    except DecodeTokenError as exc:
+        typer.echo("Authorization failed: Token validation failed.", err=True)
+        raise typer.Exit(1) from exc
     authorized_root = AuthorizedDictRoot.model_validate(authorized_dict)
-    if file_out == Path("-"):
-        # stdout.print(authorized_root.model_dump_json(), highlight=False)
+    if output_path is None:
         print(authorized_root.model_dump_json(indent=indent))
     else:
         out_path = save_text_file(
             text=authorized_root.model_dump_json(indent=indent),
-            directory=file_out.parent,
-            filename=file_out.name,
+            directory=output_path.parent,
+            filename=output_path.name,
             overwrite=overwrite,
         )
         messenger.print(f"AuthorizedDict saved to {out_path}")

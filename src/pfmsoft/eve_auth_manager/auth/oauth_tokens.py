@@ -7,6 +7,8 @@ from typing import Any
 from httpx2 import AsyncClient, Client, HTTPError
 from jwt import ExpiredSignatureError, PyJWKClient, decode, get_unverified_header
 
+from pfmsoft.eve_auth_manager.settings import USER_AGENT
+
 logger = logging.getLogger(__name__)
 
 
@@ -67,6 +69,7 @@ def request_token(
     """
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": USER_AGENT,
     }
     payload: dict[str, str] = {
         "grant_type": "authorization_code",
@@ -112,6 +115,7 @@ def refresh_token(
     """
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": USER_AGENT,
     }
     payload: dict[str, str] = {
         "client_id": client_id,
@@ -160,6 +164,7 @@ def revoke_refresh_token(
     """
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": USER_AGENT,
     }
     payload: dict[str, str] = {
         "token": refresh_token,
@@ -210,6 +215,7 @@ async def async_request_token(
         raise ValueError("session must be initialized to request token.")
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": USER_AGENT,
     }
     payload: dict[str, str] = {
         "grant_type": "authorization_code",
@@ -260,6 +266,7 @@ async def async_refresh_token(
         raise ValueError("session must be initialized to refresh token.")
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": USER_AGENT,
     }
     payload: dict[str, str] = {
         "client_id": client_id,
@@ -310,6 +317,7 @@ async def async_revoke_refresh_token(
     """
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": USER_AGENT,
     }
     payload: dict[str, str] = {
         "token": refresh_token,

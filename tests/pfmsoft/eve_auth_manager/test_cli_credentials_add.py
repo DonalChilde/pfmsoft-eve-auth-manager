@@ -1,13 +1,19 @@
 """Tests for the credentials add CLI command."""
 
 import json
+import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 from uuid import UUID
 
 import pytest
+from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.credentials.add as add_module
+import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
+import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
+import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli.credentials.add import add_credentials
 from pfmsoft.eve_auth_manager.models import EsiAppCredential
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
@@ -21,6 +27,95 @@ def _make_context(tmp_path: Path) -> SimpleNamespace:
         logging_directory=tmp_path / "logs",
     )
     return SimpleNamespace(obj={SETTINGS_KEY: settings})
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+def test_add_credentials_reports_sqlite_failure(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    quiet: bool,
+) -> None:
+    """SQLite failures are visible and do not expose exception details."""
+    manager = MagicMock()
+    manager.__enter__.return_value = manager
+    error = sqlite3.OperationalError("private-database-marker")
+    manager.add_credential.side_effect = error
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: manager)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda log_dir: None)
+    monkeypatch.setattr(
+        cli_helpers,
+        "get_stdin",
+        lambda: json.dumps(
+            {
+                "name": "Main App",
+                "description": "",
+                "clientId": "client-id",
+                "clientSecret": "secret",
+                "callbackUrl": "http://localhost/callback",
+                "scopes": [],
+            }
+        ),
+    )
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "credentials",
+        "add",
+    ]
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert "Credential could not be added." in result.stderr
+    assert "private-database-marker" not in result.stderr
+    assert "Credentials added successfully" not in result.stderr
+    manager.__exit__.assert_called_once()
+
+
+def test_add_credentials_preserves_unexpected_failures(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Unexpected storage failures are not converted into SQLite errors."""
+    manager = MagicMock()
+    manager.__enter__.return_value = manager
+    error = RuntimeError("unexpected failure")
+    manager.add_credential.side_effect = error
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: manager)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda log_dir: None)
+    monkeypatch.setattr(
+        cli_helpers,
+        "get_stdin",
+        lambda: json.dumps(
+            {
+                "name": "Main App",
+                "description": "",
+                "clientId": "client-id",
+                "clientSecret": "secret",
+                "callbackUrl": "http://localhost/callback",
+                "scopes": [],
+            }
+        ),
+    )
+
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "credentials",
+            "add",
+            "--quiet",
+        ],
+    )
+
+    assert result.exception is error
+    assert result.stdout == ""
+    assert "Credential could not be added." not in result.stderr
+    manager.__exit__.assert_called_once()
 
 
 def test_add_credentials_reads_json_from_stdin(
@@ -43,18 +138,20 @@ def test_add_credentials_reads_json_from_stdin(
             calls["credentials"] = credentials
             return {added_id: credentials.name}
 
-    monkeypatch.setattr(add_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
-        add_module,
+        cli_helpers,
         "get_stdin",
-        lambda: json.dumps({
-            "name": "Main App",
-            "description": "Primary credential",
-            "clientId": "client-id",
-            "clientSecret": "secret",
-            "callbackUrl": "http://localhost/callback",
-            "scopes": ["esi-characters.read_contacts.v1"],
-        }),
+        lambda: json.dumps(
+            {
+                "name": "Main App",
+                "description": "Primary credential",
+                "clientId": "client-id",
+                "clientSecret": "secret",
+                "callbackUrl": "http://localhost/callback",
+                "scopes": ["esi-characters.read_contacts.v1"],
+            }
+        ),
     )
 
     add_credentials(ctx, quiet=True)  # type: ignore[arg-type]
@@ -77,14 +174,16 @@ def test_add_credentials_reads_json_from_file(
     ctx = _make_context(tmp_path)
     creds_path = tmp_path / "credentials.json"
     creds_path.write_text(
-        json.dumps({
-            "name": "Backup App",
-            "description": "Secondary credential",
-            "clientId": "backup-id",
-            "clientSecret": "backup-secret",
-            "callbackUrl": "http://localhost/backup",
-            "scopes": [],
-        }),
+        json.dumps(
+            {
+                "name": "Backup App",
+                "description": "Secondary credential",
+                "clientId": "backup-id",
+                "clientSecret": "backup-secret",
+                "callbackUrl": "http://localhost/backup",
+                "scopes": [],
+            }
+        ),
         encoding="utf-8",
     )
     calls: dict[str, object] = {}
@@ -100,7 +199,7 @@ def test_add_credentials_reads_json_from_file(
             calls["credentials"] = credentials
             return {UUID("22222222-2222-2222-2222-222222222222"): credentials.name}
 
-    monkeypatch.setattr(add_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     add_credentials(ctx, credentials_file=creds_path, quiet=True)  # type: ignore[arg-type]
 
@@ -122,14 +221,16 @@ def test_add_credentials_reports_file_load_and_success_when_not_quiet(
     ctx = _make_context(tmp_path)
     creds_path = tmp_path / "credentials.json"
     creds_path.write_text(
-        json.dumps({
-            "name": "Backup App",
-            "description": "Secondary credential",
-            "clientId": "backup-id",
-            "clientSecret": "backup-secret",
-            "callbackUrl": "http://localhost/backup",
-            "scopes": [],
-        }),
+        json.dumps(
+            {
+                "name": "Backup App",
+                "description": "Secondary credential",
+                "clientId": "backup-id",
+                "clientSecret": "backup-secret",
+                "callbackUrl": "http://localhost/backup",
+                "scopes": [],
+            }
+        ),
         encoding="utf-8",
     )
     added_id = UUID("33333333-3333-3333-3333-333333333333")
@@ -154,7 +255,7 @@ def test_add_credentials_reports_file_load_and_success_when_not_quiet(
             return {added_id: credentials.name}
 
     monkeypatch.setattr(add_module, "Console", FakeConsole)
-    monkeypatch.setattr(add_module, "SqliteAuthManager", lambda path: FakeManager())
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     add_credentials(ctx, credentials_file=creds_path, quiet=False)  # type: ignore[arg-type]
 

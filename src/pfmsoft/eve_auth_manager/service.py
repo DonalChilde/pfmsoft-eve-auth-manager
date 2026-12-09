@@ -1,0 +1,358 @@
+"""Public application operations for managing EVE authorization."""
+
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from types import TracebackType
+from uuid import UUID
+
+from httpx2 import HTTPError
+
+from pfmsoft.eve_auth_manager.auth import token_tools
+from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
+    generate_request_params,
+)
+from pfmsoft.eve_auth_manager.models import (
+    AuthCredential,
+    AuthorizedCharacter,
+    AuthorizedDict,
+    EsiAppCredential,
+)
+from pfmsoft.eve_auth_manager.protocols import AuthManagerError
+from pfmsoft.eve_auth_manager.settings import USER_AGENT
+from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+
+
+class AuthorizationCodeNotReceivedError(AuthManagerError):
+    """Raised when an authorization callback returns no code."""
+
+
+class CharacterIdentityMismatchError(AuthManagerError):
+    """Raised when the validated token belongs to a different character."""
+
+
+class AuthorizationCallbackError(AuthManagerError):
+    """Raised when the OAuth callback server cannot complete the authorization."""
+
+
+class CharacterAttributesRequestError(AuthManagerError):
+    """Raised when an ESI character attributes request cannot be completed."""
+
+
+@dataclass(slots=True, frozen=True, kw_only=True)
+class CredentialIdentity:
+    """Identity of an added or removed credential."""
+
+    credential_id: UUID
+    credential_name: str
+
+
+@dataclass(slots=True, frozen=True, kw_only=True)
+class CharacterIdentity:
+    """Identity of an authorized or revoked character."""
+
+    character_id: int
+    character_name: str
+
+
+@dataclass(slots=True, frozen=True, kw_only=True)
+class CharacterAuthorizationResult:
+    """Identity and outcome of a character authorization."""
+
+    credential_id: UUID
+    character_id: int
+    character_name: str
+    already_authorized: bool
+
+
+class EveAuthManager:
+    """High-level authorization service owning a SQLite auth manager."""
+
+    def __init__(self, database_path: str | Path) -> None:
+        """Create a service for the given SQLite database path."""
+        self._manager = SqliteAuthManager(database_path)
+
+    def __enter__(self) -> EveAuthManager:
+        """Open the database and OAuth resources."""
+        self._manager.__enter__()
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        """Close the database and OAuth resources."""
+        self._manager.__exit__(exc_type, exc_value, traceback)
+
+    def add_credential(self, credential: EsiAppCredential) -> CredentialIdentity:
+        """Store an ESI application credential and return its identity."""
+        credential_id, credential_name = next(
+            iter(self._manager.add_credential(credential).items())
+        )
+        return CredentialIdentity(
+            credential_id=credential_id, credential_name=credential_name
+        )
+
+    def get_credential(
+        self, *, credential_id: UUID | None = None, credential_name: str | None = None
+    ) -> AuthCredential:
+        """Retrieve a credential by ID or name, preferring ID if both are supplied.
+
+        Raises:
+            ValueError: If no credential selector is provided.
+        """
+        if credential_id is None and credential_name is None:
+            raise ValueError("A credential ID or name is required.")
+        return self._manager.get_credential(
+            credential_id=credential_id, credential_name=credential_name
+        )
+
+    def list_credentials(self) -> list[AuthCredential]:
+        """Return all stored application credentials."""
+        return self._manager.get_all_credentials()
+
+    def count_authorized_characters(self, *, credential_id: UUID) -> int:
+        """Count authorized characters associated with a credential."""
+        return len(self._manager.get_all_character_ids(credential_id))
+
+    def remove_credential(self, *, credential_id: UUID) -> CredentialIdentity:
+        """Remove a credential and revoke its associated character tokens."""
+        removed_id, credential_name = next(
+            iter(self._manager.remove_credential(credential_id).items())
+        )
+        return CredentialIdentity(
+            credential_id=removed_id, credential_name=credential_name
+        )
+
+    def get_character(
+        self, *, credential_id: UUID, character_id: int
+    ) -> AuthorizedCharacter:
+        """Return one authorized character, including its stored token."""
+        return self._manager.get_character(credential_id, character_id)
+
+    def list_characters(self, *, credential_id: UUID) -> list[AuthorizedCharacter]:
+        """Return authorized characters and their stored tokens for a credential."""
+        return self._manager.get_all_characters(credential_id)
+
+    def list_character_identities(
+        self, *, credential_id: UUID
+    ) -> list[CharacterIdentity]:
+        """Return authorized character identities without their tokens."""
+        return [
+            CharacterIdentity(character_id=character_id, character_name=name)
+            for character_id, name in self._manager.get_all_character_ids(
+                credential_id
+            ).items()
+        ]
+
+    def refresh_character(
+        self, *, credential_id: UUID, character_id: int, min_seconds: int = 300
+    ) -> AuthorizedCharacter:
+        """Refresh one character if its remaining token lifetime is too short."""
+        return self._manager.refresh_character(
+            credential_id, character_id, min_seconds=min_seconds
+        )
+
+    def refresh_characters(
+        self,
+        *,
+        credential_id: UUID,
+        character_ids: set[int] | None = None,
+        min_seconds: int = 300,
+    ) -> list[AuthorizedCharacter]:
+        """Refresh selected characters, or all when character_ids is None."""
+        return self._manager.refresh_characters(
+            credential_id, character_ids=character_ids, min_seconds=min_seconds
+        )
+
+    def revoke_characters(
+        self, *, credential_id: UUID, character_ids: set[int] | None = None
+    ) -> list[CharacterIdentity]:
+        """Revoke selected characters, or all when character_ids is None."""
+        revoked = self._manager.revoke_characters(credential_id, character_ids)
+        return [
+            CharacterIdentity(character_id=character_id, character_name=name)
+            for character_id, name in revoked.items()
+        ]
+
+    def authorize_character(
+        self,
+        *,
+        character_id: int,
+        get_authorization_code: Callable[[str, str, str], str],
+        credential_id: UUID | None = None,
+        credential_name: str | None = None,
+    ) -> CharacterAuthorizationResult:
+        """Authorize and persist a character with a caller-provided code callback.
+
+        Args:
+            character_id: Expected character ID from the validated token.
+            get_authorization_code: Called with the authorization URL, registered
+                callback URL, and expected OAuth state; returns an authorization code.
+                The caller is responsible for validating the callback state.
+            credential_id: Credential ID, taking precedence over credential_name.
+            credential_name: Credential name when credential_id is not provided.
+
+        Returns:
+            Character identity and whether it was already authorized.
+
+        Raises:
+            ValueError: If no credential selector is provided.
+            AuthorizationCodeNotReceivedError: If the callback returns no code.
+            CharacterIdentityMismatchError: If the token identifies another character.
+        """
+        credential = self.get_credential(
+            credential_id=credential_id, credential_name=credential_name
+        )
+
+        existing = self._manager.get_all_character_ids(credential.credential_id)
+        if character_id in existing:
+            return CharacterAuthorizationResult(
+                credential_id=credential.credential_id,
+                character_id=character_id,
+                character_name=existing[character_id],
+                already_authorized=True,
+            )
+
+        metadata = self._manager.oauth_metadata
+        request = generate_request_params(
+            client_id=credential.clientId,
+            callback_url=credential.callbackUrl,
+            authorization_endpoint=metadata.authorization_endpoint,
+            scopes=credential.scopes,
+        )
+        code = get_authorization_code(
+            request.redirect_url, credential.callbackUrl, request.state
+        )
+        if not code:
+            raise AuthorizationCodeNotReceivedError("No authorization code received.")
+        token = token_tools.request_new_token(
+            session=self._manager.session,
+            client_id=credential.clientId,
+            authorization_code=code,
+            code_verifier=request.code_verifier,
+            oauth_metadata=metadata,
+        )
+        validated = token_tools.validate_token(
+            access_token=token.access_token,
+            jwks_client=self._manager.jwks_client,
+            oauth_metadata=metadata,
+        )
+        character = token_tools.create_character_token(
+            credential_id=credential.credential_id,
+            oauth_token=token,
+            validated_token=validated,
+        )
+        if character.character_id != character_id:
+            raise CharacterIdentityMismatchError(
+                f"Received token for character ID {character.character_id}, "
+                f"but expected {character_id}."
+            )
+        self._manager.add_character(
+            credential_id=credential.credential_id, character=character
+        )
+        return CharacterAuthorizationResult(
+            credential_id=credential.credential_id,
+            character_id=character.character_id,
+            character_name=character.character_name,
+            already_authorized=False,
+        )
+
+    def get_authorization_payload(
+        self,
+        *,
+        character_id: int,
+        credential_id: UUID | None = None,
+        credential_name: str | None = None,
+        min_seconds: int = 300,
+    ) -> AuthorizedDict:
+        """Return a current access-token payload for an authorized character.
+
+        Args:
+            character_id: Character whose access token is required.
+            credential_id: Credential ID, taking precedence over credential_name.
+            credential_name: Credential name when credential_id is not provided.
+            min_seconds: Refresh if the token has less than this lifetime remaining.
+
+        Returns:
+            An authorization payload containing the access token but no refresh token.
+
+        Raises:
+            ValueError: If no credential selector is provided.
+        """
+        credential = self.get_credential(
+            credential_id=credential_id, credential_name=credential_name
+        )
+        character = self._manager.refresh_character(
+            credential_id=credential.credential_id,
+            character_id=character_id,
+            min_seconds=min_seconds,
+        )
+        return AuthorizedDict(
+            credential_id=str(character.credential_id),
+            character_id=character.character_id,
+            character_name=character.character_name,
+            access_token=character.oauth_token.access_token,
+            expires_at=character.expires_at,
+        )
+
+    def get_character_attributes(
+        self,
+        *,
+        character_id: int,
+        credential_id: UUID | None = None,
+        credential_name: str | None = None,
+        min_seconds: int = 300,
+    ) -> dict[str, object]:
+        """Refresh a character token and fetch its ESI character attributes.
+
+        Args:
+            character_id: EVE character whose attributes should be fetched.
+            credential_id: Credential ID, taking precedence over credential_name.
+            credential_name: Credential name when credential_id is not provided.
+            min_seconds: Refresh if the token has less than this lifetime remaining.
+
+        Returns:
+            The JSON object returned by the ESI character attributes endpoint.
+
+        Raises:
+            CharacterAttributesRequestError: If ESI rejects or returns invalid data.
+            TokenRefreshError: If the access token cannot be refreshed.
+            DecodeTokenError: If the refreshed token cannot be validated.
+        """
+        credential = self.get_credential(
+            credential_id=credential_id, credential_name=credential_name
+        )
+        character = self._manager.refresh_character(
+            credential_id=credential.credential_id,
+            character_id=character_id,
+            min_seconds=min_seconds,
+        )
+        url = (
+            f"https://esi.evetech.net/characters/{character_id}/attributes/"
+            "?datasource=tranquility"
+        )
+        headers = {
+            "Authorization": f"Bearer {character.oauth_token.access_token}",
+            "User-Agent": USER_AGENT,
+        }
+        try:
+            response = self._manager.session.get(url, headers=headers)
+            response.raise_for_status()
+            result = response.json()
+        except HTTPError as exc:
+            raise CharacterAttributesRequestError(
+                "ESI character attributes request failed."
+            ) from exc
+        except (json.JSONDecodeError, ValueError, TypeError) as exc:
+            raise CharacterAttributesRequestError(
+                "ESI character attributes returned invalid JSON."
+            ) from exc
+        if not isinstance(result, dict):
+            raise CharacterAttributesRequestError(
+                "ESI character attributes returned an invalid response."
+            )
+        return result

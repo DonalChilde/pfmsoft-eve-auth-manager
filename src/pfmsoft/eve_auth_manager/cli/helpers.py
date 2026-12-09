@@ -1,11 +1,106 @@
-"""Shared CLI helpers for resolving settings and reading stdin input."""
+"""Shared CLI helpers for settings, input, and output validation."""
 
 import sys
+from collections.abc import Generator
+from contextlib import contextmanager
+from pathlib import Path
 from typing import cast
+from uuid import UUID
 
-from typer import Context
+from pydantic import ValidationError
+from typer import BadParameter, Context, Exit, echo
 
+from pfmsoft.eve_auth_manager.auth.oauth_tokens import TokenRevocationError
+from pfmsoft.eve_auth_manager.protocols import (
+    CharacterNotFoundError,
+    CharactersNotFoundError,
+    CredentialNotFoundError,
+)
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+
+
+@contextmanager
+def report_missing_entities() -> Generator[None]:
+    """Report expected credential and character lookup failures on stderr."""
+    try:
+        yield
+    except (
+        CredentialNotFoundError,
+        CharacterNotFoundError,
+        CharactersNotFoundError,
+    ) as exc:
+        echo(f"Operation failed: {exc}", err=True)
+        raise Exit(1) from exc
+
+
+@contextmanager
+def report_revocation_errors(
+    *, multiple: bool, removing_credential: bool = False
+) -> Generator[None]:
+    """Report revocation failures and possible partial effects."""
+    try:
+        yield
+    except TokenRevocationError as exc:
+        echo(
+            "Token revocation failed. A token may have been revoked remotely.", err=True
+        )
+        if multiple:
+            echo(
+                "Some characters may already have been revoked and removed locally.",
+                err=True,
+            )
+        if removing_credential:
+            echo("Credential was not removed.", err=True)
+        raise Exit(1) from exc
+
+
+def format_input_validation_error(
+    error: ValidationError, *, fields: frozenset[str]
+) -> str:
+    """Summarize input validation errors without exposing supplied values."""
+    messages = {
+        "missing": "Field required",
+        "string_type": "Expected a string",
+        "int_type": "Expected an integer",
+        "int_parsing": "Expected an integer",
+        "list_type": "Expected a list",
+        "uuid_type": "Expected a UUID",
+        "uuid_parsing": "Expected a UUID",
+        "json_invalid": "Invalid JSON",
+        "dict_type": "Expected a JSON object",
+        "dataclass_type": "Expected a JSON object",
+    }
+    details: list[str] = []
+    for item in error.errors(
+        include_input=False, include_context=False, include_url=False
+    ):
+        location = item["loc"]
+        field = location[0] if location and location[0] in fields else "input"
+        message = messages.get(item["type"], "Invalid value")
+        details.append(f"{field}: {message}")
+    return "; ".join(details)
+
+
+def validate_output_path(path: Path | None, *, overwrite: bool) -> Path | None:
+    """Return a file destination, or None for stdout, rejecting existing files."""
+    if path is None or path == Path("-"):
+        return None
+    if path.exists() and not overwrite:
+        raise BadParameter(
+            f"Output file already exists: {path}. Use --overwrite to replace it.",
+            param_hint="--to",
+        )
+    return path
+
+
+def require_credential_selector(
+    *, credential_id: UUID | None, credential_name: str | None
+) -> None:
+    """Require at least one credential selector for a CLI operation."""
+    if credential_id is None and credential_name is None:
+        raise BadParameter(
+            "Either --credential-id or --credential-name must be provided."
+        )
 
 
 def get_auth_manager_settings_from_context(ctx: Context) -> EveAuthManagerSettings:
@@ -36,9 +131,27 @@ def get_stdin() -> str:
         Full stdin content as a string.
 
     Raises:
-        ValueError: If stdin is attached to an interactive terminal instead
+        BadParameter: If stdin is attached to an interactive terminal instead
             of a pipe or redirected input source.
     """
     if sys.stdin.isatty():
-        raise ValueError("Error: provide a file path or pipe data via stdin.")
+        raise BadParameter(
+            "Provide a file path or pipe data via stdin.", param_hint="--from"
+        )
     return sys.stdin.read()
+
+
+def read_input_text(path: Path) -> str:
+    """Read a UTF-8 file or piped stdin, reporting input failures."""
+    try:
+        if path == Path("-"):
+            return get_stdin()
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise BadParameter(
+            "Input could not be decoded; files must use UTF-8.", param_hint="--from"
+        ) from exc
+    except OSError as exc:
+        raise BadParameter(
+            f"Cannot read input: {exc.strerror or str(exc)}.", param_hint="--from"
+        ) from exc

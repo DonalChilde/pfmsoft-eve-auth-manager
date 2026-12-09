@@ -1,6 +1,9 @@
 """Tests for whenever instant helper functions."""
 
+import warnings
+
 import pytest
+from whenever import WheneverDeprecationWarning
 
 import pfmsoft.eve_auth_manager.helpers.whenever.instant_helpers as instant_helpers
 
@@ -11,11 +14,8 @@ def test_timestamp_helpers_return_current_values(
     """Timestamp helpers should forward values from whenever.Instant.now()."""
 
     class FakeInstantNow:
-        def timestamp(self) -> int:
-            return 123
-
-        def timestamp_nanos(self) -> int:
-            return 456_789
+        def timestamp(self, *, unit: str = "second") -> int:
+            return 456_789 if unit == "nanosecond" else 123
 
     class FakeInstant:
         @staticmethod
@@ -38,11 +38,8 @@ def test_from_now_helpers_compute_signed_deltas(
     """Relative-time helpers should subtract the current time from the target."""
 
     class FakeInstantNow:
-        def timestamp(self) -> int:
-            return 100
-
-        def timestamp_nanos(self) -> int:
-            return 1_000
+        def timestamp(self, *, unit: str = "second") -> int:
+            return 1_000 if unit == "nanosecond" else 100
 
     class FakeInstant:
         @staticmethod
@@ -59,3 +56,14 @@ def test_from_now_helpers_compute_signed_deltas(
     assert instant_helpers.from_now(90) == -10
     assert instant_helpers.from_now_nanos(1_250) == 250
     assert instant_helpers.from_now_nanos(900) == -100
+
+
+def test_nanosecond_helpers_do_not_use_deprecated_whenever_api() -> None:
+    """Real Whenever calls should not emit deprecation warnings."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", WheneverDeprecationWarning)
+        now = instant_helpers.timestamp_nanos()
+        delta = instant_helpers.from_now_nanos(now)
+
+    assert isinstance(now, int)
+    assert delta <= 0

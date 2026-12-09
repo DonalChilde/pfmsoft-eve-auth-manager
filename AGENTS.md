@@ -1,22 +1,11 @@
-# AGENTS.md - Eve Auth Manager
+# AGENTS.md
 
-## Project Overview
+## Project Context
 
-A cli and api for aquiring, storing, retrieving, and refreshing the Oauth tokens used to access the authorization required endpoints of the EVE Online ESI
-
-## Current State and Goals
-
-### State
-
-This project is feature stable for the current version. The focus now needs to be on writing tests to guaranteem operation. Next will be improved user facing documentation.
-
-### Goals
-
-The goals of the current coding session.
-
-### Key Dependencies
-
-see [pyproject,toml](pyproject.toml)
+Read [PROJECT-OVERVIEW.md](PROJECT-OVERVIEW.md) for the project's purpose,
+architecture, key files, dependencies, and project-specific commands. Check
+[pyproject.toml](pyproject.toml) for the authoritative Python version,
+dependencies, tool configuration, and entry points.
 
 ## Commands
 
@@ -25,20 +14,34 @@ see [pyproject,toml](pyproject.toml)
 - Lint: `uv run ruff check`
 - Format check .py files: `uv run ruff format --check`
 - Format .py files: `uv run ruff format`
-- run app cli: `uv run eve-auth`
+- Run an application CLI, if present: `uv run <entry-point>`
 
-NOTE: run Format command on python files before linting. This will fix many of the lint errors automatically.
+Check the project overview or `pyproject.toml` for the actual entry point.
+Ask before installing or removing packages, including when a `uv` command
+would sync dependencies.
 
 ## Environment
 
-see [pyproject,toml](pyproject.toml)
-
-This project uses `uv`, and has a `.venv` at the project root.
+Use `uv` and the project-root `.venv`. Follow the Python version constraints
+and tool settings in [pyproject.toml](pyproject.toml).
 
 ## Project Structure
 
-- `src/` - application source code
-- `tests/` - test files. Mirror src/ structure.
+- `src/` - application or library source code.
+- `tests/` - maintained tests; mirror the `src/` structure.
+- `docs/` - maintained project documentation.
+- `dev/docs/` - development and project setup documentation.
+- `dev/prompts/` - development prompts and historical planning context; see
+  [its readme](dev/prompts/readme.md) before using a prompt.
+- `dev/proof-scripts/` - experimental proof scripts and their supporting files;
+  see [its readme](dev/proof-scripts/readme.md). These are not authoritative
+  application documentation or maintained regression tests.
+- `dev/pytest-logs/` - local pytest logs.
+- `dev/scripts/` - development scripts.
+- `dev/app-dir/`, `dev/tmp/`, and `dev/secrets/` - ignored local development
+  files, temporary files, and secrets, respectively. Do not commit secrets.
+
+See the project overview for project-specific paths and architecture.
 
 ## Code Style
 
@@ -118,23 +121,9 @@ class ExampleClass:
 - Type hints should always be used in python code.
 - Python Functions with multiple args should prefer required key word arguments using `*,`
 - Prefer match case over complicated if then statements.
-- Prefer python language features from the project python version
+- Prefer modern python language features from the project python version
 - Prefer multiple short functions over one long one, except where this makes the code harder to understand.
-
-## Typer CLI Documentation Style
-
-Use these rules for Typer command docs across the repository.
-
-- Treat option and argument `help=` text as the primary user-facing guidance.
-- Keep `help=` text brief and scannable, including key behavior and constraints.
-- Keep key behavior in both places when helpful: brief in `help=`, expanded in the command docstring.
-- Use command docstrings for expanded and structured details such as Notes, Output, field lists, and JSON shapes.
-- Keep command docstrings user-facing. Do not document invisible internal context parameters.
-- Place developer-only context in nearby code comments below the docstring when needed.
-- Keep terminology and option names consistent across commands (prefer kebab-case option names).
-- Validate help rendering after doc updates with `uv run eve-auth <group> <command> --help`.
-
-## Non Obvious Patterns
+- Data structures should prefer documented, typed, slotted, kw_only dataclasses over typeddicts over raw loosely typed dicts.
 
 ## Testing Rules
 
@@ -142,7 +131,7 @@ Use these rules for Typer command docs across the repository.
 - Keep tests current through refactors.
 - Mock all external dependencies.
 
-## Boundries
+## Boundaries
 
 ### Allowed without asking
 
@@ -156,9 +145,4 @@ Use these rules for Typer command docs across the repository.
 
 - install or remove packages
 - delete files
-
-### Never Do This!
-
 - push to git or open PRs
-
-## Key Files

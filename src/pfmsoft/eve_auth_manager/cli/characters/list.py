@@ -1,4 +1,4 @@
-"""CLI command for displaying stored authorized characters as markdown."""
+"""CLI command for listing stored authorized characters as markdown."""
 
 from collections.abc import Iterable
 from dataclasses import fields
@@ -13,14 +13,19 @@ from pfmsoft.eve_snippets.markdown.markdown_table import MarkdownTable
 from rich.console import Console
 from rich.markdown import Markdown
 
-from pfmsoft.eve_auth_manager.cli.helpers import get_auth_manager_settings_from_context
+from pfmsoft.eve_auth_manager.cli.helpers import (
+    get_auth_manager_settings_from_context,
+    report_missing_entities,
+    require_credential_selector,
+    validate_output_path,
+)
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter
-from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager.service import EveAuthManager
 
-app = typer.Typer(no_args_is_help=True, help="Display the currently stored characters.")
+app = typer.Typer(no_args_is_help=True, help="List the currently stored characters.")
 
 
-def detailed_display(character: AuthorizedCharacter) -> str:
+def detailed_list(character: AuthorizedCharacter) -> str:
     """Render one character as a formatted markdown details table.
 
     The output includes all model fields plus a computed expires_in row.
@@ -35,47 +40,50 @@ def detailed_display(character: AuthorizedCharacter) -> str:
     return mdformat_text(report_string, extensions=["tables"])
 
 
-def display_characters_summary(
+def list_characters_summary(
     characters: Iterable[AuthorizedCharacter],
 ) -> str:
     """Render a markdown summary table for multiple characters."""
     table = MarkdownTable(
-        headers=["character_id", "character_name", "cred_id", "expires_in"],
+        headers=["character_id", "character_name", "credential_id", "expires_in"],
     )
     for character in characters:
-        table.add_row([
-            character.character_id,
-            character.character_name,
-            character.cred_id,
-            character.expires_in,
-        ])
+        table.add_row(
+            [
+                character.character_id,
+                character.character_name,
+                character.credential_id,
+                character.expires_in,
+            ]
+        )
 
     report_string = "\n".join(["# Characters Summary", "", table.render()])
     return mdformat_text(report_string, extensions=["tables"])
 
 
-@app.command(name="display")
-def display(
+@app.command(name="list")
+def list_characters(
     ctx: typer.Context,
-    cred_id: Annotated[
+    credential_id: Annotated[
         UUID | None,
         typer.Option(
-            "--cred-id",
-            help="Credential ID to use. One of --cred-id or --cred-name is required."
-            " Takes precedence over --cred-name.",
+            "--credential-id",
+            help="Credential ID to use. One of --credential-id or --credential-name is required."
+            " Takes precedence over --credential-name.",
         ),
     ] = None,
-    cred_name: Annotated[
+    credential_name: Annotated[
         str | None,
         typer.Option(
-            "--cred-name",
-            help="Credential name to use when --cred-id is not provided.",
+            "--credential-name",
+            help="Credential name to use when --credential-id is not provided.",
         ),
     ] = None,
     character_id: Annotated[
         int | None,
-        typer.Argument(
-            help="Optional character ID to display. If omitted, a summary of all"
+        typer.Option(
+            "--character-id",
+            help="Optional character ID to list. If omitted, a summary of all"
             " characters for the selected credential is shown.",
         ),
     ] = None,
@@ -83,7 +91,8 @@ def display(
         Path | None,
         typer.Option(
             "--to",
-            help="Output path for markdown results. Omit to print to stdout.",
+            help="Output path for markdown results. Omit or use '-' for stdout.",
+            allow_dash=True,
         ),
     ] = None,
     plain: Annotated[
@@ -104,25 +113,25 @@ def display(
         bool,
         typer.Option(
             "--quiet",
-            help="Suppress output messages.",
+            help="Suppress informational messages, not results or errors.",
         ),
     ] = False,
 ) -> None:
     """Display authorized characters for the selected credential.
 
     Notes:
-        1. One of --cred-id or --cred-name must be provided.
-        2. If both --cred-id and --cred-name are provided, --cred-id takes
+        1. One of --credential-id or --credential-name must be provided.
+        2. If both --credential-id and --credential-name are provided, --credential-id takes
            precedence.
-        3. If character_id is provided, the command outputs a detailed view for
+        3. If --character-id is provided, the command outputs a detailed view for
            that character.
-        4. If character_id is omitted, the command outputs a summary table for
+        4. If --character-id is omitted, the command outputs a summary table for
            all characters under the selected credential.
         5. If no characters are found for summary mode, the command exits
            successfully after printing a notice.
 
     Output:
-        Emits markdown either to stdout (default) or to --to file path. By
+        Emits markdown either to stdout (default or --to -) or to --to file path. By
         default, stdout output is rendered with Rich markdown. Use --plain to
         emit plain markdown text.
     """
@@ -130,31 +139,36 @@ def display(
         messenger = Console(stderr=True, quiet=True)
     else:
         messenger = Console(stderr=True)
+    require_credential_selector(
+        credential_id=credential_id, credential_name=credential_name
+    )
+    file_path = validate_output_path(file_path, overwrite=overwrite)
     settings = get_auth_manager_settings_from_context(ctx)
-    with SqliteAuthManager(settings.authorization_database_path) as auth_manager:
-        if cred_id is not None:
-            credentials = auth_manager.get_credential(cred_id=cred_id)
-        elif cred_name is not None:
-            credentials = auth_manager.get_credential(cred_name=cred_name)
-        else:
-            messenger.print(
-                "[red]Either --cred-id or --cred-name must be provided.[/red]"
-            )
-            raise typer.Exit(1)
+    with (
+        report_missing_entities(),
+        EveAuthManager(settings.authorization_database_path) as auth_manager,
+    ):
+        credentials = auth_manager.get_credential(
+            credential_id=credential_id, credential_name=credential_name
+        )
         if character_id is not None:
-            character = auth_manager.get_character(credentials.cred_id, character_id)
-            output = detailed_display(character)
+            character = auth_manager.get_character(
+                credential_id=credentials.credential_id, character_id=character_id
+            )
+            output = detailed_list(character)
         else:
-            characters = auth_manager.get_all_characters(credentials.cred_id)
+            characters = auth_manager.list_characters(
+                credential_id=credentials.credential_id
+            )
             if not characters:
                 messenger.print("[yellow]No characters found in the database.[/yellow]")
                 raise typer.Exit(0)
-            output = display_characters_summary(characters)
-        if not file_path:
+            output = list_characters_summary(characters)
+        if file_path is None:
             if plain:
                 print(output)
             else:
-                messenger.print(Markdown(output))
+                Console().print(Markdown(output))
         else:
             output_path = save_text_file(
                 text=output,
