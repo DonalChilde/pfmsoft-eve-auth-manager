@@ -103,6 +103,8 @@ _Overview of the changes_
 - Report missing credentials and characters from `authorize` on stderr, even
   in quiet mode, without writing an authorization payload.
 - Report a missing credential from `characters add` on stderr, even in quiet mode.
+- Report missing credentials and characters from `characters list`, `refresh`,
+  and `revoke` on stderr, even in quiet mode.
 
 ### Security
 

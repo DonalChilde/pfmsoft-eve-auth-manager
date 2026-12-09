@@ -15,6 +15,7 @@ from rich.markdown import Markdown
 
 from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
+    report_missing_entities,
     require_credential_selector,
     validate_output_path,
 )
@@ -143,7 +144,10 @@ def display(
     )
     file_path = validate_output_path(file_path, overwrite=overwrite)
     settings = get_auth_manager_settings_from_context(ctx)
-    with EveAuthManager(settings.authorization_database_path) as auth_manager:
+    with (
+        report_missing_entities(),
+        EveAuthManager(settings.authorization_database_path) as auth_manager,
+    ):
         credentials = auth_manager.get_credential(
             credential_id=credential_id, credential_name=credential_name
         )

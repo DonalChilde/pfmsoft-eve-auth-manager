@@ -427,6 +427,8 @@ uv run eve-auth characters revoke --credential-id <credential-uuid> --character-
 
 The revoked-character list is written to stdout even with `--quiet`. Confirmation
 prompts remain visible on stderr unless `--force` skips confirmation.
+Missing credentials or requested characters are reported on stderr with exit
+status 1 by the list, refresh, and revoke commands, including in quiet mode.
 
 ### 13. Look up EVE entity IDs
 

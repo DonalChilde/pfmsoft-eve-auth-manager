@@ -3,7 +3,7 @@
 import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import MagicMock, patch
 from uuid import UUID
 
@@ -27,7 +27,11 @@ from pfmsoft.eve_auth_manager.models import (
     AuthorizedCharacter,
     OauthToken,
 )
-from pfmsoft.eve_auth_manager.protocols import CredentialNotFoundError
+from pfmsoft.eve_auth_manager.protocols import (
+    CharacterNotFoundError,
+    CharactersNotFoundError,
+    CredentialNotFoundError,
+)
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
@@ -238,6 +242,119 @@ def test_character_add_does_not_convert_unexpected_errors(
             "add",
             "--character-id",
             "42",
+            "--credential-name",
+            "main",
+            "--quiet",
+        ],
+    )
+
+    assert result.exception is error
+    assert result.stdout == ""
+    fake_service.__exit__.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("command", "module", "failing_method", "error_kind"),
+    [
+        ("list", characters_display, "get_credential", "credential"),
+        ("refresh", characters_refresh, "get_credential", "credential"),
+        ("revoke", characters_revoke, "get_credential", "credential"),
+        ("list", characters_display, "get_character", "character"),
+        ("refresh", characters_refresh, "refresh_character", "character"),
+        ("revoke", characters_revoke, "list_character_identities", "credential"),
+        ("revoke", characters_revoke, "revoke_characters", "credential"),
+        ("revoke", characters_revoke, "revoke_characters", "characters"),
+    ],
+)
+@pytest.mark.parametrize("quiet", [False, True])
+def test_character_commands_report_lookup_failures(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    command: str,
+    module: ModuleType,
+    failing_method: str,
+    error_kind: str,
+    quiet: bool,
+) -> None:
+    """Expected lookup failures are visible and do not produce result output."""
+    credential_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    if error_kind == "credential":
+        error = CredentialNotFoundError(credential_name="[missing]")
+    elif error_kind == "character":
+        error = CharacterNotFoundError(credential_id=credential_id, character_id=42)
+    else:
+        error = CharactersNotFoundError(credential_id=credential_id, character_ids=[42])
+    fake_service = MagicMock(spec=EveAuthManager)
+    fake_service.__enter__.return_value = fake_service
+    fake_service.get_credential.return_value = SimpleNamespace(
+        credential_id=credential_id
+    )
+    fake_service.list_character_identities.return_value = [
+        SimpleNamespace(character_id=42, character_name="Example")
+    ]
+    getattr(fake_service, failing_method).side_effect = error
+    monkeypatch.setattr(module, "EveAuthManager", MagicMock(return_value=fake_service))
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    confirm = MagicMock()
+    monkeypatch.setattr(characters_revoke.typer, "confirm", confirm)
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "characters",
+        command,
+        "--credential-name",
+        "[missing]",
+        "--character-id",
+        "42",
+    ]
+    output = tmp_path / "characters.md"
+    output.write_text("unchanged", encoding="utf-8")
+    if command == "list":
+        args.extend(["--to", str(output), "--overwrite"])
+    if command == "revoke" and failing_method == "revoke_characters":
+        args.append("--force")
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 1
+    assert str(error) in result.stderr
+    assert result.stdout == ""
+    assert output.read_text(encoding="utf-8") == "unchanged"
+    fake_service.__exit__.assert_called_once()
+    assert fake_service.__exit__.call_args.args[1] is error
+    confirm.assert_not_called()
+    if failing_method != "revoke_characters":
+        fake_service.revoke_characters.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("command", "module"),
+    [
+        ("list", characters_display),
+        ("refresh", characters_refresh),
+        ("revoke", characters_revoke),
+    ],
+)
+def test_character_commands_preserve_unexpected_failures(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, command: str, module: ModuleType
+) -> None:
+    """Unexpected errors must not be converted into lookup failures."""
+    fake_service = MagicMock(spec=EveAuthManager)
+    fake_service.__enter__.return_value = fake_service
+    error = RuntimeError("unexpected failure")
+    fake_service.get_credential.side_effect = error
+    monkeypatch.setattr(module, "EveAuthManager", MagicMock(return_value=fake_service))
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "characters",
+            command,
             "--credential-name",
             "main",
             "--quiet",

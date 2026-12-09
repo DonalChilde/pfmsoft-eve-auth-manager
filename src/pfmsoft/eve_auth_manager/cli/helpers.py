@@ -1,14 +1,35 @@
 """Shared CLI helpers for settings, input, and output validation."""
 
 import sys
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import cast
 from uuid import UUID
 
 from pydantic import ValidationError
-from typer import BadParameter, Context
+from typer import BadParameter, Context, Exit, echo
 
+from pfmsoft.eve_auth_manager.protocols import (
+    CharacterNotFoundError,
+    CharactersNotFoundError,
+    CredentialNotFoundError,
+)
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+
+
+@contextmanager
+def report_missing_entities() -> Generator[None]:
+    """Report expected credential and character lookup failures on stderr."""
+    try:
+        yield
+    except (
+        CredentialNotFoundError,
+        CharacterNotFoundError,
+        CharactersNotFoundError,
+    ) as exc:
+        echo(f"Operation failed: {exc}", err=True)
+        raise Exit(1) from exc
 
 
 def format_input_validation_error(
