@@ -66,7 +66,9 @@ Work started:
   characters during removal, including in quiet mode.
 - Report expected reset failures and warn when the database may already have
   been deleted or partially recreated, including in quiet mode.
-- Validation: 429 tests pass with Whenever deprecation warnings treated as errors;
+- Report ESI name-lookup HTTP and invalid-response errors on stderr without
+  writing results, including in quiet mode.
+- Validation: 442 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 

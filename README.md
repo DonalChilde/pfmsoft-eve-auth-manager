@@ -444,6 +444,8 @@ Names are matched exactly, without regard to case. Results are JSON grouped by
 entity type, such as `characters` or `inventory_types`; unmatched names are
 omitted. An empty result is `{}`. Use `--to <path>` to save JSON, `--overwrite`
 to replace an existing file, or `--quiet` to suppress progress messages.
+HTTP errors and invalid ESI responses are reported on stderr with exit status 1,
+including in quiet mode; no result is written on failure.
 
 The same lookup is available from Python without opening an auth database:
 

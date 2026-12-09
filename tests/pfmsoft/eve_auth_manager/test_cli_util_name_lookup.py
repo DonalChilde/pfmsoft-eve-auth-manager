@@ -2,13 +2,16 @@
 
 import json
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 import typer
+from httpx2 import ConnectError
 from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.cli.util.name_lookup as lookup_cli
+import pfmsoft.eve_auth_manager.name_lookup as lookup_service
 from pfmsoft.eve_auth_manager.cli import app as embedded_app
 from pfmsoft.eve_auth_manager.name_lookup import NameLookupResult
 
@@ -160,6 +163,94 @@ def test_lookup_cli_overwrites_file_only_when_requested(
     assert json.loads(output.read_text()) == {}
     assert result.stdout == ""
     assert result.stderr == ""
+
+
+@pytest.mark.parametrize(
+    ("failure", "message"),
+    [
+        ("http", "connection refused"),
+        ("json", "invalid JSON response"),
+        ("shape", "invalid response format"),
+    ],
+)
+@pytest.mark.parametrize("quiet", [False, True])
+@pytest.mark.parametrize("to_file", [False, True])
+def test_lookup_cli_reports_esi_failures_without_output(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    failure: str,
+    message: str,
+    quiet: bool,
+    to_file: bool,
+) -> None:
+    """HTTP and invalid response failures are visible without producing results."""
+    client = MagicMock()
+    client.__enter__.return_value = client
+    response = client.post.return_value
+    if failure == "http":
+        response.raise_for_status.side_effect = ConnectError("connection refused")
+    elif failure == "json":
+        response.json.side_effect = json.JSONDecodeError("bad", "private-marker", 0)
+    else:
+        response.json.return_value = {"characters": [{"id": "private-marker"}]}
+    monkeypatch.setattr(
+        lookup_service, "client_manager", MagicMock(return_value=client)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", _disable_logging)
+    output = tmp_path / "output.json"
+    output.write_text("unchanged", encoding="utf-8")
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "util",
+        "name-lookup",
+        "--name",
+        "Tritanium",
+    ]
+    if to_file:
+        args.extend(["--to", str(output), "--overwrite"])
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 1
+    assert message in result.stderr
+    assert "private-marker" not in result.stderr
+    assert result.stdout == ""
+    assert output.read_text(encoding="utf-8") == "unchanged"
+    client.__exit__.assert_called_once()
+
+
+def test_lookup_cli_preserves_unexpected_failures(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Unexpected exceptions are not converted into ESI lookup errors."""
+    error = RuntimeError("unexpected failure")
+    client = MagicMock()
+    client.__enter__.return_value = client
+    client.post.side_effect = error
+    monkeypatch.setattr(
+        lookup_service, "client_manager", MagicMock(return_value=client)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", _disable_logging)
+
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "util",
+            "name-lookup",
+            "--name",
+            "Tritanium",
+            "--quiet",
+        ],
+    )
+
+    assert result.exception is error
+    assert result.stdout == ""
+    client.__exit__.assert_called_once()
 
 
 def test_name_lookup_is_available_in_embedded_command_tree(
