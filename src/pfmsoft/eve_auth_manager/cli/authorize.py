@@ -22,21 +22,13 @@ from pfmsoft.eve_auth_manager.service import EveAuthManager
 app = typer.Typer(no_args_is_help=True)
 
 
-class _ParsedArgs(TypedDict):
+class _Arguments(TypedDict):
     credential_id: NotRequired[UUID]
     credential_name: NotRequired[str]
-    character_id: NotRequired[int]
-    min_seconds: NotRequired[int]
-
-
-class _Arguments(TypedDict):
-    credential_id: UUID | None
-    credential_name: str | None
     character_id: int
     min_seconds: int
 
 
-ParsedArgsRoot = RootModel[_ParsedArgs]
 ArgumentsRoot = RootModel[_Arguments]
 JsonObjectRoot = RootModel[dict[str, object]]
 _ARGUMENT_FIELDS = frozenset(
@@ -161,7 +153,7 @@ def authorize(
     else:
         messenger = Console(stderr=True)
 
-    parsed_arguments: _ParsedArgs = {}
+    json_object: dict[str, object] = {}
     if json_args is not None:
         json_text = read_input_text(json_args)
         try:
@@ -177,20 +169,9 @@ def authorize(
                 "credential_id and credential_name.",
                 param_hint="--from",
             )
-        try:
-            parsed_arguments = ParsedArgsRoot.model_validate(
-                json_object, extra="ignore"
-            ).root
-        except ValidationError as exc:
-            raise typer.BadParameter(
-                format_input_validation_error(exc, fields=_ARGUMENT_FIELDS),
-                param_hint="--from",
-            ) from exc
     combined: dict[str, object] = {
-        "credential_id": None,
-        "credential_name": None,
         "min_seconds": 300,
-        **parsed_arguments,
+        **json_object,
     }
     if credential_id is not None:
         combined["credential_id"] = credential_id
@@ -201,21 +182,21 @@ def authorize(
     if min_seconds is not None:
         combined["min_seconds"] = min_seconds
     try:
-        arguments = ArgumentsRoot.model_validate(combined).root
+        arguments = ArgumentsRoot.model_validate(combined, extra="ignore").root
     except ValidationError as exc:
         raise typer.BadParameter(
             format_input_validation_error(exc, fields=_ARGUMENT_FIELDS)
         ) from exc
     require_credential_selector(
-        credential_id=arguments["credential_id"],
-        credential_name=arguments["credential_name"],
+        credential_id=arguments.get("credential_id"),
+        credential_name=arguments.get("credential_name"),
     )
     output_path = validate_output_path(file_out, overwrite=overwrite)
     settings = get_auth_manager_settings_from_context(ctx)
     with EveAuthManager(settings.authorization_database_path) as auth_manager:
         authorized_dict = auth_manager.get_authorization_payload(
-            credential_id=arguments["credential_id"],
-            credential_name=arguments["credential_name"],
+            credential_id=arguments.get("credential_id"),
+            credential_name=arguments.get("credential_name"),
             character_id=arguments["character_id"],
             min_seconds=arguments["min_seconds"],
         )

@@ -286,6 +286,172 @@ def test_authorize_cli_accepts_canonical_selectors_with_json(
 
 
 @pytest.mark.parametrize(
+    ("field", "invalid_value", "option", "option_value", "expected"),
+    [
+        (
+            "credential_id",
+            "invalid-id",
+            "--credential-id",
+            "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+            UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+        ),
+        ("credential_name", None, "--credential-name", "cli-name", "cli-name"),
+        ("character_id", "invalid-number", "--character-id", "42", 42),
+        ("min_seconds", None, "--min-seconds", "0", 0),
+    ],
+)
+def test_authorize_cli_overrides_invalid_corresponding_json_field(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    field: str,
+    invalid_value: object,
+    option: str,
+    option_value: str,
+    expected: object,
+) -> None:
+    """Explicit options replace their JSON field before validating inputs."""
+    fake_service = MagicMock(spec=EveAuthManager)
+    fake_service.__enter__.return_value = fake_service
+    fake_service.get_authorization_payload.return_value = {
+        "credential_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        "character_id": 42,
+        "character_name": "Jane",
+        "access_token": "access-token",
+        "expires_at": 1000,
+    }
+    monkeypatch.setattr(
+        authorize_module, "EveAuthManager", MagicMock(return_value=fake_service)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    payload: dict[str, object] = {
+        "credential_name": "json-name",
+        "character_id": 41,
+        "min_seconds": 120,
+        "ignored": {"unused": True},
+        field: invalid_value,
+    }
+
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "authorize",
+            "--from",
+            "-",
+            option,
+            option_value,
+            "--quiet",
+        ],
+        input=json.dumps(payload),
+    )
+
+    assert result.exit_code == 0, result.output
+    assert result.stderr == ""
+    assert json.loads(result.stdout)["character_name"] == "Jane"
+    expected_arguments: dict[str, object] = {
+        "credential_id": None,
+        "credential_name": "json-name",
+        "character_id": 41,
+        "min_seconds": 120,
+    }
+    expected_arguments[field] = expected
+    fake_service.get_authorization_payload.assert_called_once_with(**expected_arguments)
+
+
+@pytest.mark.parametrize(
+    ("payload", "options", "field"),
+    [
+        (
+            {"credential_id": None, "character_id": 42},
+            ["--credential-name", "main"],
+            "credential_id",
+        ),
+        (
+            {"credential_id": "bad-id", "character_id": 42},
+            ["--credential-name", "main"],
+            "credential_id",
+        ),
+        (
+            {"credential_name": None, "character_id": 42},
+            ["--credential-id", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
+            "credential_name",
+        ),
+        (
+            {"credential_name": "main", "character_id": 42, "min_seconds": None},
+            [],
+            "min_seconds",
+        ),
+    ],
+)
+def test_authorize_rejects_non_overridden_invalid_json_fields(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    payload: dict[str, object],
+    options: list[str],
+    field: str,
+) -> None:
+    """Unreplaced invalid fields remain errors, even with another selector."""
+    service = MagicMock()
+    monkeypatch.setattr(authorize_module, "EveAuthManager", service)
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "authorize",
+            "--from",
+            "-",
+            *options,
+            "--quiet",
+        ],
+        input=json.dumps(payload),
+    )
+
+    assert result.exit_code == 2, result.output
+    assert field in result.stderr
+    assert result.stdout == ""
+    service.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        '{"credential_name":',
+        '{"cred_name":"legacy","character_id":42}',
+    ],
+)
+def test_authorize_overrides_do_not_bypass_invalid_json_or_legacy_keys(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, payload: str
+) -> None:
+    """Overrides cannot bypass malformed JSON or prohibited legacy selectors."""
+    service = MagicMock()
+    monkeypatch.setattr(authorize_module, "EveAuthManager", service)
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "authorize",
+            "--from",
+            "-",
+            "--credential-name",
+            "main",
+            "--character-id",
+            "42",
+            "--quiet",
+        ],
+        input=payload,
+    )
+    assert result.exit_code == 2, result.output
+    assert "--from" in result.stderr
+    assert result.stdout == ""
+    service.assert_not_called()
+
+
+@pytest.mark.parametrize(
     "json_input",
     [
         '{"cred_name":"main","character_id":42}',

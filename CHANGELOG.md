@@ -79,8 +79,8 @@ _Overview of the changes_
 
 ### Fixed
 
-- Preserve JSON input values for `authorize` when the corresponding CLI options
-  are omitted.
+- Preserve `authorize` JSON values when corresponding CLI options are omitted,
+  and apply explicit CLI overrides before validating their JSON fields.
 - Keep authorization URLs and timeout errors visible when `characters add` uses
   quiet mode.
 - Reject an existing `authorize --to` destination before refreshing a token

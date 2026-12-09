@@ -54,7 +54,9 @@ Work started:
   without including supplied field values.
 - Report interactive stdin, input read failures, and decoding failures as usage
   errors for credential add and authorize.
-- Validation: 363 tests pass with Whenever deprecation warnings treated as errors;
+- Apply explicit authorize CLI overrides before validating corresponding JSON
+  fields, while retaining validation of non-overridden inputs.
+- Validation: 373 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 

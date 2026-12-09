@@ -103,7 +103,9 @@ Top-level commands:
 Credential selectors use `--credential-id` and `--credential-name`; an ID takes
 precedence if both are provided. For `authorize --from`, use the JSON fields
 `credential_id` and `credential_name`. Explicit CLI options override the
-corresponding JSON fields. Authorization output uses `credential_id`.
+corresponding JSON fields before validation, even if an overridden field is
+invalid. Other JSON fields remain subject to validation; an ID still takes
+precedence over a name. Authorization output uses `credential_id`.
 
 The former `display` commands and `--cred-id`/`--cred-name` options are no
 longer accepted; use `credentials list`, `characters list`, and the selector
