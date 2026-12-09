@@ -12,6 +12,7 @@ import typer
 from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.authorize as authorize_module
+import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli.authorize import authorize
@@ -411,7 +412,7 @@ def test_authorize_reads_json_from_stdin_when_requested(
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
-        authorize_module,
+        cli_helpers,
         "get_stdin",
         lambda: '{"credential_name": "stdin-credential", "ignored": true}',
     )

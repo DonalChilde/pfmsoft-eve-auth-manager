@@ -1,9 +1,10 @@
 """Tests for the standalone main Typer entrypoint."""
 
 import json
+import sys
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 from uuid import UUID
 
 import pytest
@@ -16,6 +17,7 @@ import pfmsoft.eve_auth_manager.cli.characters.refresh as characters_refresh
 import pfmsoft.eve_auth_manager.cli.characters.revoke as characters_revoke
 import pfmsoft.eve_auth_manager.cli.credentials.add as credentials_add
 import pfmsoft.eve_auth_manager.cli.credentials.display as credentials_display
+import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.cli.util.name_lookup as lookup_cli
 from pfmsoft.eve_auth_manager.cli import app as embedded_app
@@ -255,6 +257,104 @@ def test_authorize_missing_character_id_is_a_usage_error(
 
     assert result.exit_code == 2, result.output
     assert "character_id" in result.stderr
+    assert result.stdout == ""
+    service.assert_not_called()
+
+
+@pytest.mark.parametrize("command", ["credentials", "authorize"])
+@pytest.mark.parametrize("quiet", [False, True])
+def test_interactive_stdin_is_reported_as_usage_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, command: str, quiet: bool
+) -> None:
+    """Interactive stdin gives a visible instruction instead of a raw exception."""
+    module = credentials_add if command == "credentials" else authorize_module
+    service = MagicMock()
+    monkeypatch.setattr(module, "EveAuthManager", service)
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    real_get_stdin = cli_helpers.get_stdin
+
+    def get_interactive_stdin() -> str:
+        with patch.object(sys.stdin, "isatty", return_value=True):
+            return real_get_stdin()
+
+    monkeypatch.setattr(cli_helpers, "get_stdin", get_interactive_stdin)
+    args = ["--application-directory", str(tmp_path)]
+    args.extend(
+        ["credentials", "add"]
+        if command == "credentials"
+        else ["authorize", "--from", "-"]
+    )
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 2, result.output
+    assert "--from" in result.stderr
+    assert "pipe" in result.stderr.lower()
+    assert result.stdout == ""
+    service.assert_not_called()
+
+
+@pytest.mark.parametrize("command", ["credentials", "authorize"])
+@pytest.mark.parametrize("failure", ["missing", "invalid-utf8"])
+@pytest.mark.parametrize("quiet", [False, True])
+def test_invalid_input_file_is_reported_before_service(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    command: str,
+    failure: str,
+    quiet: bool,
+) -> None:
+    """Missing and undecodable input files produce visible usage errors."""
+    module = credentials_add if command == "credentials" else authorize_module
+    service = MagicMock()
+    monkeypatch.setattr(module, "EveAuthManager", service)
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    path = tmp_path / "input.json"
+    if failure == "invalid-utf8":
+        path.write_bytes(b'{"clientSecret":"private-marker"}\xff')
+    args = ["--application-directory", str(tmp_path)]
+    args.extend(["credentials", "add"] if command == "credentials" else ["authorize"])
+    args.extend(["--from", str(path)])
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 2, result.output
+    assert "--from" in result.stderr
+    assert ("utf-8" if failure == "invalid-utf8" else "input") in result.stderr.lower()
+    assert "private-marker" not in result.stderr
+    assert result.stdout == ""
+    service.assert_not_called()
+
+
+@pytest.mark.parametrize("command", ["credentials", "authorize"])
+def test_invalid_stdin_encoding_is_reported(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, command: str
+) -> None:
+    """Undecodable piped input fails visibly without echoing its contents."""
+    module = credentials_add if command == "credentials" else authorize_module
+    service = MagicMock()
+    monkeypatch.setattr(module, "EveAuthManager", service)
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = ["--application-directory", str(tmp_path)]
+    args.extend(
+        ["credentials", "add"]
+        if command == "credentials"
+        else ["authorize", "--from", "-"]
+    )
+    args.append("--quiet")
+
+    result = CliRunner().invoke(
+        main_typer.app, args, input=b'{"clientSecret":"private-marker"}\xff'
+    )
+
+    assert result.exit_code == 2, result.output
+    assert "--from" in result.stderr
+    assert "decoded" in result.stderr
+    assert "private-marker" not in result.stderr
     assert result.stdout == ""
     service.assert_not_called()
 

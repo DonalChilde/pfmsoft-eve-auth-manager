@@ -12,7 +12,7 @@ from rich.console import Console
 from pfmsoft.eve_auth_manager.cli.helpers import (
     format_input_validation_error,
     get_auth_manager_settings_from_context,
-    get_stdin,
+    read_input_text,
     require_credential_selector,
     validate_output_path,
 )
@@ -163,10 +163,7 @@ def authorize(
 
     parsed_arguments: _ParsedArgs = {}
     if json_args is not None:
-        if json_args == Path("-"):
-            json_text = get_stdin()
-        else:
-            json_text = json_args.read_text()
+        json_text = read_input_text(json_args)
         try:
             json_object = JsonObjectRoot.model_validate_json(json_text).root
         except ValidationError as exc:

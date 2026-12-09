@@ -10,7 +10,7 @@ from rich.console import Console
 from pfmsoft.eve_auth_manager.cli.helpers import (
     format_input_validation_error,
     get_auth_manager_settings_from_context,
-    get_stdin,
+    read_input_text,
 )
 from pfmsoft.eve_auth_manager.models import EsiAppCredentialRoot
 from pfmsoft.eve_auth_manager.service import EveAuthManager
@@ -73,11 +73,9 @@ def add_credentials(
     else:
         messenger = Console(stderr=True)
     settings = get_auth_manager_settings_from_context(ctx)
-    if credentials_file == Path("-"):
-        creds_text = get_stdin()
-    else:
+    if credentials_file != Path("-"):
         messenger.print(f"Loading credentials from {credentials_file}...")
-        creds_text = credentials_file.read_text()
+    creds_text = read_input_text(credentials_file)
     try:
         credentials = EsiAppCredentialRoot.model_validate_json(creds_text).root
     except ValidationError as exc:

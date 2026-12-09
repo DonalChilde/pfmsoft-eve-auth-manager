@@ -8,6 +8,7 @@ from uuid import UUID
 import pytest
 
 import pfmsoft.eve_auth_manager.cli.credentials.add as add_module
+import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
 import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli.credentials.add import add_credentials
 from pfmsoft.eve_auth_manager.models import EsiAppCredential
@@ -46,7 +47,7 @@ def test_add_credentials_reads_json_from_stdin(
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
-        add_module,
+        cli_helpers,
         "get_stdin",
         lambda: json.dumps({
             "name": "Main App",

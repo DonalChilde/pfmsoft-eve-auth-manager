@@ -98,6 +98,8 @@ _Overview of the changes_
   as processed because tokens may not need refreshing.
 - Report invalid credential and authorization JSON and missing authorization
   arguments as usage errors, without displaying supplied field values.
+- Report interactive stdin and unreadable or undecodable input as usage errors
+  for `credentials add` and `authorize`, including in quiet mode.
 
 ### Security
 

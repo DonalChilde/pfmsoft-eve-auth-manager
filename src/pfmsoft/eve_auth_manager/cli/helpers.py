@@ -1,4 +1,4 @@
-"""Shared CLI helpers for resolving settings and reading stdin input."""
+"""Shared CLI helpers for settings, input, and output validation."""
 
 import sys
 from pathlib import Path
@@ -88,9 +88,27 @@ def get_stdin() -> str:
         Full stdin content as a string.
 
     Raises:
-        ValueError: If stdin is attached to an interactive terminal instead
+        BadParameter: If stdin is attached to an interactive terminal instead
             of a pipe or redirected input source.
     """
     if sys.stdin.isatty():
-        raise ValueError("Error: provide a file path or pipe data via stdin.")
+        raise BadParameter(
+            "Provide a file path or pipe data via stdin.", param_hint="--from"
+        )
     return sys.stdin.read()
+
+
+def read_input_text(path: Path) -> str:
+    """Read a UTF-8 file or piped stdin, reporting input failures."""
+    try:
+        if path == Path("-"):
+            return get_stdin()
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise BadParameter(
+            "Input could not be decoded; files must use UTF-8.", param_hint="--from"
+        ) from exc
+    except OSError as exc:
+        raise BadParameter(
+            f"Cannot read input: {exc.strerror or str(exc)}.", param_hint="--from"
+        ) from exc

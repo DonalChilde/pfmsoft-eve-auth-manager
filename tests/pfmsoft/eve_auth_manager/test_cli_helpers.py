@@ -67,8 +67,24 @@ def test_get_stdin_rejects_interactive_terminal(
 
     monkeypatch.setattr(cli_helpers.sys, "stdin", FakeStdin())
 
-    with pytest.raises(ValueError, match="provide a file path or pipe data via stdin"):
+    with pytest.raises(
+        typer.BadParameter, match="Provide a file path or pipe data via stdin"
+    ):
         get_stdin()
+
+
+def test_read_input_text_reports_file_access_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Unreadable input files produce a usage error with the OS reason."""
+    path = tmp_path / "input.json"
+
+    def deny_read(self: Path, *, encoding: str | None = None) -> str:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Path, "read_text", deny_read)
+    with pytest.raises(typer.BadParameter, match="Permission denied"):
+        cli_helpers.read_input_text(path)
 
 
 @pytest.mark.parametrize(
