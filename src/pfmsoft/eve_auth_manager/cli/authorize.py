@@ -9,6 +9,10 @@ from pfmsoft.eve_snippets import save_text_file
 from pydantic import RootModel, ValidationError
 from rich.console import Console
 
+from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
+    DecodeTokenError,
+    TokenRefreshError,
+)
 from pfmsoft.eve_auth_manager.cli.helpers import (
     format_input_validation_error,
     get_auth_manager_settings_from_context,
@@ -207,6 +211,12 @@ def authorize(
             )
     except (CredentialNotFoundError, CharacterNotFoundError) as exc:
         typer.echo(f"Authorization failed: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    except TokenRefreshError as exc:
+        typer.echo("Authorization failed: Token refresh failed.", err=True)
+        raise typer.Exit(1) from exc
+    except DecodeTokenError as exc:
+        typer.echo("Authorization failed: Token validation failed.", err=True)
         raise typer.Exit(1) from exc
     authorized_root = AuthorizedDictRoot.model_validate(authorized_dict)
     if output_path is None:

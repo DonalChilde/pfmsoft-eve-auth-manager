@@ -15,6 +15,10 @@ import pfmsoft.eve_auth_manager.cli.authorize as authorize_module
 import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.service as service_module
+from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
+    DecodeTokenError,
+    TokenRefreshError,
+)
 from pfmsoft.eve_auth_manager.cli.authorize import authorize
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.protocols import (
@@ -193,6 +197,61 @@ def test_authorize_does_not_convert_unexpected_errors(
     assert result.exit_code != 0
     assert result.stdout == ""
     fake_service.__exit__.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (TokenRefreshError("private-token-marker"), "Token refresh failed"),
+        (DecodeTokenError("private-token-marker"), "Token validation failed"),
+    ],
+)
+@pytest.mark.parametrize("quiet", [False, True])
+@pytest.mark.parametrize("to_file", [False, True])
+def test_authorize_reports_token_failures_without_output_or_secrets(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    error: Exception,
+    message: str,
+    quiet: bool,
+    to_file: bool,
+) -> None:
+    """Token failures are visible without exposing exception data or output."""
+    fake_manager = MagicMock()
+    fake_manager.__enter__.return_value = fake_manager
+    fake_manager.get_credential.return_value = SimpleNamespace(
+        credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    )
+    fake_manager.refresh_character.side_effect = error
+    monkeypatch.setattr(
+        service_module, "SqliteAuthManager", MagicMock(return_value=fake_manager)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    output = tmp_path / "authorized.json"
+    output.write_text("unchanged", encoding="utf-8")
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "authorize",
+        "--credential-name",
+        "main",
+        "--character-id",
+        "42",
+    ]
+    if to_file:
+        args.extend(["--to", str(output), "--overwrite"])
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 1
+    assert message in result.stderr
+    assert "private-token-marker" not in result.stderr
+    assert result.stdout == ""
+    assert output.read_text(encoding="utf-8") == "unchanged"
+    fake_manager.__exit__.assert_called_once()
+    assert fake_manager.__exit__.call_args.args[1] is error
 
 
 @pytest.mark.parametrize(

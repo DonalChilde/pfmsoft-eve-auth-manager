@@ -54,7 +54,8 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 - `src/pfmsoft/eve_auth_manager/cli/main_typer.py`: Standalone `eve-auth`
   entry point; initializes settings and logging and mounts the command groups.
 - `src/pfmsoft/eve_auth_manager/cli/`: Typer command implementation.
-  `authorize` emits JSON; `credentials` manages ESI app credentials;
+  `authorize` emits JSON and reports token refresh/decode failures;
+  `credentials` manages ESI app credentials;
   `characters` authorizes, displays, refreshes, and revokes characters;
   `util` provides entity name lookup and maintenance commands.
 - `tests/pfmsoft/eve_auth_manager/`: Maintained pytest suite mirroring the

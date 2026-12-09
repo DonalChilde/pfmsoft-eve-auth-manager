@@ -241,6 +241,8 @@ lifetime window before a refresh is skipped.
 
 If the credential or character is not found, `authorize` reports the error on
 stderr and exits with status 1, including in quiet mode.
+Token refresh and token decode errors are also reported on stderr without
+printing exception details or writing a payload.
 
 Example output:
 
