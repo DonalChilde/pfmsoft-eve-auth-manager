@@ -112,6 +112,8 @@ _Overview of the changes_
 - Report a missing credential from `characters add` on stderr, even in quiet mode.
 - Report `characters add` token request and decode failures on stderr without
   exposing exception details there or storing a character.
+- Report `characters add` OAuth callback timeout, malformed callback, and
+  callback-server failures without exception details.
 - Report missing credentials and characters from `characters list`, `refresh`,
   and `revoke` on stderr, even in quiet mode.
 - Report missing credentials from `credentials list` and `remove`, and missing

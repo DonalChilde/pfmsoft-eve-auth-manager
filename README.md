@@ -230,7 +230,8 @@ uv run eve-auth characters add --character-id <character-id> --credential-name <
 If the selected credential is not found, `characters add` reports the error on
 stderr and exits with status 1, including in quiet mode.
 Token request and decode failures are also reported on stderr without exception
-details, and no character is stored.
+details, and no character is stored. Callback timeout and malformed or
+unavailable callback failures are reported without exception details.
 
 ### 7. Get an authorization payload
 

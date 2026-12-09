@@ -28,6 +28,10 @@ class CharacterIdentityMismatchError(AuthManagerError):
     """Raised when the validated token belongs to a different character."""
 
 
+class AuthorizationCallbackError(AuthManagerError):
+    """Raised when the OAuth callback server cannot complete the authorization."""
+
+
 @dataclass(slots=True, frozen=True, kw_only=True)
 class CredentialIdentity:
     """Identity of an added or removed credential."""

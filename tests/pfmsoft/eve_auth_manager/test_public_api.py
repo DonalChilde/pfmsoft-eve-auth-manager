@@ -51,6 +51,7 @@ import pfmsoft.eve_auth_manager as package
                 "CredentialIdentity",
                 "CharacterIdentity",
                 "CharacterAuthorizationResult",
+                "AuthorizationCallbackError",
                 "AuthorizationCodeNotReceivedError",
                 "CharacterIdentityMismatchError",
             ],

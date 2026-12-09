@@ -35,6 +35,7 @@ if TYPE_CHECKING:
         CredentialNotFoundError,
     )
     from pfmsoft.eve_auth_manager.service import (
+        AuthorizationCallbackError,
         AuthorizationCodeNotReceivedError,
         CharacterAuthorizationResult,
         CharacterIdentity,
@@ -91,6 +92,7 @@ _EXPORT_MODULES: dict[str, tuple[str, ...]] = {
         "CredentialNotFoundError",
     ),
     "service": (
+        "AuthorizationCallbackError",
         "AuthorizationCodeNotReceivedError",
         "CharacterAuthorizationResult",
         "CharacterIdentity",
@@ -112,6 +114,7 @@ __all__ = [
     "AuthManagerError",
     "AuthManagerProtocol",
     "AuthorizationCodeNotReceivedError",
+    "AuthorizationCallbackError",
     "AuthorizedCharacter",
     "AuthorizedDict",
     "CharacterAuthorizationResult",

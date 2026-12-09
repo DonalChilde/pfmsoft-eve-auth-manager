@@ -20,6 +20,7 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
 )
 from pfmsoft.eve_auth_manager.protocols import CredentialNotFoundError
 from pfmsoft.eve_auth_manager.service import (
+    AuthorizationCallbackError,
     AuthorizationCodeNotReceivedError,
     CharacterIdentityMismatchError,
     EveAuthManager,
@@ -111,11 +112,16 @@ def add(
         else:
             errors.print("Visit this URL to continue:")
             errors.print(url)
-        authorization_code = start_web_server_and_listen_for_code(
-            redirect_url=callback_url,
-            expected_state=state,
-            timeout_seconds=server_timeout,
-        )
+        try:
+            authorization_code = start_web_server_and_listen_for_code(
+                redirect_url=callback_url,
+                expected_state=state,
+                timeout_seconds=server_timeout,
+            )
+        except TimeoutError as exc:
+            raise AuthorizationCallbackError("OAuth callback timed out.") from exc
+        except (ValueError, RuntimeError, OSError) as exc:
+            raise AuthorizationCallbackError("OAuth callback failed.") from exc
         if authorization_code:
             messenger.print("Received authentication code, exchanging for token...")
         return authorization_code
@@ -140,8 +146,8 @@ def add(
         raise typer.Exit(1) from exc
     except (
         AuthorizationCodeNotReceivedError,
+        AuthorizationCallbackError,
         CharacterIdentityMismatchError,
-        TimeoutError,
     ) as exc:
         errors.print(f"[red]{exc}[/red]")
         raise typer.Exit(1) from exc

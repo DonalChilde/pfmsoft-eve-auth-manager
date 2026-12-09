@@ -68,6 +68,8 @@ Work started:
   in quiet mode.
 - Report token request and decode errors during character authorization without
   exposing exception details or storing a character.
+- Report OAuth callback timeout and callback-server failures during character
+  authorization without exposing exception details.
 - Report missing credential and character lookup failures in character list,
   refresh, and revoke commands, including in quiet mode.
 - Report missing credentials in credential list and removal, and missing
@@ -76,7 +78,7 @@ Work started:
   been deleted or partially recreated, including in quiet mode.
 - Report ESI name-lookup HTTP and invalid-response errors on stderr without
   writing results, including in quiet mode.
-- Validation: 479 tests pass with Whenever deprecation warnings treated as errors;
+- Validation: 483 tests pass with Whenever deprecation warnings treated as errors;
   the changed character-add source has no editor-reported errors. The
   pre-existing repository-wide Ruff lint and format failures remain.
 

@@ -18,6 +18,7 @@ from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
 )
 from pfmsoft.eve_auth_manager.cli.characters.add import add
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
+from pfmsoft.eve_auth_manager.service import AuthorizationCallbackError
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
 
@@ -143,6 +144,78 @@ def test_add_reports_token_failures_without_storing_character(
     assert manager.__exit__.call_args.args[1] is error
     if failure_stage == "exchange":
         validate.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (ValueError("private-oauth-marker"), "OAuth callback failed."),
+        (RuntimeError("private-oauth-marker"), "OAuth callback failed."),
+    ],
+)
+@pytest.mark.parametrize("quiet", [False, True])
+def test_add_reports_callback_failures_without_exposing_details(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    error: Exception,
+    message: str,
+    quiet: bool,
+) -> None:
+    """Malformed or incomplete callback failures are sanitized."""
+    manager = MagicMock()
+    manager.__enter__.return_value = manager
+    manager.get_credential.return_value = SimpleNamespace(
+        credential_id=UUID(int=1),
+        clientId="client",
+        callbackUrl="http://localhost/callback",
+        scopes=[],
+    )
+    manager.get_all_character_ids.return_value = {}
+    monkeypatch.setattr(
+        service_module, "SqliteAuthManager", MagicMock(return_value=manager)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    monkeypatch.setattr(add_module.webbrowser, "open", MagicMock(return_value=True))
+    monkeypatch.setattr(
+        add_module,
+        "start_web_server_and_listen_for_code",
+        MagicMock(side_effect=error),
+    )
+    monkeypatch.setattr(
+        service_module,
+        "generate_request_params",
+        MagicMock(
+            return_value=SimpleNamespace(
+                redirect_url="https://example.test/authorize",
+                state="state",
+                code_verifier="verifier",
+            )
+        ),
+    )
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "characters",
+        "add",
+        "--character-id",
+        "42",
+        "--credential-name",
+        "main",
+    ]
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert message in result.stderr
+    assert "private-oauth-marker" not in result.stderr
+    manager.add_character.assert_not_called()
+    manager.__exit__.assert_called_once()
+    closed_error = manager.__exit__.call_args.args[1]
+    assert isinstance(closed_error, AuthorizationCallbackError)
+    assert closed_error.__cause__ is error
 
 
 def test_add_preserves_unexpected_failures(
@@ -798,4 +871,4 @@ def test_add_quiet_still_shows_manual_url_and_timeout_error(
     assert exc_info.value.exit_code == 1
     captured = capsys.readouterr()
     assert "https://sso.example/auth" in captured.err
-    assert "callback timed out" in captured.err
+    assert "OAuth callback timed out." in captured.err
