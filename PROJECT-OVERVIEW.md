@@ -71,6 +71,8 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 - Typer and Rich for the CLI.
 - Pydantic and pydantic-settings for input models and configuration.
 - `httpx2` for OAuth and ESI HTTP requests.
+- `USER_AGENT` is sent by the SQLite HTTP client, OAuth token helpers, JWKS
+  key lookup, and exact-name ESI lookup.
 - PyJWT for access-token validation and PyJWK signing-key lookup.
 - `cryptography` for OAuth security operations.
 - `pfmsoft-eve-snippets` for shared HTTP and SQLite helpers.
@@ -85,6 +87,8 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 - Show CLI version: `uv run eve-auth version`
 - Add credentials: `uv run eve-auth credentials add --from <json-file>`
 - Add a character: `uv run eve-auth characters add --character-id <id> --credential-name <name>`
+- Call the character attributes example with a credential authorized for
+  `esi-skills.read_skills.v1`: `uv run eve-auth characters example --character-id <id> --credential-name <name>`
 - Emit an authorization payload:
   `uv run eve-auth authorize --credential-name <name> --character-id <id> --indent 2`
 - Check or vacuum the existing database: `uv run eve-auth util check` or

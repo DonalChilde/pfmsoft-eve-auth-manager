@@ -1,10 +1,13 @@
 """Public application operations for managing EVE authorization."""
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
 from uuid import UUID
+
+from httpx2 import HTTPError
 
 from pfmsoft.eve_auth_manager.auth import token_tools
 from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
@@ -17,6 +20,7 @@ from pfmsoft.eve_auth_manager.models import (
     EsiAppCredential,
 )
 from pfmsoft.eve_auth_manager.protocols import AuthManagerError
+from pfmsoft.eve_auth_manager.settings import USER_AGENT
 from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
 
 
@@ -30,6 +34,10 @@ class CharacterIdentityMismatchError(AuthManagerError):
 
 class AuthorizationCallbackError(AuthManagerError):
     """Raised when the OAuth callback server cannot complete the authorization."""
+
+
+class CharacterAttributesRequestError(AuthManagerError):
+    """Raised when an ESI character attributes request cannot be completed."""
 
 
 @dataclass(slots=True, frozen=True, kw_only=True)
@@ -290,3 +298,61 @@ class EveAuthManager:
             access_token=character.oauth_token.access_token,
             expires_at=character.expires_at,
         )
+
+    def get_character_attributes(
+        self,
+        *,
+        character_id: int,
+        credential_id: UUID | None = None,
+        credential_name: str | None = None,
+        min_seconds: int = 300,
+    ) -> dict[str, object]:
+        """Refresh a character token and fetch its ESI character attributes.
+
+        Args:
+            character_id: EVE character whose attributes should be fetched.
+            credential_id: Credential ID, taking precedence over credential_name.
+            credential_name: Credential name when credential_id is not provided.
+            min_seconds: Refresh if the token has less than this lifetime remaining.
+
+        Returns:
+            The JSON object returned by the ESI character attributes endpoint.
+
+        Raises:
+            CharacterAttributesRequestError: If ESI rejects or returns invalid data.
+            TokenRefreshError: If the access token cannot be refreshed.
+            DecodeTokenError: If the refreshed token cannot be validated.
+        """
+        credential = self.get_credential(
+            credential_id=credential_id, credential_name=credential_name
+        )
+        character = self._manager.refresh_character(
+            credential_id=credential.credential_id,
+            character_id=character_id,
+            min_seconds=min_seconds,
+        )
+        url = (
+            f"https://esi.evetech.net/characters/{character_id}/attributes/"
+            "?datasource=tranquility"
+        )
+        headers = {
+            "Authorization": f"Bearer {character.oauth_token.access_token}",
+            "User-Agent": USER_AGENT,
+        }
+        try:
+            response = self._manager.session.get(url, headers=headers)
+            response.raise_for_status()
+            result = response.json()
+        except HTTPError as exc:
+            raise CharacterAttributesRequestError(
+                "ESI character attributes request failed."
+            ) from exc
+        except (json.JSONDecodeError, ValueError, TypeError) as exc:
+            raise CharacterAttributesRequestError(
+                "ESI character attributes returned invalid JSON."
+            ) from exc
+        if not isinstance(result, dict):
+            raise CharacterAttributesRequestError(
+                "ESI character attributes returned an invalid response."
+            )
+        return result

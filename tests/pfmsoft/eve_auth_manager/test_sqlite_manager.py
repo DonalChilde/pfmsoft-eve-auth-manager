@@ -106,7 +106,9 @@ def _enter_manager(
         def now() -> SimpleNamespace:
             return SimpleNamespace(timestamp=lambda: fetched_timestamp)
 
-    monkeypatch.setattr(manager_module, "config_http_client", lambda: FakeSession())
+    monkeypatch.setattr(
+        manager_module, "config_http_client", lambda *, user_agent: FakeSession()
+    )
     monkeypatch.setattr(
         manager_module,
         "PyJWKClient",
@@ -162,7 +164,9 @@ def test_manager_enter_fetches_and_caches_oauth_metadata(
         def close(self) -> None:
             return None
 
-    monkeypatch.setattr(manager_module, "config_http_client", lambda: FailSession())
+    monkeypatch.setattr(
+        manager_module, "config_http_client", lambda *, user_agent: FailSession()
+    )
     monkeypatch.setattr(
         manager_module,
         "PyJWKClient",
@@ -193,7 +197,9 @@ def test_manager_closes_resources_when_enter_fails(
         "create_read_write_connection",
         lambda *args, **kwargs: connection,
     )
-    monkeypatch.setattr(manager_module, "config_http_client", lambda: session)
+    monkeypatch.setattr(
+        manager_module, "config_http_client", lambda *, user_agent: session
+    )
 
     def fail_metadata() -> None:
         raise RuntimeError("metadata unavailable")

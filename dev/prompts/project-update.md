@@ -80,9 +80,12 @@ Work started:
   writing results, including in quiet mode.
 - Report credential-add SQLite and database setup failures on stderr without
   exposing exception details.
+- Send the application `USER_AGENT` on OAuth, JWKS, and ESI network requests.
 - Renamed the internal credential and character `display` modules and helpers
   to canonical `list` names without retaining compatibility aliases.
-- Validation: 486 tests pass with Whenever deprecation warnings treated as errors;
+- Added `eve-auth characters example` for a scoped ESI character attributes
+  request using `esi-skills.read_skills.v1`.
+- Validation: 501 tests pass with Whenever deprecation warnings treated as errors;
   the changed character-add source has no editor-reported errors. The
   pre-existing repository-wide Ruff lint and format failures remain.
 

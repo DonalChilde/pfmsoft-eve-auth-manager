@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from pfmsoft.eve_auth_manager.service import (
         AuthorizationCallbackError,
         AuthorizationCodeNotReceivedError,
+        CharacterAttributesRequestError,
         CharacterAuthorizationResult,
         CharacterIdentity,
         CharacterIdentityMismatchError,
@@ -94,6 +95,7 @@ _EXPORT_MODULES: dict[str, tuple[str, ...]] = {
     "service": (
         "AuthorizationCallbackError",
         "AuthorizationCodeNotReceivedError",
+        "CharacterAttributesRequestError",
         "CharacterAuthorizationResult",
         "CharacterIdentity",
         "CharacterIdentityMismatchError",
@@ -115,6 +117,7 @@ __all__ = [
     "AuthManagerProtocol",
     "AuthorizationCodeNotReceivedError",
     "AuthorizationCallbackError",
+    "CharacterAttributesRequestError",
     "AuthorizedCharacter",
     "AuthorizedDict",
     "CharacterAuthorizationResult",

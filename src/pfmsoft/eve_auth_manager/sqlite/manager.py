@@ -73,7 +73,7 @@ class SqliteAuthManager(AuthManagerProtocol):
                 self._db_path, init_sql=query.load_table_definitions()
             )
             stack.callback(self._sqlite_connection.close)
-            self._session = config_http_client()
+            self._session = config_http_client(user_agent=USER_AGENT)
             stack.callback(self._session.close)
             self._ensure_oauth_metadata()
             stack.pop_all()

@@ -7,9 +7,6 @@ It stores ESI application credentials and authorized character state in a local
 SQLite database, and can emit fresh authorization payloads for use by other
 tools and scripts.
 
-The current command set is feature-stable for this version. Documentation and
-usability improvements are still ongoing.
-
 ## Features
 
 - Store ESI application credentials in a local SQLite auth database.
@@ -89,6 +86,10 @@ The option overrides the environment variable, which overrides `.env.dev` and
 resolved; directories are created as needed. Embedded applications supply
 settings through their Typer context instead of using the standalone option.
 
+Outbound OAuth, JWKS, and ESI requests identify Eve Auth Manager with the
+package `USER_AGENT` value. Python callers that make additional ESI requests
+should use the same setting or provide an application-specific contact value.
+
 ## CLI Overview
 
 Top-level commands:
@@ -96,7 +97,7 @@ Top-level commands:
 - `authorize`: Refresh a selected character if needed and emit an
   `AuthorizedDict` JSON payload.
 - `credentials`: Add, list, and remove stored ESI application credentials.
-- `characters`: Add, list, refresh, and revoke character authorizations.
+- `characters`: Add, list, refresh, revoke, and run character attribute examples.
 - `util`: Look up entity names and perform maintenance such as database reset.
 - `version`: Show the installed CLI version and project URL.
 
@@ -107,12 +108,6 @@ corresponding JSON fields before validation, even if an overridden field is
 invalid. Other JSON fields remain subject to validation; an ID still takes
 precedence over a name. Authorization output uses `credential_id`.
 
-The former `display` commands and `--cred-id`/`--cred-name` options are no
-longer accepted; use `credentials list`, `characters list`, and the selector
-names above. Update `authorize` JSON inputs from `cred_id`/`cred_name` as well.
-Python credential selector parameters now use `credential_id` and
-`credential_name`. Credential ID model fields and the authorization payload use
-`credential_id` rather than `cred_id`.
 Character IDs for `characters add`, `list`, and `refresh` now use
 `--character-id` instead of a positional argument. The option is required for
 `add` and optional for `list` and `refresh`; omitting it targets all characters
@@ -132,8 +127,6 @@ Detailed credential reports contain the client secret; detailed character
 reports contain access and refresh tokens. Protect stdout, redirected output,
 and report files accordingly.
 
-The SQLite schema has changed and existing databases are not migrated. Use a
-new application directory or recreate the database before using this version.
 Reset deletes local credentials and character authorizations without revoking
 tokens remotely; see the reset guidance below before doing so.
 
@@ -200,7 +193,7 @@ than entering it at an interactive terminal.
 SQLite or database setup failures are reported on stderr without exposing
 exception details.
 
-### 5. Display credentials
+### 5. List credentials
 
 Summary:
 
@@ -279,124 +272,20 @@ authenticated endpoints.
 Specific endpoints require scopes that were granted when the application
 credentials were created.
 
-### 8. Use the authorization payload in shell scripts
+### 8. Call the character attributes example
 
 ```bash
-# Extract fields with Python.
-AUTH_JSON="$(uv run eve-auth authorize --credential-id <credential-uuid> --character-id <character-id>)"
-ACCESS_TOKEN="$(printf '%s' "$AUTH_JSON" | python -c "import sys, json; print(json.load(sys.stdin)['access_token'])")"
-CHARACTER_ID="$(printf '%s' "$AUTH_JSON" | python -c "import sys, json; print(json.load(sys.stdin)['character_id'])")"
-USER_AGENT="eve-auth-manager-readme-example/0.1"
-
-curl -H "Authorization: Bearer $ACCESS_TOKEN" \
-	-H "User-Agent: $USER_AGENT" \
-	"https://esi.evetech.net/characters/$CHARACTER_ID/attributes/?datasource=tranquility"
+uv run eve-auth characters example --credential-id <credential-uuid> --character-id <character-id>
+# or
+uv run eve-auth characters example --credential-name <credential-name> --character-id <character-id>
 ```
 
-```bash
-# Extract fields with jq.
-uv run eve-auth authorize --credential-id <credential-uuid> --character-id <character-id> \
-	| jq -r '"\(.access_token) \(.character_id)"' \
-	| {
-			read -r ACCESS_TOKEN CHARACTER_ID
-			USER_AGENT="eve-auth-manager-readme-example/0.1"
-			curl -H "Authorization: Bearer $ACCESS_TOKEN" \
-				-H "User-Agent: $USER_AGENT" \
-				"https://esi.evetech.net/characters/$CHARACTER_ID/attributes/?datasource=tranquility"
-		}
-```
+The credential must have been authorized with the scope required by ESI for
+character attributes, currently `esi-skills.read_skills.v1`. The command refreshes
+the access token when needed and prints the ESI JSON response to stdout. Use
+`--indent 2` to control JSON formatting.
 
-```bash
-# Save output to a file and read it later.
-uv run eve-auth authorize --credential-id <credential-uuid> --character-id <character-id> \
-	> /tmp/eve-auth-authorized.json
-
-ACCESS_TOKEN="$(jq -r '.access_token' /tmp/eve-auth-authorized.json)"
-CHARACTER_ID="$(jq -r '.character_id' /tmp/eve-auth-authorized.json)"
-USER_AGENT="eve-auth-manager-readme-example/0.1"
-
-curl -H "Authorization: Bearer $ACCESS_TOKEN" \
-	-H "User-Agent: $USER_AGENT" \
-	"https://esi.evetech.net/characters/$CHARACTER_ID/attributes/?datasource=tranquility"
-```
-
-### 9. Use the authorization payload in Python
-
-```python
-# A Python script that accepts piped AuthorizedDict JSON from stdin.
-import json
-import sys
-from urllib.request import Request, urlopen
-
-
-authorized = json.load(sys.stdin)
-access_token = authorized["access_token"]
-character_id = authorized["character_id"]
-user_agent = "eve-auth-manager-readme-example/0.1"
-
-request = Request(
-    url=(
-        f"https://esi.evetech.net/characters/{character_id}/attributes/"
-        "?datasource=tranquility"
-    ),
-    headers={"Authorization": f"Bearer {access_token}", "User-Agent": user_agent},
-)
-
-with urlopen(request) as response:
-    print(response.read().decode("utf-8"))
-```
-
-```bash
-# Example invocation for the Python script above.
-uv run eve-auth authorize --credential-id <credential-uuid> --character-id <character-id> \
-	| python ./esi_attributes_from_authorize.py
-```
-
-```python
-# A PEP 723 Python script that accepts piped AuthorizedDict JSON from stdin.
-# /// script
-# requires-python = ">=3.15"
-# dependencies = [
-#   "httpx2>=2.5.0",
-#   "typer>=0.26.8",
-# ]
-# ///
-
-import json
-import sys
-
-import typer
-from httpx2 import Client
-
-
-def main() -> None:
-    authorized = json.load(sys.stdin)
-    access_token = authorized["access_token"]
-    character_id = authorized["character_id"]
-    user_agent = "eve-auth-manager-readme-example/0.1"
-    url = (
-        f"https://esi.evetech.net/characters/{character_id}/attributes/"
-        "?datasource=tranquility"
-    )
-    headers = {"Authorization": f"Bearer {access_token}", "User-Agent": user_agent}
-    with Client(headers=headers) as client:
-        response = client.get(url)
-        response.raise_for_status()
-
-    typer.echo(response.text)
-
-
-if __name__ == "__main__":
-    typer.run(main)
-```
-
-```bash
-# Example invocation for the PEP 723 script above.
-uv run eve-auth authorize --credential-id <credential-uuid> --character-id <character-id> \
-	| uv run ./esi_attributes_from_authorize.py
-```
-
-### 10. Display character authorizations
+### 9. List character authorizations
 
 ```bash
 uv run eve-auth characters list --credential-id <credential-uuid>
@@ -408,7 +297,7 @@ For one character:
 uv run eve-auth characters list --credential-id <credential-uuid> --character-id <character-id>
 ```
 
-### 11. Refresh character tokens
+### 10. Refresh character tokens
 
 Refresh all for a credential:
 
@@ -428,7 +317,7 @@ Token refresh and decode failures are reported on stderr without exception
 details. When refreshing all characters, a failure may occur after some tokens
 have already been refreshed.
 
-### 12. Revoke character authorizations
+### 11. Revoke character authorizations
 
 Revoke all authorized characters for a credential:
 
@@ -450,7 +339,7 @@ Revocation failures are reported without exception details. The failed request
 may have revoked a token remotely; when multiple characters are targeted, some
 may already have been revoked and removed locally.
 
-### 13. Look up EVE entity IDs
+### 12. Look up EVE entity IDs
 
 ```bash
 uv run eve-auth util name-lookup --name Tritanium --name "Jane Capsuleer"
@@ -472,7 +361,7 @@ entities = lookup_names(["Tritanium", "Jane Capsuleer"])
 print(entities)
 ```
 
-### 14. Maintain the auth database
+### 13. Maintain the auth database
 
 Check SQLite structural integrity:
 
@@ -505,7 +394,7 @@ print(check_database(database))  # ["ok"] when SQLite reports no integrity error
 vacuum_database(database)
 ```
 
-### 15. Reset the auth database
+### 14. Reset the auth database
 
 Reset permanently deletes all locally stored credentials and character
 authorizations, then recreates the database. Close other database connections
@@ -655,7 +544,7 @@ uv run pytest
 Run coverage for the package:
 
 ```bash
-uv run pytest tests/eve_auth_manager --cov=src/eve_auth_manager --cov-report=term-missing
+uv run pytest tests/pfmsoft/eve_auth_manager --cov=src/pfmsoft/eve_auth_manager --cov-report=term-missing
 ```
 
 Check formatting and linting:
@@ -670,11 +559,6 @@ Format Python files:
 ```bash
 uv run ruff format
 ```
-
-## Testing
-
-The automated test suite currently covers the full `src/eve_auth_manager`
-package with complete statement and branch coverage.
 
 ## License
 

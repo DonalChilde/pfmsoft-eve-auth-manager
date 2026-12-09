@@ -270,6 +270,54 @@ def test_get_authorization_payload_requires_credential_selector(
     manager.refresh_character.assert_not_called()
 
 
+def test_get_character_attributes_fetches_authorized_esi_endpoint(
+    tmp_path: Path, authorization_setup: tuple[MagicMock, MagicMock, MagicMock]
+) -> None:
+    """The service refreshes the token and calls the character attributes endpoint."""
+    manager, _, _ = authorization_setup
+    character = AuthorizedCharacter(
+        credential_id=CREDENTIAL_ID,
+        character_id=42,
+        character_name="Jane Capsuleer",
+        expires_at=4_600,
+        oauth_token=OauthToken(
+            token_data={
+                "access_token": "access-token",
+                "refresh_token": "refresh-token",
+                "expires_in": 1200,
+                "token_type": "Bearer",
+            }
+        ),
+    )
+    manager.refresh_character.return_value = character
+    response = MagicMock()
+    response.json.return_value = {
+        "intelligence": 20,
+        "memory": 21,
+        "charisma": 22,
+        "perception": 23,
+        "willpower": 24,
+    }
+    manager.session.get.return_value = response
+
+    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+        attributes = service.get_character_attributes(
+            credential_id=CREDENTIAL_ID, character_id=42
+        )
+
+    assert attributes["intelligence"] == 20
+    manager.refresh_character.assert_called_once_with(
+        credential_id=CREDENTIAL_ID, character_id=42, min_seconds=300
+    )
+    manager.session.get.assert_called_once()
+    call = manager.session.get.call_args
+    assert call.args[0] == (
+        "https://esi.evetech.net/characters/42/attributes/?datasource=tranquility"
+    )
+    assert call.kwargs["headers"]["Authorization"] == "Bearer access-token"
+    assert "User-Agent" in call.kwargs["headers"]
+
+
 def test_add_credential_returns_identity(
     tmp_path: Path, authorization_setup: tuple[MagicMock, MagicMock, MagicMock]
 ) -> None:

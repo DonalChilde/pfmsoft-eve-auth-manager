@@ -59,6 +59,8 @@ reports expected authorization and storage failures without exposing details.
   database.
 - Expose the service, settings, managers, domain types and exceptions, lookup,
   and maintenance operations from the `pfmsoft.eve_auth_manager` namespace.
+- Add `eve-auth characters example` to refresh an authorized character and fetch
+  its ESI character attributes JSON.
 
 ### Changed
 
@@ -124,6 +126,8 @@ reports expected authorization and storage failures without exposing details.
   the database may have already been deleted or partially recreated.
 - Report `credentials add` SQLite and database setup failures on stderr without
   exception details.
+- Identify OAuth, JWKS, and ESI network requests with the application
+  `USER_AGENT` value.
 - Report ESI request and invalid-response errors from `util name-lookup` on
   stderr, even in quiet mode, without writing results.
 

@@ -118,6 +118,7 @@ def test_list_replaces_display_command(
         ["authorize"],
         ["credentials", "list"],
         ["characters", "add"],
+        ["characters", "example", "--character-id", "42"],
         ["characters", "list"],
         ["characters", "refresh"],
         ["characters", "revoke"],
