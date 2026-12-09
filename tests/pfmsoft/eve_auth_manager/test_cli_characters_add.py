@@ -70,7 +70,10 @@ def test_add_exits_cleanly_when_character_is_already_authorized(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(
                 credential_id=credential_id,
@@ -121,9 +124,15 @@ def test_add_completes_successful_authorization_flow(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
-            calls["get_credential"] = {"credential_id": credential_id, "credential_name": credential_name}
+            calls["get_credential"] = {
+                "credential_id": credential_id,
+                "credential_name": credential_name,
+            }
             return SimpleNamespace(
                 credential_id=credential_id,
                 clientId="client-id",
@@ -138,7 +147,10 @@ def test_add_completes_successful_authorization_flow(
         def add_character(
             self, *, credential_id: UUID, character: AuthorizedCharacter
         ) -> None:
-            calls["add_character"] = {"credential_id": credential_id, "character": character}
+            calls["add_character"] = {
+                "credential_id": credential_id,
+                "character": character,
+            }
 
     request_params = SimpleNamespace(
         redirect_url="https://login.eveonline.com/authorize?foo=bar",
@@ -200,7 +212,10 @@ def test_add_completes_successful_authorization_flow(
         quiet=True,
     )  # type: ignore[arg-type]
 
-    assert calls["get_credential"] == {"credential_id": credential_id, "credential_name": None}
+    assert calls["get_credential"] == {
+        "credential_id": credential_id,
+        "credential_name": None,
+    }
     assert calls["get_all_character_ids"] == credential_id
     assert calls["request_params_kwargs"] == {
         "client_id": "client-id",
@@ -256,7 +271,10 @@ def test_add_exits_when_authorization_code_is_not_received(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(
                 credential_id=credential_id,
@@ -318,7 +336,10 @@ def test_add_exits_when_validated_character_does_not_match_request(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(
                 credential_id=credential_id,
@@ -349,7 +370,9 @@ def test_add_exits_when_validated_character_does_not_match_request(
             "token_type": "Bearer",
         }
     )
-    mismatched_character = _make_character(credential_id=credential_id, character_id=999)
+    mismatched_character = _make_character(
+        credential_id=credential_id, character_id=999
+    )
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
@@ -446,7 +469,10 @@ def test_add_browser_auto_open_reports_result(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(
                 credential_id=credential_id,
@@ -538,9 +564,15 @@ def test_add_resolves_credentials_by_name(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
-            calls["get_credential"] = {"credential_id": credential_id, "credential_name": credential_name}
+            calls["get_credential"] = {
+                "credential_id": credential_id,
+                "credential_name": credential_name,
+            }
             return SimpleNamespace(
                 credential_id=resolved_cred_id,
                 clientId="client-id",
@@ -555,7 +587,10 @@ def test_add_resolves_credentials_by_name(
         def add_character(
             self, *, credential_id: UUID, character: AuthorizedCharacter
         ) -> None:
-            calls["add_character"] = {"credential_id": credential_id, "character": character}
+            calls["add_character"] = {
+                "credential_id": credential_id,
+                "character": character,
+            }
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(

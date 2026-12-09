@@ -159,7 +159,10 @@ def test_display_exits_cleanly_when_no_characters_found(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(credential_id=credential_id or resolved_cred_id)
 
@@ -193,7 +196,10 @@ def test_display_prints_plain_detailed_markdown_to_stdout(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(credential_id=credential_id)
 
@@ -240,7 +246,10 @@ def test_display_writes_summary_markdown_to_file(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(credential_id=credential_id or resolved_cred_id)
 
@@ -297,7 +306,10 @@ def test_display_prints_rich_markdown_to_stdout(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(credential_id=credential_id or resolved_cred_id)
 

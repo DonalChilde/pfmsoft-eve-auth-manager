@@ -232,6 +232,9 @@ uv run eve-auth authorize --credential-name <credential-name> --character-id <ch
 `--min-seconds 1200` requests refresh behavior for the maximum supported token
 lifetime window before a refresh is skipped.
 
+If the credential or character is not found, `authorize` reports the error on
+stderr and exits with status 1, including in quiet mode.
+
 Example output:
 
 ```json
@@ -572,7 +575,9 @@ For character management, resolve a credential and use the service methods:
 ```python
 with EveAuthManager(get_settings().authorization_database_path) as manager:
     credential = manager.get_credential(credential_name="my-app")
-    identities = manager.list_character_identities(credential_id=credential.credential_id)
+    identities = manager.list_character_identities(
+        credential_id=credential.credential_id
+    )
     character = manager.get_character(
         credential_id=credential.credential_id, character_id=123456789
     )

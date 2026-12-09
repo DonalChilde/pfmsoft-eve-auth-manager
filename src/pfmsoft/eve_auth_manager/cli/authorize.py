@@ -17,6 +17,10 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     validate_output_path,
 )
 from pfmsoft.eve_auth_manager.models import AuthorizedDictRoot
+from pfmsoft.eve_auth_manager.protocols import (
+    CharacterNotFoundError,
+    CredentialNotFoundError,
+)
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 
 app = typer.Typer(no_args_is_help=True)
@@ -193,13 +197,17 @@ def authorize(
     )
     output_path = validate_output_path(file_out, overwrite=overwrite)
     settings = get_auth_manager_settings_from_context(ctx)
-    with EveAuthManager(settings.authorization_database_path) as auth_manager:
-        authorized_dict = auth_manager.get_authorization_payload(
-            credential_id=arguments.get("credential_id"),
-            credential_name=arguments.get("credential_name"),
-            character_id=arguments["character_id"],
-            min_seconds=arguments["min_seconds"],
-        )
+    try:
+        with EveAuthManager(settings.authorization_database_path) as auth_manager:
+            authorized_dict = auth_manager.get_authorization_payload(
+                credential_id=arguments.get("credential_id"),
+                credential_name=arguments.get("credential_name"),
+                character_id=arguments["character_id"],
+                min_seconds=arguments["min_seconds"],
+            )
+    except (CredentialNotFoundError, CharacterNotFoundError) as exc:
+        typer.echo(f"Authorization failed: {exc}", err=True)
+        raise typer.Exit(1) from exc
     authorized_root = AuthorizedDictRoot.model_validate(authorized_dict)
     if output_path is None:
         print(authorized_root.model_dump_json(indent=indent))

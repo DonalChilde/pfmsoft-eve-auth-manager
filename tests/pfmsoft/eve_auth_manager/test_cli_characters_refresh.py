@@ -66,9 +66,15 @@ def test_refresh_single_character_delegates_to_refresh_character(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
-            calls["get_credential"] = {"credential_id": credential_id, "credential_name": credential_name}
+            calls["get_credential"] = {
+                "credential_id": credential_id,
+                "credential_name": credential_name,
+            }
             return SimpleNamespace(credential_id=credential_id)
 
         def refresh_character(
@@ -83,7 +89,9 @@ def test_refresh_single_character_delegates_to_refresh_character(
                 "character_id": character_id,
                 "min_seconds": min_seconds,
             }
-            return _make_character(credential_id=credential_id, character_id=character_id)
+            return _make_character(
+                credential_id=credential_id, character_id=character_id
+            )
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
@@ -95,7 +103,10 @@ def test_refresh_single_character_delegates_to_refresh_character(
         quiet=True,
     )  # type: ignore[arg-type]
 
-    assert calls["get_credential"] == {"credential_id": credential_id, "credential_name": None}
+    assert calls["get_credential"] == {
+        "credential_id": credential_id,
+        "credential_name": None,
+    }
     assert calls["refresh_character"] == {
         "credential_id": credential_id,
         "character_id": 55,
@@ -120,9 +131,15 @@ def test_refresh_all_characters_exits_cleanly_when_none_found(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
-            calls["get_credential"] = {"credential_id": credential_id, "credential_name": credential_name}
+            calls["get_credential"] = {
+                "credential_id": credential_id,
+                "credential_name": credential_name,
+            }
             return SimpleNamespace(credential_id=credential_id or resolved_cred_id)
 
         def refresh_characters(
@@ -161,6 +178,7 @@ def test_refresh_all_characters_prints_updated_entries(
     """Refresh should print a heading and refreshed characters when updates exist."""
     ctx = _make_context(tmp_path)
     resolved_cred_id = UUID("66666666-6666-6666-6666-666666666666")
+
     class FakeManager:
         def __enter__(self) -> "FakeManager":
             return self
@@ -169,7 +187,10 @@ def test_refresh_all_characters_prints_updated_entries(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(credential_id=credential_id or resolved_cred_id)
 

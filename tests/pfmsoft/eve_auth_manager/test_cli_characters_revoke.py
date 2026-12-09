@@ -56,7 +56,10 @@ def test_revoke_keeps_manager_open_until_revocation(
             self.active = False
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(credential_id=credential_id)
 
@@ -92,7 +95,10 @@ def test_revoke_rejects_unknown_character_id(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(credential_id=credential_id)
 
@@ -103,7 +109,9 @@ def test_revoke_rejects_unknown_character_id(
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     with pytest.raises(typer.Exit) as exc_info:
-        revoke(ctx, credential_id=credential_id, character_id=[99], quiet=True, force=True)  # type: ignore[arg-type]
+        revoke(
+            ctx, credential_id=credential_id, character_id=[99], quiet=True, force=True
+        )  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 1
     assert "Character ID 99 is not authorized" in capsys.readouterr().err
@@ -174,9 +182,15 @@ def test_revoke_specific_characters_delegates_to_manager(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
-            calls["get_credential"] = {"credential_id": credential_id, "credential_name": credential_name}
+            calls["get_credential"] = {
+                "credential_id": credential_id,
+                "credential_name": credential_name,
+            }
             return SimpleNamespace(credential_id=credential_id or resolved_cred_id)
 
         def get_all_character_ids(self, credential_id: UUID) -> dict[int, str]:
@@ -226,7 +240,10 @@ def test_revoke_exits_cleanly_when_confirmation_is_declined(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(credential_id=credential_id)
 
@@ -264,7 +281,10 @@ def test_revoke_exits_cleanly_when_manager_returns_no_revocations(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(credential_id=credential_id)
 
@@ -282,7 +302,9 @@ def test_revoke_exits_cleanly_when_manager_returns_no_revocations(
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     with pytest.raises(typer.Exit) as exc_info:
-        revoke(ctx, credential_id=credential_id, character_id=[7], quiet=True, force=True)  # type: ignore[arg-type]
+        revoke(
+            ctx, credential_id=credential_id, character_id=[7], quiet=True, force=True
+        )  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 0
 
@@ -305,7 +327,10 @@ def test_revoke_all_prompts_then_prints_revoked_characters(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(credential_id=credential_id)
 
@@ -354,7 +379,10 @@ def test_revoke_selected_characters_prompts_with_selected_names(
             return None
 
         def get_credential(
-            self, *, credential_id: UUID | None = None, credential_name: str | None = None
+            self,
+            *,
+            credential_id: UUID | None = None,
+            credential_name: str | None = None,
         ) -> object:
             return SimpleNamespace(credential_id=credential_id)
 

@@ -17,6 +17,10 @@ import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli.authorize import authorize
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
+from pfmsoft.eve_auth_manager.protocols import (
+    CharacterNotFoundError,
+    CredentialNotFoundError,
+)
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
@@ -108,6 +112,90 @@ def test_authorize_does_not_refresh_when_output_exists(
 
 
 @pytest.mark.parametrize(
+    "error",
+    [
+        CredentialNotFoundError(credential_name="missing-app"),
+        CharacterNotFoundError(
+            credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+            character_id=42,
+        ),
+    ],
+)
+@pytest.mark.parametrize("quiet", [False, True])
+@pytest.mark.parametrize("to_file", [False, True])
+def test_authorize_reports_missing_entities_without_writing_output(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    error: Exception,
+    quiet: bool,
+    to_file: bool,
+) -> None:
+    """Expected lookup failures remain visible and never produce a payload."""
+    fake_service = MagicMock(spec=EveAuthManager)
+    fake_service.__enter__.return_value = fake_service
+    fake_service.get_authorization_payload.side_effect = error
+    monkeypatch.setattr(
+        authorize_module, "EveAuthManager", MagicMock(return_value=fake_service)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    output = tmp_path / "authorized.json"
+    output.write_text("unchanged", encoding="utf-8")
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "authorize",
+        "--credential-name",
+        "missing-app",
+        "--character-id",
+        "42",
+    ]
+    if to_file:
+        args.extend(["--to", str(output), "--overwrite"])
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args, terminal_width=200)
+
+    assert result.exit_code == 1, result.output
+    assert str(error) in result.stderr
+    assert result.stdout == ""
+    assert output.read_text(encoding="utf-8") == "unchanged"
+    fake_service.__exit__.assert_called_once()
+
+
+def test_authorize_does_not_convert_unexpected_errors(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Unexpected failures remain distinguishable from expected lookup errors."""
+    fake_service = MagicMock(spec=EveAuthManager)
+    fake_service.__enter__.return_value = fake_service
+    error = RuntimeError("unexpected failure")
+    fake_service.get_authorization_payload.side_effect = error
+    monkeypatch.setattr(
+        authorize_module, "EveAuthManager", MagicMock(return_value=fake_service)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "authorize",
+            "--credential-name",
+            "main",
+            "--character-id",
+            "42",
+            "--quiet",
+        ],
+    )
+
+    assert result.exception is error
+    assert result.exit_code != 0
+    assert result.stdout == ""
+    fake_service.__exit__.assert_called_once()
+
+
+@pytest.mark.parametrize(
     ("cli_options", "expected_name", "expected_character", "expected_seconds"),
     [
         ({}, "json-credential", 42, 120),
@@ -143,14 +231,18 @@ def test_authorize_combines_json_with_explicit_cli_options(
             self, *, credential_id: UUID | None, credential_name: str | None
         ) -> object:
             calls["name"] = credential_name
-            return SimpleNamespace(credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
+            return SimpleNamespace(
+                credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+            )
 
         def refresh_character(
             self, *, credential_id: UUID, character_id: int, min_seconds: int
         ) -> AuthorizedCharacter:
             calls["character"] = character_id
             calls["seconds"] = min_seconds
-            return _make_character(credential_id=credential_id, character_id=character_id)
+            return _make_character(
+                credential_id=credential_id, character_id=character_id
+            )
 
     path = tmp_path / "input.json"
     path.write_text(
@@ -191,13 +283,17 @@ def test_authorize_cli_uses_json_fields_and_default_lifetime(
             self, *, credential_id: UUID | None, credential_name: str | None
         ) -> object:
             calls["name"] = credential_name
-            return SimpleNamespace(credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
+            return SimpleNamespace(
+                credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+            )
 
         def refresh_character(
             self, *, credential_id: UUID, character_id: int, min_seconds: int
         ) -> AuthorizedCharacter:
             calls["seconds"] = min_seconds
-            return _make_character(credential_id=credential_id, character_id=character_id)
+            return _make_character(
+                credential_id=credential_id, character_id=character_id
+            )
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
@@ -492,7 +588,10 @@ def test_authorize_prints_authorized_json_to_stdout(
         def get_credential(
             self, *, credential_id: UUID | None, credential_name: str | None
         ) -> object:
-            calls["get_credential"] = {"credential_id": credential_id, "credential_name": credential_name}
+            calls["get_credential"] = {
+                "credential_id": credential_id,
+                "credential_name": credential_name,
+            }
             return SimpleNamespace(credential_id=resolved_cred_id)
 
         def refresh_character(
@@ -507,7 +606,9 @@ def test_authorize_prints_authorized_json_to_stdout(
                 "character_id": character_id,
                 "min_seconds": min_seconds,
             }
-            return _make_character(credential_id=credential_id, character_id=character_id)
+            return _make_character(
+                credential_id=credential_id, character_id=character_id
+            )
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
@@ -559,7 +660,10 @@ def test_authorize_reads_json_from_stdin_when_requested(
         def get_credential(
             self, *, credential_id: UUID | None, credential_name: str | None
         ) -> object:
-            calls["get_credential"] = {"credential_id": credential_id, "credential_name": credential_name}
+            calls["get_credential"] = {
+                "credential_id": credential_id,
+                "credential_name": credential_name,
+            }
             return SimpleNamespace(credential_id=credential_id)
 
         def refresh_character(
@@ -574,7 +678,9 @@ def test_authorize_reads_json_from_stdin_when_requested(
                 "character_id": character_id,
                 "min_seconds": min_seconds,
             }
-            return _make_character(credential_id=credential_id, character_id=character_id)
+            return _make_character(
+                credential_id=credential_id, character_id=character_id
+            )
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
@@ -633,7 +739,10 @@ def test_authorize_writes_authorized_json_to_file(
         def get_credential(
             self, *, credential_id: UUID | None, credential_name: str | None
         ) -> object:
-            calls["get_credential"] = {"credential_id": credential_id, "credential_name": credential_name}
+            calls["get_credential"] = {
+                "credential_id": credential_id,
+                "credential_name": credential_name,
+            }
             return SimpleNamespace(credential_id=credential_id)
 
         def refresh_character(
@@ -648,7 +757,9 @@ def test_authorize_writes_authorized_json_to_file(
                 "character_id": character_id,
                 "min_seconds": min_seconds,
             }
-            return _make_character(credential_id=credential_id, character_id=character_id)
+            return _make_character(
+                credential_id=credential_id, character_id=character_id
+            )
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
@@ -720,7 +831,9 @@ def test_authorize_reports_saved_output_path_when_not_quiet(
             character_id: int,
             min_seconds: int,
         ) -> AuthorizedCharacter:
-            return _make_character(credential_id=credential_id, character_id=character_id)
+            return _make_character(
+                credential_id=credential_id, character_id=character_id
+            )
 
     monkeypatch.setattr(authorize_module, "Console", FakeConsole)
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
