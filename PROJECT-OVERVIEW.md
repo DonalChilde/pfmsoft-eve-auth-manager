@@ -56,7 +56,7 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 - `src/pfmsoft/eve_auth_manager/cli/`: Typer command implementation.
   `authorize` emits JSON and reports token refresh/decode failures;
   `credentials` manages ESI app credentials;
-  `characters` authorizes, displays, refreshes, and revokes characters,
+  `characters` authorizes, lists, refreshes, and revokes characters,
   reporting token request, refresh, decode, and revocation failures and possible
   partial refreshes or revocations;
   `util` provides entity name lookup and maintenance commands.

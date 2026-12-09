@@ -23,7 +23,7 @@ usability improvements are still ongoing.
 
 ## Requirements
 
-- Python 3.14 or newer
+- Python 3.15 or newer
 - uv
 
 ## Installation
@@ -33,8 +33,8 @@ usability improvements are still ongoing.
 Clone the repository and install the project plus development dependencies:
 
 ```bash
-git clone https://github.com/DonalChilde/Eve-Auth-Manager.git
-cd Eve-Auth-Manager
+git clone https://github.com/DonalChilde/pfmsoft-eve-auth-manager.git
+cd pfmsoft-eve-auth-manager
 uv sync
 ```
 
@@ -49,8 +49,8 @@ uv run eve-auth --help
 Install the project into your current Python environment:
 
 ```bash
-git clone https://github.com/DonalChilde/Eve-Auth-Manager.git
-cd Eve-Auth-Manager
+git clone https://github.com/DonalChilde/pfmsoft-eve-auth-manager.git
+cd pfmsoft-eve-auth-manager
 python -m pip install .
 ```
 
@@ -95,8 +95,8 @@ Top-level commands:
 
 - `authorize`: Refresh a selected character if needed and emit an
   `AuthorizedDict` JSON payload.
-- `credentials`: Add, display, and remove stored ESI application credentials.
-- `characters`: Add, display, refresh, and revoke character authorizations.
+- `credentials`: Add, list, and remove stored ESI application credentials.
+- `characters`: Add, list, refresh, and revoke character authorizations.
 - `util`: Look up entity names and perform maintenance such as database reset.
 - `version`: Show the installed CLI version and project URL.
 
@@ -174,8 +174,8 @@ uv run eve-auth version
 Example output:
 
 ```text
-esi-auth-manager version 0.4.0
-Project URL: https://github.com/DonalChilde/Eve-Auth-Manager
+pfmsoft-eve-auth-manager version 0.4.6
+Project URL: https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 ```
 
 ### 4. Add ESI app credentials
@@ -355,7 +355,7 @@ uv run eve-auth authorize --credential-id <credential-uuid> --character-id <char
 ```python
 # A PEP 723 Python script that accepts piped AuthorizedDict JSON from stdin.
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = [
 #   "httpx2>=2.5.0",
 #   "typer>=0.26.8",
