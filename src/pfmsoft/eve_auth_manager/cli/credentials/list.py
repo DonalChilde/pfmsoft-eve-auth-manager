@@ -1,4 +1,4 @@
-"""CLI command for displaying stored credentials in summary or detailed form."""
+"""CLI command for listing stored credentials in summary or detailed form."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -22,9 +22,7 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
 from pfmsoft.eve_auth_manager.models import AuthCredential
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 
-app = typer.Typer(
-    no_args_is_help=True, help="Display the currently stored credentials."
-)
+app = typer.Typer(no_args_is_help=True, help="List the currently stored credentials.")
 
 
 @dataclass(slots=True, kw_only=True)
@@ -35,7 +33,7 @@ class CredentialDetails:
     authorized_character_count: int
 
 
-def detailed_display(credential_details: CredentialDetails) -> str:
+def detailed_list(credential_details: CredentialDetails) -> str:
     """Return a markdown report for one credential with full field details."""
     table = MarkdownTable(headers=["Field", "Value"])
     credentials = credential_details.auth_credentials
@@ -57,7 +55,7 @@ def detailed_display(credential_details: CredentialDetails) -> str:
     return mdformat_text(report_string, extensions=["tables"])
 
 
-def display_credentials_summary(
+def list_credentials_summary(
     credential_details: Iterable[CredentialDetails],
 ) -> str:
     """Return a markdown summary table for multiple stored credentials."""
@@ -80,24 +78,24 @@ def display_credentials_summary(
 
 
 @app.command(name="list")
-def display(
+def list_credentials(
     ctx: typer.Context,
     credential_id: Annotated[
         UUID | None,
         typer.Option(
             "--credential-id",
-            help="ID of the credentials to display. If provided, display detailed "
-            "information for the specified credentials. If neither --credential-id nor --credential-name "
-            "is provided, a summary of all credentials will be displayed.",
+            help="ID of the credential to list. If provided, list detailed "
+            "information for the specified credential. If neither --credential-id nor --credential-name "
+            "is provided, a summary of all credentials will be listed.",
         ),
     ] = None,
     credential_name: Annotated[
         str | None,
         typer.Option(
             "--credential-name",
-            help="Name of the credentials to display. If provided, display detailed "
-            "information for the specified credentials. If neither --credential-id nor --credential-name "
-            "is provided, a summary of all credentials will be displayed.",
+            help="Name of the credential to list. If provided, list detailed "
+            "information for the specified credential. If neither --credential-id nor --credential-name "
+            "is provided, a summary of all credentials will be listed.",
         ),
     ] = None,
     file_path: Annotated[
@@ -160,9 +158,9 @@ def display(
         if not credentials:
             messenger.print("[yellow]No credentials found in the database.[/yellow]")
             raise typer.Exit(0)
-        output = display_credentials_summary(credentials)
+        output = list_credentials_summary(credentials)
     else:
-        output = detailed_display(credentials)
+        output = detailed_list(credentials)
     if file_path is None:
         if plain:
             print(output)
@@ -181,7 +179,7 @@ def display(
 def _get_credentials_details(
     db_path: Path, credential_id: UUID | None, credential_name: str | None
 ) -> CredentialDetails | list[CredentialDetails]:
-    """Fetch credential display details for one credential or all credentials.
+    """Fetch credential list details for one credential or all credentials.
 
     If credential_id is provided, it is used for lookup. Otherwise credential_name is used
     when provided. If neither selector is provided, details for all credentials

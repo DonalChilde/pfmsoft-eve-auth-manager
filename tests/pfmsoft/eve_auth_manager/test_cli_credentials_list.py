@@ -1,4 +1,4 @@
-"""Tests for credential display markdown generation."""
+"""Tests for list credential markdown generation."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -7,14 +7,14 @@ from uuid import UUID
 import pytest
 import typer
 
-import pfmsoft.eve_auth_manager.cli.credentials.display as display_module
+import pfmsoft.eve_auth_manager.cli.credentials.list as list_module
 import pfmsoft.eve_auth_manager.service as service_module
-from pfmsoft.eve_auth_manager.cli.credentials.display import (
+from pfmsoft.eve_auth_manager.cli.credentials.list import (
     CredentialDetails,
     _get_credentials_details,
-    detailed_display,
-    display,
-    display_credentials_summary,
+    detailed_list,
+    list_credentials,
+    list_credentials_summary,
 )
 from pfmsoft.eve_auth_manager.models import AuthCredential
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
@@ -46,7 +46,7 @@ def _make_credential(
     )
 
 
-def test_detailed_display_includes_all_auth_credential_fields() -> None:
+def test_detailed_list_includes_all_auth_credential_fields() -> None:
     """Detailed display should include each credential field and the auth count."""
     credentials = AuthCredential(
         credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
@@ -62,7 +62,7 @@ def test_detailed_display_includes_all_auth_credential_fields() -> None:
         ],
     )
 
-    output = detailed_display(
+    output = detailed_list(
         CredentialDetails(
             auth_credentials=credentials,
             authorized_character_count=2,
@@ -117,7 +117,7 @@ def test_credentials_summary_lists_requested_columns() -> None:
         authorized_character_count=5,
     )
 
-    output = display_credentials_summary([first, second])
+    output = list_credentials_summary([first, second])
 
     assert "# Credentials Summary" in output
     assert "credential_id" in output
@@ -134,22 +134,22 @@ def test_credentials_summary_lists_requested_columns() -> None:
     assert "5" in output
 
 
-def test_display_exits_cleanly_when_no_credentials(
+def test_list_exits_cleanly_when_no_credentials(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Display should exit successfully when no credentials are stored."""
     ctx = _make_context(tmp_path)
 
-    monkeypatch.setattr(display_module, "_get_credentials_details", lambda *args: [])
+    monkeypatch.setattr(list_module, "_get_credentials_details", lambda *args: [])
 
     with pytest.raises(typer.Exit) as exc_info:
-        display(ctx, quiet=True)  # type: ignore[arg-type]
+        list_credentials(ctx, quiet=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 0
 
 
-def test_display_prints_plain_summary_to_stdout(
+def test_list_prints_plain_summary_to_stdout(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -167,22 +167,20 @@ def test_display_prints_plain_summary_to_stdout(
         )
     ]
 
+    monkeypatch.setattr(list_module, "_get_credentials_details", lambda *args: details)
     monkeypatch.setattr(
-        display_module, "_get_credentials_details", lambda *args: details
-    )
-    monkeypatch.setattr(
-        display_module,
-        "display_credentials_summary",
+        list_module,
+        "list_credentials_summary",
         lambda credential_details: "# Summary\n\nbody",
     )
 
-    display(ctx, plain=True, quiet=True)  # type: ignore[arg-type]
+    list_credentials(ctx, plain=True, quiet=True)  # type: ignore[arg-type]
 
     assert capsys.readouterr().out == "# Summary\n\nbody\n"
 
 
 @pytest.mark.parametrize("quiet", [False, True])
-def test_display_writes_detailed_output_to_file(
+def test_list_writes_detailed_output_to_file(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -200,16 +198,14 @@ def test_display_writes_detailed_output_to_file(
     )
     output_path = tmp_path / "credentials.md"
 
+    monkeypatch.setattr(list_module, "_get_credentials_details", lambda *args: detail)
     monkeypatch.setattr(
-        display_module, "_get_credentials_details", lambda *args: detail
-    )
-    monkeypatch.setattr(
-        display_module,
-        "detailed_display",
+        list_module,
+        "detailed_list",
         lambda credential_details: "# Detail\n\ncontent",
     )
 
-    display(  # type: ignore[arg-type]
+    list_credentials(  # type: ignore[arg-type]
         ctx,
         file_path=output_path,
         overwrite=True,
@@ -351,7 +347,7 @@ def test_get_credentials_details_returns_summary_for_all_credentials(
     ]
 
 
-def test_display_prints_rich_markdown_to_stdout(
+def test_list_prints_rich_markdown_to_stdout(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -375,18 +371,16 @@ def test_display_prints_rich_markdown_to_stdout(
         def print(self, message: object) -> None:
             printed.append(message)
 
-    monkeypatch.setattr(display_module, "Console", FakeConsole)
-    monkeypatch.setattr(display_module, "Markdown", lambda text: ("markdown", text))
+    monkeypatch.setattr(list_module, "Console", FakeConsole)
+    monkeypatch.setattr(list_module, "Markdown", lambda text: ("markdown", text))
+    monkeypatch.setattr(list_module, "_get_credentials_details", lambda *args: details)
     monkeypatch.setattr(
-        display_module, "_get_credentials_details", lambda *args: details
-    )
-    monkeypatch.setattr(
-        display_module,
-        "detailed_display",
+        list_module,
+        "detailed_list",
         lambda credential_details: "# Detail\n\ncontent",
     )
 
-    display(ctx, plain=False, quiet=False)  # type: ignore[arg-type]
+    list_credentials(ctx, plain=False, quiet=False)  # type: ignore[arg-type]
 
     assert console_kwargs == [{"stderr": True}, {}]
     assert printed == [("markdown", "# Detail\n\ncontent")]

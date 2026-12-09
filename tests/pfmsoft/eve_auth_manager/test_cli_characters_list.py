@@ -1,4 +1,4 @@
-"""Tests for character display markdown generation."""
+"""Tests for list character markdown generation."""
 
 import re
 from pathlib import Path
@@ -8,12 +8,12 @@ from uuid import UUID
 import pytest
 import typer
 
-import pfmsoft.eve_auth_manager.cli.characters.display as display_module
+import pfmsoft.eve_auth_manager.cli.characters.list as list_module
 import pfmsoft.eve_auth_manager.service as service_module
-from pfmsoft.eve_auth_manager.cli.characters.display import (
-    detailed_display,
-    display,
-    display_characters_summary,
+from pfmsoft.eve_auth_manager.cli.characters.list import (
+    detailed_list,
+    list_characters,
+    list_characters_summary,
 )
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
@@ -47,7 +47,7 @@ def _make_character(*, credential_id: UUID, character_id: int) -> AuthorizedChar
     )
 
 
-def test_detailed_display_includes_all_character_fields() -> None:
+def test_detailed_list_includes_all_character_fields() -> None:
     """Detailed display should include stored and computed character data."""
     character = AuthorizedCharacter(
         character_id=42,
@@ -64,7 +64,7 @@ def test_detailed_display_includes_all_character_fields() -> None:
         ),
     )
 
-    output = detailed_display(character)
+    output = detailed_list(character)
 
     assert "# Character Details" in output
     assert "character_id" in output
@@ -112,7 +112,7 @@ def test_character_summary_lists_requested_columns() -> None:
         ),
     )
 
-    output = display_characters_summary([first, second])
+    output = list_characters_summary([first, second])
 
     assert "# Characters Summary" in output
     assert "character_id" in output
@@ -135,15 +135,15 @@ def test_character_summary_lists_requested_columns() -> None:
     )
 
 
-def test_display_requires_credential_selector(tmp_path: Path) -> None:
+def test_list_requires_credential_selector(tmp_path: Path) -> None:
     """Display should require either a credential ID or credential name."""
     ctx = _make_context(tmp_path)
 
     with pytest.raises(typer.BadParameter, match="Either --credential-id"):
-        display(ctx, quiet=True)  # type: ignore[arg-type]
+        list_characters(ctx, quiet=True)  # type: ignore[arg-type]
 
 
-def test_display_exits_cleanly_when_no_characters_found(
+def test_list_exits_cleanly_when_no_characters_found(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -173,12 +173,12 @@ def test_display_exits_cleanly_when_no_characters_found(
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     with pytest.raises(typer.Exit) as exc_info:
-        display(ctx, credential_name="main", quiet=True)  # type: ignore[arg-type]
+        list_characters(ctx, credential_name="main", quiet=True)  # type: ignore[arg-type]
 
     assert exc_info.value.exit_code == 0
 
 
-def test_display_prints_plain_detailed_markdown_to_stdout(
+def test_list_prints_plain_detailed_markdown_to_stdout(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -212,18 +212,20 @@ def test_display_prints_plain_detailed_markdown_to_stdout(
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
-        display_module,
-        "detailed_display",
+        list_module,
+        "detailed_list",
         lambda requested_character: "# Character Detail\n\nbody",
     )
 
-    display(ctx, credential_id=credential_id, character_id=42, plain=True, quiet=True)  # type: ignore[arg-type]
+    list_characters(
+        ctx, credential_id=credential_id, character_id=42, plain=True, quiet=True
+    )  # type: ignore[arg-type]
 
     assert capsys.readouterr().out == "# Character Detail\n\nbody\n"
 
 
 @pytest.mark.parametrize("quiet", [False, True])
-def test_display_writes_summary_markdown_to_file(
+def test_list_writes_summary_markdown_to_file(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -259,12 +261,12 @@ def test_display_writes_summary_markdown_to_file(
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
-        display_module,
-        "display_characters_summary",
+        list_module,
+        "list_characters_summary",
         lambda requested_characters: "# Characters Summary\n\ncontent",
     )
 
-    display(  # type: ignore[arg-type]
+    list_characters(  # type: ignore[arg-type]
         ctx,
         credential_name="main",
         file_path=output_path,
@@ -280,7 +282,7 @@ def test_display_writes_summary_markdown_to_file(
     assert ("Output saved to" in captured.err) is not quiet
 
 
-def test_display_prints_rich_markdown_to_stdout(
+def test_list_prints_rich_markdown_to_stdout(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -317,16 +319,16 @@ def test_display_prints_rich_markdown_to_stdout(
             assert credential_id == resolved_cred_id
             return characters
 
-    monkeypatch.setattr(display_module, "Console", FakeConsole)
-    monkeypatch.setattr(display_module, "Markdown", lambda text: ("markdown", text))
+    monkeypatch.setattr(list_module, "Console", FakeConsole)
+    monkeypatch.setattr(list_module, "Markdown", lambda text: ("markdown", text))
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
-        display_module,
-        "display_characters_summary",
+        list_module,
+        "list_characters_summary",
         lambda requested_characters: "# Characters Summary\n\ncontent",
     )
 
-    display(ctx, credential_name="main", plain=False, quiet=False)  # type: ignore[arg-type]
+    list_characters(ctx, credential_name="main", plain=False, quiet=False)  # type: ignore[arg-type]
 
     assert console_kwargs == [{"stderr": True}, {}]
     assert printed == [("markdown", "# Characters Summary\n\ncontent")]

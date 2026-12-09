@@ -1,4 +1,4 @@
-"""CLI command for displaying stored authorized characters as markdown."""
+"""CLI command for listing stored authorized characters as markdown."""
 
 from collections.abc import Iterable
 from dataclasses import fields
@@ -22,10 +22,10 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 
-app = typer.Typer(no_args_is_help=True, help="Display the currently stored characters.")
+app = typer.Typer(no_args_is_help=True, help="List the currently stored characters.")
 
 
-def detailed_display(character: AuthorizedCharacter) -> str:
+def detailed_list(character: AuthorizedCharacter) -> str:
     """Render one character as a formatted markdown details table.
 
     The output includes all model fields plus a computed expires_in row.
@@ -40,7 +40,7 @@ def detailed_display(character: AuthorizedCharacter) -> str:
     return mdformat_text(report_string, extensions=["tables"])
 
 
-def display_characters_summary(
+def list_characters_summary(
     characters: Iterable[AuthorizedCharacter],
 ) -> str:
     """Render a markdown summary table for multiple characters."""
@@ -62,7 +62,7 @@ def display_characters_summary(
 
 
 @app.command(name="list")
-def display(
+def list_characters(
     ctx: typer.Context,
     credential_id: Annotated[
         UUID | None,
@@ -83,7 +83,7 @@ def display(
         int | None,
         typer.Option(
             "--character-id",
-            help="Optional character ID to display. If omitted, a summary of all"
+            help="Optional character ID to list. If omitted, a summary of all"
             " characters for the selected credential is shown.",
         ),
     ] = None,
@@ -155,7 +155,7 @@ def display(
             character = auth_manager.get_character(
                 credential_id=credentials.credential_id, character_id=character_id
             )
-            output = detailed_display(character)
+            output = detailed_list(character)
         else:
             characters = auth_manager.list_characters(
                 credential_id=credentials.credential_id
@@ -163,7 +163,7 @@ def display(
             if not characters:
                 messenger.print("[yellow]No characters found in the database.[/yellow]")
                 raise typer.Exit(0)
-            output = display_characters_summary(characters)
+            output = list_characters_summary(characters)
         if file_path is None:
             if plain:
                 print(output)

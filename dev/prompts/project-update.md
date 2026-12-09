@@ -80,6 +80,8 @@ Work started:
   writing results, including in quiet mode.
 - Report credential-add SQLite and database setup failures on stderr without
   exposing exception details.
+- Renamed the internal credential and character `display` modules and helpers
+  to canonical `list` names without retaining compatibility aliases.
 - Validation: 486 tests pass with Whenever deprecation warnings treated as errors;
   the changed character-add source has no editor-reported errors. The
   pre-existing repository-wide Ruff lint and format failures remain.

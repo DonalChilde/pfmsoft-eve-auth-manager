@@ -12,11 +12,11 @@ from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.authorize as authorize_module
 import pfmsoft.eve_auth_manager.cli.characters.add as characters_add
-import pfmsoft.eve_auth_manager.cli.characters.display as characters_display
+import pfmsoft.eve_auth_manager.cli.characters.list as characters_list
 import pfmsoft.eve_auth_manager.cli.characters.refresh as characters_refresh
 import pfmsoft.eve_auth_manager.cli.characters.revoke as characters_revoke
 import pfmsoft.eve_auth_manager.cli.credentials.add as credentials_add
-import pfmsoft.eve_auth_manager.cli.credentials.display as credentials_display
+import pfmsoft.eve_auth_manager.cli.credentials.list as credentials_list
 import pfmsoft.eve_auth_manager.cli.credentials.remove as credentials_remove
 import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
@@ -146,7 +146,7 @@ def test_credential_selectors_use_canonical_options(
     [
         (["authorize", "--character-id", "42"], authorize_module),
         (["characters", "add", "--character-id", "42"], characters_add),
-        (["characters", "list", "--character-id", "42"], characters_display),
+        (["characters", "list", "--character-id", "42"], characters_list),
         (["characters", "refresh", "--character-id", "42"], characters_refresh),
         (
             ["characters", "revoke", "--character-id", "42", "--force"],
@@ -257,10 +257,10 @@ def test_character_add_does_not_convert_unexpected_errors(
 @pytest.mark.parametrize(
     ("command", "module", "failing_method", "error_kind"),
     [
-        ("list", characters_display, "get_credential", "credential"),
+        ("list", characters_list, "get_credential", "credential"),
         ("refresh", characters_refresh, "get_credential", "credential"),
         ("revoke", characters_revoke, "get_credential", "credential"),
-        ("list", characters_display, "get_character", "character"),
+        ("list", characters_list, "get_character", "character"),
         ("refresh", characters_refresh, "refresh_character", "character"),
         ("revoke", characters_revoke, "list_character_identities", "credential"),
         ("revoke", characters_revoke, "revoke_characters", "credential"),
@@ -333,7 +333,7 @@ def test_character_commands_report_lookup_failures(
 @pytest.mark.parametrize(
     ("command", "module"),
     [
-        ("list", characters_display),
+        ("list", characters_list),
         ("refresh", characters_refresh),
         ("revoke", characters_revoke),
     ],
@@ -394,7 +394,7 @@ def test_credentials_list_reports_missing_credentials(
     else:
         fake_service.get_credential.side_effect = error
     monkeypatch.setattr(
-        credentials_display, "EveAuthManager", MagicMock(return_value=fake_service)
+        credentials_list, "EveAuthManager", MagicMock(return_value=fake_service)
     )
     monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
     args = ["--application-directory", str(tmp_path), "credentials", "list"]
@@ -460,7 +460,7 @@ def test_credentials_remove_reports_missing_entities(
 @pytest.mark.parametrize(
     ("command", "module", "method"),
     [
-        (["list", "--credential-name", "main"], credentials_display, "get_credential"),
+        (["list", "--credential-name", "main"], credentials_list, "get_credential"),
         (
             ["remove", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
             credentials_remove,
@@ -682,7 +682,7 @@ def test_invalid_stdin_encoding_is_reported(
 @pytest.mark.parametrize(
     ("command", "module"),
     [
-        ("list", characters_display),
+        ("list", characters_list),
         ("refresh", characters_refresh),
         ("revoke", characters_revoke),
     ],
@@ -743,11 +743,11 @@ def test_list_results_go_to_stdout_even_when_quiet(
             }
         ),
     )
-    details = credentials_display.CredentialDetails(
+    details = credentials_list.CredentialDetails(
         auth_credentials=credential, authorized_character_count=1
     )
     monkeypatch.setattr(
-        credentials_display,
+        credentials_list,
         "_get_credentials_details",
         MagicMock(return_value=details if detail else [details]),
     )
@@ -757,7 +757,7 @@ def test_list_results_go_to_stdout_even_when_quiet(
     manager.get_character.return_value = character
     manager.list_characters.return_value = [character]
     monkeypatch.setattr(
-        characters_display, "EveAuthManager", MagicMock(return_value=manager)
+        characters_list, "EveAuthManager", MagicMock(return_value=manager)
     )
     monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
 
@@ -799,8 +799,8 @@ def test_list_existing_destination_is_rejected_before_fetching(
     output.write_text("unchanged", encoding="utf-8")
     lookup = MagicMock()
     manager = MagicMock()
-    monkeypatch.setattr(credentials_display, "_get_credentials_details", lookup)
-    monkeypatch.setattr(characters_display, "EveAuthManager", manager)
+    monkeypatch.setattr(credentials_list, "_get_credentials_details", lookup)
+    monkeypatch.setattr(characters_list, "EveAuthManager", manager)
     monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
     args = [
         "--application-directory",
@@ -834,19 +834,19 @@ def test_list_overwrite_replaces_existing_report(
     output = tmp_path / "report.md"
     output.write_text("old", encoding="utf-8")
     monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
-    monkeypatch.setattr(credentials_display, "_get_credentials_details", MagicMock())
+    monkeypatch.setattr(credentials_list, "_get_credentials_details", MagicMock())
     monkeypatch.setattr(
-        credentials_display, "detailed_display", MagicMock(return_value="report")
+        credentials_list, "detailed_list", MagicMock(return_value="report")
     )
     manager = MagicMock(spec=EveAuthManager)
     manager.__enter__.return_value = manager
     manager.list_characters.return_value = [object()]
     monkeypatch.setattr(
-        characters_display, "EveAuthManager", MagicMock(return_value=manager)
+        characters_list, "EveAuthManager", MagicMock(return_value=manager)
     )
     monkeypatch.setattr(
-        characters_display,
-        "display_characters_summary",
+        characters_list,
+        "list_characters_summary",
         MagicMock(return_value="report"),
     )
     args = [
@@ -928,14 +928,14 @@ def character_command_service(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     manager.authorize_character.return_value = SimpleNamespace(
         already_authorized=True, credential_id=credential_id, character_name="Jane"
     )
-    for module in (characters_add, characters_display, characters_refresh):
+    for module in (characters_add, characters_list, characters_refresh):
         monkeypatch.setattr(module, "EveAuthManager", MagicMock(return_value=manager))
     monkeypatch.setattr(
-        characters_display, "detailed_display", MagicMock(return_value="detail")
+        characters_list, "detailed_list", MagicMock(return_value="detail")
     )
     monkeypatch.setattr(
-        characters_display,
-        "display_characters_summary",
+        characters_list,
+        "list_characters_summary",
         MagicMock(return_value="summary"),
     )
     monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
