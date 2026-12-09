@@ -91,6 +91,8 @@ _Overview of the changes_
   (exit status 2), including in quiet mode.
 - Write Rich `credentials list` and `characters list` reports to stdout, and
   retain them when `--quiet` is used.
+- Treat `--to -` as stdout for both list commands, and reject existing report
+  files before fetching data unless `--overwrite` is supplied.
 
 ### Security
 

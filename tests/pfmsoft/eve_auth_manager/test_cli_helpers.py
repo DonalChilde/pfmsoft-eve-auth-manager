@@ -93,3 +93,19 @@ def test_require_credential_selector_rejects_missing_options() -> None:
         cli_helpers.require_credential_selector(
             credential_id=None, credential_name=None
         )
+
+
+def test_validate_output_path_handles_stdout_and_existing_files(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Dash denotes stdout even if a file named dash exists."""
+    monkeypatch.chdir(tmp_path)
+    Path("-").write_text("unchanged", encoding="utf-8")
+    destination = tmp_path / "report.md"
+    assert cli_helpers.validate_output_path(None, overwrite=False) is None
+    assert cli_helpers.validate_output_path(Path("-"), overwrite=False) is None
+    assert cli_helpers.validate_output_path(destination, overwrite=False) == destination
+    destination.write_text("unchanged", encoding="utf-8")
+    with pytest.raises(typer.BadParameter, match="already exists"):
+        cli_helpers.validate_output_path(destination, overwrite=False)
+    assert cli_helpers.validate_output_path(destination, overwrite=True) == destination

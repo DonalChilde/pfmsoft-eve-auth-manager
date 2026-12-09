@@ -46,7 +46,9 @@ Work started:
   commands; missing selectors now report usage errors even in quiet mode.
 - Routed Rich credential and character list reports to stdout independently of
   quiet informational messages; documented sensitive fields in detailed reports.
-- Validation: 272 tests pass with Whenever deprecation warnings treated as errors;
+- Standardized stream destinations: list commands accept `--to -` for stdout
+  and reject existing files before fetching unless `--overwrite` is supplied.
+- Validation: 297 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 

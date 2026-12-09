@@ -14,7 +14,10 @@ from rich.console import Console
 from rich.markdown import Markdown
 from whenever import Instant
 
-from pfmsoft.eve_auth_manager.cli.helpers import get_auth_manager_settings_from_context
+from pfmsoft.eve_auth_manager.cli.helpers import (
+    get_auth_manager_settings_from_context,
+    validate_output_path,
+)
 from pfmsoft.eve_auth_manager.models import AuthCredential
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 
@@ -100,8 +103,8 @@ def display(
         Path | None,
         typer.Option(
             "--to",
-            help="Path to the file to write the output to. If not provided, output will "
-            "be printed to stdout.",
+            help="Output path for markdown results. Omit or use '-' for stdout.",
+            allow_dash=True,
         ),
     ] = None,
     plain: Annotated[
@@ -137,8 +140,8 @@ def display(
            precedence.
         2. Use --plain to emit plain markdown text instead of Rich-rendered
            markdown.
-        3. Use --to <path> to write output to a file; otherwise output is
-           shown on stdout.
+        3. Use --to <path> to write output to a file; omit it or use --to -
+           for stdout.
         4. If no credentials exist, the command exits successfully after
            showing a notice.
     """
@@ -146,6 +149,7 @@ def display(
         messenger = Console(stderr=True, quiet=True)
     else:
         messenger = Console(stderr=True)
+    file_path = validate_output_path(file_path, overwrite=overwrite)
     settings = get_auth_manager_settings_from_context(ctx)
     credentials = _get_credentials_details(
         settings.authorization_database_path, credential_id, credential_name
@@ -157,7 +161,7 @@ def display(
         output = display_credentials_summary(credentials)
     else:
         output = detailed_display(credentials)
-    if not file_path:
+    if file_path is None:
         if plain:
             print(output)
         else:

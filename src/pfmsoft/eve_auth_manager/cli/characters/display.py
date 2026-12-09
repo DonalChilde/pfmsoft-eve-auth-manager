@@ -16,6 +16,7 @@ from rich.markdown import Markdown
 from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
     require_credential_selector,
+    validate_output_path,
 )
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter
 from pfmsoft.eve_auth_manager.service import EveAuthManager
@@ -89,7 +90,8 @@ def display(
         Path | None,
         typer.Option(
             "--to",
-            help="Output path for markdown results. Omit to print to stdout.",
+            help="Output path for markdown results. Omit or use '-' for stdout.",
+            allow_dash=True,
         ),
     ] = None,
     plain: Annotated[
@@ -128,7 +130,7 @@ def display(
            successfully after printing a notice.
 
     Output:
-        Emits markdown either to stdout (default) or to --to file path. By
+        Emits markdown either to stdout (default or --to -) or to --to file path. By
         default, stdout output is rendered with Rich markdown. Use --plain to
         emit plain markdown text.
     """
@@ -139,6 +141,7 @@ def display(
     require_credential_selector(
         credential_id=credential_id, credential_name=credential_name
     )
+    file_path = validate_output_path(file_path, overwrite=overwrite)
     settings = get_auth_manager_settings_from_context(ctx)
     with EveAuthManager(settings.authorization_database_path) as auth_manager:
         credentials = auth_manager.get_credential(
@@ -157,7 +160,7 @@ def display(
                 messenger.print("[yellow]No characters found in the database.[/yellow]")
                 raise typer.Exit(0)
             output = display_characters_summary(characters)
-        if not file_path:
+        if file_path is None:
             if plain:
                 print(output)
             else:

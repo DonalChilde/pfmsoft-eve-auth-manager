@@ -1,5 +1,6 @@
 """Tests for the standalone main Typer entrypoint."""
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -15,6 +16,7 @@ import pfmsoft.eve_auth_manager.cli.characters.refresh as characters_refresh
 import pfmsoft.eve_auth_manager.cli.characters.revoke as characters_revoke
 import pfmsoft.eve_auth_manager.cli.credentials.display as credentials_display
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
+import pfmsoft.eve_auth_manager.cli.util.name_lookup as lookup_cli
 from pfmsoft.eve_auth_manager.cli import app as embedded_app
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
@@ -194,6 +196,7 @@ def test_embedded_character_commands_without_options_require_selector(
 @pytest.mark.parametrize("detail", [False, True])
 @pytest.mark.parametrize("plain", [False, True])
 @pytest.mark.parametrize("quiet", [False, True])
+@pytest.mark.parametrize("explicit_stdout", [False, True])
 def test_list_results_go_to_stdout_even_when_quiet(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -201,8 +204,12 @@ def test_list_results_go_to_stdout_even_when_quiet(
     detail: bool,
     plain: bool,
     quiet: bool,
+    explicit_stdout: bool,
 ) -> None:
     """List reports are results, not suppressible diagnostic messages."""
+    monkeypatch.chdir(tmp_path)
+    dash_file = tmp_path / "-"
+    dash_file.write_text("unchanged", encoding="utf-8")
     credential_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
     credential = AuthCredential(
         credential_id=credential_id,
@@ -256,6 +263,8 @@ def test_list_results_go_to_stdout_even_when_quiet(
         args.append("--plain")
     if quiet:
         args.append("--quiet")
+    if explicit_stdout:
+        args.extend(["--to", "-"])
 
     result = CliRunner().invoke(main_typer.app, args)
     assert result.exit_code == 0, result.output
@@ -263,8 +272,136 @@ def test_list_results_go_to_stdout_even_when_quiet(
         "Example App" if group == "credentials" else "Example Pilot"
     ) in result.stdout
     assert result.stderr == ""
+    assert dash_file.read_text(encoding="utf-8") == "unchanged"
     if plain:
         assert result.stdout.startswith("# ")
+
+
+@pytest.mark.parametrize("group", ["credentials", "characters"])
+@pytest.mark.parametrize("quiet", [False, True])
+def test_list_existing_destination_is_rejected_before_fetching(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    group: str,
+    quiet: bool,
+) -> None:
+    """Avoid opening the service when a report would overwrite an existing file."""
+    output = tmp_path / "report.md"
+    output.write_text("unchanged", encoding="utf-8")
+    lookup = MagicMock()
+    manager = MagicMock()
+    monkeypatch.setattr(credentials_display, "_get_credentials_details", lookup)
+    monkeypatch.setattr(characters_display, "EveAuthManager", manager)
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        group,
+        "list",
+        "--to",
+        str(output),
+    ]
+    if group == "characters":
+        args.extend(["--credential-name", "example"])
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 2, result.output
+    assert "already exists" in result.stderr
+    assert "--overwrite" in result.stderr
+    assert result.stdout == ""
+    assert output.read_text(encoding="utf-8") == "unchanged"
+    lookup.assert_not_called()
+    manager.assert_not_called()
+
+
+@pytest.mark.parametrize("group", ["credentials", "characters"])
+def test_list_overwrite_replaces_existing_report(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, group: str
+) -> None:
+    """Explicit overwrite permits saving a report over an existing file."""
+    output = tmp_path / "report.md"
+    output.write_text("old", encoding="utf-8")
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    monkeypatch.setattr(credentials_display, "_get_credentials_details", MagicMock())
+    monkeypatch.setattr(
+        credentials_display, "detailed_display", MagicMock(return_value="report")
+    )
+    manager = MagicMock(spec=EveAuthManager)
+    manager.__enter__.return_value = manager
+    manager.list_characters.return_value = [object()]
+    monkeypatch.setattr(
+        characters_display, "EveAuthManager", MagicMock(return_value=manager)
+    )
+    monkeypatch.setattr(
+        characters_display,
+        "display_characters_summary",
+        MagicMock(return_value="report"),
+    )
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        group,
+        "list",
+        "--to",
+        str(output),
+        "--overwrite",
+        "--quiet",
+    ]
+    if group == "characters":
+        args.extend(["--credential-name", "example"])
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 0, result.output
+    assert output.read_text(encoding="utf-8").strip() == "report"
+    assert result.stdout == ""
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize("command", ["authorize", "lookup"])
+def test_json_commands_dash_destination_is_stdout(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, command: str
+) -> None:
+    """Explicit dash remains stdout even when a file named dash exists."""
+    monkeypatch.chdir(tmp_path)
+    dash_file = tmp_path / "-"
+    dash_file.write_text("unchanged", encoding="utf-8")
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    payload: dict[str, object] = {
+        "credential_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        "character_id": 42,
+        "character_name": "Pilot",
+        "access_token": "token",
+        "expires_at": 4600,
+    }
+    manager = MagicMock(spec=EveAuthManager)
+    manager.__enter__.return_value = manager
+    manager.get_authorization_payload.return_value = payload
+    monkeypatch.setattr(
+        authorize_module, "EveAuthManager", MagicMock(return_value=manager)
+    )
+    monkeypatch.setattr(lookup_cli, "lookup_names", MagicMock(return_value={}))
+    args = ["--application-directory", str(tmp_path)]
+    expected: dict[str, object]
+    if command == "authorize":
+        args.extend(
+            ["authorize", "--credential-name", "example", "--character-id", "42"]
+        )
+        expected = payload
+    else:
+        args.extend(["util", "name-lookup", "--name", "example"])
+        expected = {}
+    args.extend(["--to", "-", "--quiet"])
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout) == expected
+    assert result.stderr == ""
+    assert dash_file.read_text(encoding="utf-8") == "unchanged"
 
 
 @pytest.fixture

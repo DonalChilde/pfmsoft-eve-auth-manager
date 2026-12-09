@@ -1,12 +1,25 @@
 """Shared CLI helpers for resolving settings and reading stdin input."""
 
 import sys
+from pathlib import Path
 from typing import cast
 from uuid import UUID
 
 from typer import BadParameter, Context
 
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+
+
+def validate_output_path(path: Path | None, *, overwrite: bool) -> Path | None:
+    """Return a file destination, or None for stdout, rejecting existing files."""
+    if path is None or path == Path("-"):
+        return None
+    if path.exists() and not overwrite:
+        raise BadParameter(
+            f"Output file already exists: {path}. Use --overwrite to replace it.",
+            param_hint="--to",
+        )
+    return path
 
 
 def require_credential_selector(

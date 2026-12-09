@@ -13,6 +13,7 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
     get_stdin,
     require_credential_selector,
+    validate_output_path,
 )
 from pfmsoft.eve_auth_manager.models import AuthorizedDictRoot
 from pfmsoft.eve_auth_manager.service import EveAuthManager
@@ -191,11 +192,7 @@ def authorize(
         credential_id=arguments["credential_id"],
         credential_name=arguments["credential_name"],
     )
-    if file_out != Path("-") and file_out.exists() and not overwrite:
-        raise typer.BadParameter(
-            f"Output file already exists: {file_out}. Use --overwrite to replace it.",
-            param_hint="--to",
-        )
+    output_path = validate_output_path(file_out, overwrite=overwrite)
     settings = get_auth_manager_settings_from_context(ctx)
     with EveAuthManager(settings.authorization_database_path) as auth_manager:
         authorized_dict = auth_manager.get_authorization_payload(
@@ -205,14 +202,13 @@ def authorize(
             min_seconds=arguments["min_seconds"],
         )
     authorized_root = AuthorizedDictRoot.model_validate(authorized_dict)
-    if file_out == Path("-"):
-        # stdout.print(authorized_root.model_dump_json(), highlight=False)
+    if output_path is None:
         print(authorized_root.model_dump_json(indent=indent))
     else:
         out_path = save_text_file(
             text=authorized_root.model_dump_json(indent=indent),
-            directory=file_out.parent,
-            filename=file_out.name,
+            directory=output_path.parent,
+            filename=output_path.name,
             overwrite=overwrite,
         )
         messenger.print(f"AuthorizedDict saved to {out_path}")

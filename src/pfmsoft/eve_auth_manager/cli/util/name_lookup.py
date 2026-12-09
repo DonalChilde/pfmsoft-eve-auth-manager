@@ -8,6 +8,7 @@ import typer
 from pfmsoft.eve_snippets import save_text_file
 from rich.console import Console
 
+from pfmsoft.eve_auth_manager.cli.helpers import validate_output_path
 from pfmsoft.eve_auth_manager.name_lookup import lookup_names
 
 app = typer.Typer(no_args_is_help=True, help="Search EVE Online entity IDs by name.")
@@ -71,11 +72,7 @@ def name_lookup(
         1. Matching is exact but case-insensitive, as defined by ESI.
         2. Result keys vary based on matching entity types.
     """
-    if file_path != Path("-") and file_path.exists() and not overwrite:
-        raise typer.BadParameter(
-            f"Output file '{file_path}' already exists; use --overwrite to replace it.",
-            param_hint="--to",
-        )
+    output_destination = validate_output_path(file_path, overwrite=overwrite)
     if quiet:
         messenger = Console(stderr=True, quiet=True)
     else:
@@ -84,13 +81,13 @@ def name_lookup(
     search_results = lookup_names(search_strings)
     if not search_results:
         messenger.print("[yellow]No results found.[/yellow]")
-    if file_path == Path("-"):
+    if output_destination is None:
         print(json.dumps(search_results, indent=indent))
     else:
         output_path = save_text_file(
             text=json.dumps(search_results, indent=indent),
-            directory=file_path.parent,
-            filename=file_path.name,
+            directory=output_destination.parent,
+            filename=output_destination.name,
             overwrite=overwrite,
         )
         messenger.print(f"Output written to {output_path}")
