@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import ValidationError
 from typer import BadParameter, Context, Exit, echo
 
+from pfmsoft.eve_auth_manager.auth.oauth_tokens import TokenRevocationError
 from pfmsoft.eve_auth_manager.protocols import (
     CharacterNotFoundError,
     CharactersNotFoundError,
@@ -29,6 +30,27 @@ def report_missing_entities() -> Generator[None]:
         CharactersNotFoundError,
     ) as exc:
         echo(f"Operation failed: {exc}", err=True)
+        raise Exit(1) from exc
+
+
+@contextmanager
+def report_revocation_errors(
+    *, multiple: bool, removing_credential: bool = False
+) -> Generator[None]:
+    """Report revocation failures and possible partial effects."""
+    try:
+        yield
+    except TokenRevocationError as exc:
+        echo(
+            "Token revocation failed. A token may have been revoked remotely.", err=True
+        )
+        if multiple:
+            echo(
+                "Some characters may already have been revoked and removed locally.",
+                err=True,
+            )
+        if removing_credential:
+            echo("Credential was not removed.", err=True)
         raise Exit(1) from exc
 
 

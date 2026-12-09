@@ -9,6 +9,7 @@ from rich.console import Console
 from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
     report_missing_entities,
+    report_revocation_errors,
 )
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 
@@ -43,6 +44,7 @@ def remove_credential(
         messenger = Console(stderr=True)
     settings = get_auth_manager_settings_from_context(ctx)
     with (
+        report_revocation_errors(multiple=True, removing_credential=True),
         report_missing_entities(),
         EveAuthManager(settings.authorization_database_path) as auth_manager,
     ):

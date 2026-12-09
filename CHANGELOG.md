@@ -106,6 +106,9 @@ _Overview of the changes_
   exposing exception details or writing a payload.
 - Report `characters refresh` token refresh and decode failures without exposing
   exception details; warn that an all-character refresh may be partially complete.
+- Report token revocation failures from `characters revoke` and
+  `credentials remove` without exception details, warning of possible remote
+  revocation and partial local removal.
 - Report a missing credential from `characters add` on stderr, even in quiet mode.
 - Report missing credentials and characters from `characters list`, `refresh`,
   and `revoke` on stderr, even in quiet mode.

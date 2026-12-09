@@ -38,5 +38,11 @@
     {
       "file": "COMMIT.md"
     }
-  ]
+  ],
+  "accessibility.signals.chatResponseReceived": {
+    "sound": "on"
+  },
+  "accessibility.signals.chatUserActionRequired": {
+    "sound": "on"
+  }
 }

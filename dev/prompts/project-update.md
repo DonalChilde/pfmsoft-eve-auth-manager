@@ -62,6 +62,8 @@ Work started:
   exception details or writing a payload, including in quiet mode.
 - Report token refresh and decode errors during character refresh, warning of
   possible partial completion for all-character operations.
+- Report token revocation failures during character revocation and credential
+  removal, warning about uncertain remote and possible partial local effects.
 - Report missing credentials during character authorization on stderr, including
   in quiet mode.
 - Report missing credential and character lookup failures in character list,
@@ -72,7 +74,7 @@ Work started:
   been deleted or partially recreated, including in quiet mode.
 - Report ESI name-lookup HTTP and invalid-response errors on stderr without
   writing results, including in quiet mode.
-- Validation: 460 tests pass with Whenever deprecation warnings treated as errors;
+- Validation: 474 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 

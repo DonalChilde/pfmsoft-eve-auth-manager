@@ -11,6 +11,7 @@ from rich.console import Console
 from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
     report_missing_entities,
+    report_revocation_errors,
     require_credential_selector,
 )
 from pfmsoft.eve_auth_manager.service import EveAuthManager
@@ -83,6 +84,9 @@ def revoke(
     )
     settings = get_auth_manager_settings_from_context(ctx)
     with (
+        report_revocation_errors(
+            multiple=character_id is None or len(set(character_id)) > 1
+        ),
         report_missing_entities(),
         EveAuthManager(settings.authorization_database_path) as auth_manager,
     ):

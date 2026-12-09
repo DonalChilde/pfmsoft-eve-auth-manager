@@ -215,6 +215,9 @@ uv run eve-auth credentials list --credential-id <credential-uuid>
 `credentials list` and `credentials remove` report missing credentials on stderr
 with exit status 1, including in quiet mode. Removal also reports characters
 that disappear during associated token revocation.
+If token revocation fails during removal, the credential remains, but some
+characters may already have been revoked and removed locally. The failed
+request may also have revoked a token remotely.
 
 ### 6. Authorize and add a character
 
@@ -438,6 +441,9 @@ The revoked-character list is written to stdout even with `--quiet`. Confirmatio
 prompts remain visible on stderr unless `--force` skips confirmation.
 Missing credentials or requested characters are reported on stderr with exit
 status 1 by the list, refresh, and revoke commands, including in quiet mode.
+Revocation failures are reported without exception details. The failed request
+may have revoked a token remotely; when multiple characters are targeted, some
+may already have been revoked and removed locally.
 
 ### 13. Look up EVE entity IDs
 

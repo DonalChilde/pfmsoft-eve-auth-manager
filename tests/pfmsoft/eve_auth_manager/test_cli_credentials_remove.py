@@ -2,12 +2,16 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 from uuid import UUID
 
 import pytest
+from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.credentials.remove as remove_module
+import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.service as service_module
+from pfmsoft.eve_auth_manager.auth.oauth_tokens import TokenRevocationError
 from pfmsoft.eve_auth_manager.cli.credentials.remove import remove_credential
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
@@ -20,6 +24,75 @@ def _make_context(tmp_path: Path) -> SimpleNamespace:
         logging_directory=tmp_path / "logs",
     )
     return SimpleNamespace(obj={SETTINGS_KEY: settings})
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+def test_remove_reports_revocation_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, quiet: bool
+) -> None:
+    """Revocation failure remains visible without exposing token details."""
+    manager = MagicMock()
+    manager.__enter__.return_value = manager
+    error = TokenRevocationError("private-token-marker")
+    manager.remove_credential.side_effect = error
+    monkeypatch.setattr(
+        service_module, "SqliteAuthManager", MagicMock(return_value=manager)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "credentials",
+        "remove",
+        str(UUID(int=1)),
+    ]
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert "Token revocation failed." in result.stderr
+    assert "may have been revoked remotely" in result.stderr
+    assert (
+        "Some characters may already have been revoked and removed locally"
+        in result.stderr
+    )
+    assert "Credential was not removed" in result.stderr
+    assert "private-token-marker" not in result.stderr
+    manager.__exit__.assert_called_once()
+    assert manager.__exit__.call_args.args[1] is error
+
+
+def test_remove_preserves_unexpected_failures(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Unexpected exceptions remain unconverted."""
+    manager = MagicMock()
+    manager.__enter__.return_value = manager
+    error = RuntimeError("unexpected failure")
+    manager.remove_credential.side_effect = error
+    monkeypatch.setattr(
+        service_module, "SqliteAuthManager", MagicMock(return_value=manager)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "credentials",
+            "remove",
+            str(UUID(int=1)),
+            "--quiet",
+        ],
+    )
+
+    assert result.exception is error
+    assert result.stdout == ""
+    manager.__exit__.assert_called_once()
 
 
 def test_remove_credential_delegates_to_auth_manager(
