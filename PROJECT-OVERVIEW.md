@@ -57,7 +57,8 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
   `authorize` emits JSON and reports token refresh/decode failures;
   `credentials` manages ESI app credentials;
   `characters` authorizes, displays, refreshes, and revokes characters,
-  reporting token failures and possible partial refreshes or revocations;
+  reporting token request, refresh, decode, and revocation failures and possible
+  partial refreshes or revocations;
   `util` provides entity name lookup and maintenance commands.
 - `tests/pfmsoft/eve_auth_manager/`: Maintained pytest suite mirroring the
   package structure. External HTTP and browser interactions are mocked.

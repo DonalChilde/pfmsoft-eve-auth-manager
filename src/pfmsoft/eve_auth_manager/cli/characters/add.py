@@ -7,6 +7,10 @@ from uuid import UUID
 import typer
 from rich.console import Console
 
+from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
+    DecodeTokenError,
+    NewTokenRequestError,
+)
 from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
     start_web_server_and_listen_for_code,
 )
@@ -127,6 +131,12 @@ def add(
             )
     except CredentialNotFoundError as exc:
         typer.echo(f"Authorization failed: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    except NewTokenRequestError as exc:
+        typer.echo("Token request failed.", err=True)
+        raise typer.Exit(1) from exc
+    except DecodeTokenError as exc:
+        typer.echo("Token validation failed.", err=True)
         raise typer.Exit(1) from exc
     except (
         AuthorizationCodeNotReceivedError,

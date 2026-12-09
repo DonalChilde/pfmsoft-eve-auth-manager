@@ -110,6 +110,8 @@ _Overview of the changes_
   `credentials remove` without exception details, warning of possible remote
   revocation and partial local removal.
 - Report a missing credential from `characters add` on stderr, even in quiet mode.
+- Report `characters add` token request and decode failures on stderr without
+  exposing exception details there or storing a character.
 - Report missing credentials and characters from `characters list`, `refresh`,
   and `revoke` on stderr, even in quiet mode.
 - Report missing credentials from `credentials list` and `remove`, and missing

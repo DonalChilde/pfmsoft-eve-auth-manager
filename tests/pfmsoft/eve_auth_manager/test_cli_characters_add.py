@@ -2,13 +2,20 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 from uuid import UUID
 
 import pytest
 import typer
+from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.characters.add as add_module
+import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.service as service_module
+from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
+    DecodeTokenError,
+    NewTokenRequestError,
+)
 from pfmsoft.eve_auth_manager.cli.characters.add import add
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
@@ -40,6 +47,135 @@ def _make_character(*, credential_id: UUID, character_id: int) -> AuthorizedChar
             }
         ),
     )
+
+
+@pytest.mark.parametrize(
+    ("failure_stage", "error", "message"),
+    [
+        (
+            "exchange",
+            NewTokenRequestError("private-token-marker"),
+            "Token request failed.",
+        ),
+        (
+            "validate",
+            DecodeTokenError("private-token-marker"),
+            "Token validation failed.",
+        ),
+    ],
+)
+@pytest.mark.parametrize("quiet", [False, True])
+def test_add_reports_token_failures_without_storing_character(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    failure_stage: str,
+    error: Exception,
+    message: str,
+    quiet: bool,
+) -> None:
+    """Report token errors without exposing details or storing a character."""
+    manager = MagicMock()
+    manager.__enter__.return_value = manager
+    manager.get_credential.return_value = SimpleNamespace(
+        credential_id=UUID(int=1),
+        clientId="client",
+        callbackUrl="http://localhost/callback",
+        scopes=[],
+    )
+    manager.get_all_character_ids.return_value = {}
+    monkeypatch.setattr(
+        service_module, "SqliteAuthManager", MagicMock(return_value=manager)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    monkeypatch.setattr(add_module.webbrowser, "open", MagicMock(return_value=True))
+    monkeypatch.setattr(
+        add_module,
+        "start_web_server_and_listen_for_code",
+        MagicMock(return_value="code"),
+    )
+    monkeypatch.setattr(
+        service_module,
+        "generate_request_params",
+        MagicMock(
+            return_value=SimpleNamespace(
+                redirect_url="https://example.test/authorize",
+                state="state",
+                code_verifier="verifier",
+            )
+        ),
+    )
+    exchange = MagicMock(
+        return_value=OauthToken(
+            token_data={
+                "access_token": "access-token",
+                "refresh_token": "refresh-token",
+                "expires_in": 1200,
+                "token_type": "Bearer",
+            }
+        )
+    )
+    validate = MagicMock()
+    (exchange if failure_stage == "exchange" else validate).side_effect = error
+    monkeypatch.setattr(service_module.token_tools, "request_new_token", exchange)
+    monkeypatch.setattr(service_module.token_tools, "validate_token", validate)
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "characters",
+        "add",
+        "--character-id",
+        "42",
+        "--credential-name",
+        "main",
+    ]
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert message in result.stderr
+    assert "private-token-marker" not in result.stderr
+    assert "Successfully added" not in result.stderr
+    manager.add_character.assert_not_called()
+    manager.__exit__.assert_called_once()
+    assert manager.__exit__.call_args.args[1] is error
+    if failure_stage == "exchange":
+        validate.assert_not_called()
+
+
+def test_add_preserves_unexpected_failures(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Unexpected failures are not translated into token errors."""
+    manager = MagicMock()
+    manager.__enter__.return_value = manager
+    error = RuntimeError("unexpected failure")
+    manager.get_credential.side_effect = error
+    monkeypatch.setattr(
+        service_module, "SqliteAuthManager", MagicMock(return_value=manager)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "characters",
+            "add",
+            "--character-id",
+            "42",
+            "--credential-name",
+            "main",
+            "--quiet",
+        ],
+    )
+
+    assert result.exception is error
+    assert result.stdout == ""
+    manager.add_character.assert_not_called()
+    manager.__exit__.assert_called_once()
 
 
 def test_add_requires_credential_selector(tmp_path: Path) -> None:
