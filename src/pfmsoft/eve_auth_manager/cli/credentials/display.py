@@ -122,7 +122,7 @@ def display(
         bool,
         typer.Option(
             "--quiet",
-            help="Suppress output messages.",
+            help="Suppress informational messages, not results or errors.",
         ),
     ] = False,
 ) -> None:
@@ -161,7 +161,7 @@ def display(
         if plain:
             print(output)
         else:
-            messenger.print(Markdown(output))
+            Console().print(Markdown(output))
     else:
         output_path = save_text_file(
             text=output,

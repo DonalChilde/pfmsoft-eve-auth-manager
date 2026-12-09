@@ -44,7 +44,9 @@ Work started:
   SQLite ID columns to `credential_*`. Existing databases are not migrated.
 - Unified missing-credential selector validation across authorize and character
   commands; missing selectors now report usage errors even in quiet mode.
-- Validation: 254 tests pass with Whenever deprecation warnings treated as errors;
+- Routed Rich credential and character list reports to stdout independently of
+  quiet informational messages; documented sensitive fields in detailed reports.
+- Validation: 272 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 

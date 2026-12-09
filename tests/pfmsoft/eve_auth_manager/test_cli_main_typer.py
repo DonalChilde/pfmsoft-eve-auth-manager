@@ -13,8 +13,14 @@ import pfmsoft.eve_auth_manager.cli.characters.add as characters_add
 import pfmsoft.eve_auth_manager.cli.characters.display as characters_display
 import pfmsoft.eve_auth_manager.cli.characters.refresh as characters_refresh
 import pfmsoft.eve_auth_manager.cli.characters.revoke as characters_revoke
+import pfmsoft.eve_auth_manager.cli.credentials.display as credentials_display
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 from pfmsoft.eve_auth_manager.cli import app as embedded_app
+from pfmsoft.eve_auth_manager.models import (
+    AuthCredential,
+    AuthorizedCharacter,
+    OauthToken,
+)
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
@@ -182,6 +188,83 @@ def test_embedded_character_commands_without_options_require_selector(
         "Either --credential-id or --credential-name must be provided." in result.stderr
     )
     service.assert_not_called()
+
+
+@pytest.mark.parametrize("group", ["credentials", "characters"])
+@pytest.mark.parametrize("detail", [False, True])
+@pytest.mark.parametrize("plain", [False, True])
+@pytest.mark.parametrize("quiet", [False, True])
+def test_list_results_go_to_stdout_even_when_quiet(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    group: str,
+    detail: bool,
+    plain: bool,
+    quiet: bool,
+) -> None:
+    """List reports are results, not suppressible diagnostic messages."""
+    credential_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    credential = AuthCredential(
+        credential_id=credential_id,
+        created_at=1,
+        name="Example App",
+        description="Example",
+        clientId="example-id",
+        clientSecret="example-secret",
+        callbackUrl="https://example.com/callback",
+    )
+    character = AuthorizedCharacter(
+        character_id=42,
+        credential_id=credential_id,
+        character_name="Example Pilot",
+        expires_at=4_600,
+        oauth_token=OauthToken(
+            token_data={
+                "access_token": "example-access",
+                "refresh_token": "example-refresh",
+                "expires_in": 3_600,
+                "token_type": "Bearer",
+            }
+        ),
+    )
+    details = credentials_display.CredentialDetails(
+        auth_credentials=credential, authorized_character_count=1
+    )
+    monkeypatch.setattr(
+        credentials_display,
+        "_get_credentials_details",
+        MagicMock(return_value=details if detail else [details]),
+    )
+    manager = MagicMock(spec=EveAuthManager)
+    manager.__enter__.return_value = manager
+    manager.get_credential.return_value = credential
+    manager.get_character.return_value = character
+    manager.list_characters.return_value = [character]
+    monkeypatch.setattr(
+        characters_display, "EveAuthManager", MagicMock(return_value=manager)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+
+    args = ["--application-directory", str(tmp_path), group, "list"]
+    if group == "characters":
+        args.extend(["--credential-name", "example"])
+        if detail:
+            args.extend(["--character-id", "42"])
+    elif detail:
+        args.extend(["--credential-name", "example"])
+    if plain:
+        args.append("--plain")
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+    assert result.exit_code == 0, result.output
+    assert (
+        "Example App" if group == "credentials" else "Example Pilot"
+    ) in result.stdout
+    assert result.stderr == ""
+    if plain:
+        assert result.stdout.startswith("# ")
 
 
 @pytest.fixture

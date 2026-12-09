@@ -89,6 +89,8 @@ _Overview of the changes_
   character selector errors even in quiet mode.
 - Report missing credential selectors for character commands as usage errors
   (exit status 2), including in quiet mode.
+- Write Rich `credentials list` and `characters list` reports to stdout, and
+  retain them when `--quiet` is used.
 
 ### Security
 

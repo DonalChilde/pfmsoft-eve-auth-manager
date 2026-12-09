@@ -181,9 +181,12 @@ def test_display_prints_plain_summary_to_stdout(
     assert capsys.readouterr().out == "# Summary\n\nbody\n"
 
 
+@pytest.mark.parametrize("quiet", [False, True])
 def test_display_writes_detailed_output_to_file(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    quiet: bool,
 ) -> None:
     """Display should write detailed markdown to the requested file."""
     ctx = _make_context(tmp_path)
@@ -210,10 +213,13 @@ def test_display_writes_detailed_output_to_file(
         ctx,
         file_path=output_path,
         overwrite=True,
-        quiet=True,
+        quiet=quiet,
     )
 
     assert output_path.read_text(encoding="utf-8") == "# Detail\n\ncontent\n"
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert ("Output written to" in captured.err) is not quiet
 
 
 def test_get_credentials_details_returns_single_entry_by_id(
@@ -382,5 +388,5 @@ def test_display_prints_rich_markdown_to_stdout(
 
     display(ctx, plain=False, quiet=False)  # type: ignore[arg-type]
 
-    assert console_kwargs == [{"stderr": True}]
+    assert console_kwargs == [{"stderr": True}, {}]
     assert printed == [("markdown", "# Detail\n\ncontent")]

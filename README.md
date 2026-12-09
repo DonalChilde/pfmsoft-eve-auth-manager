@@ -120,6 +120,15 @@ for the selected credential.
 are omitted, they report a usage error on stderr and exit with status 2, even
 in quiet mode. `credentials list` may omit both selectors to list everything.
 
+Both list commands write reports to stdout by default. Use `--plain` for plain
+Markdown or `--to <path>` to save Markdown to a file. `--quiet` suppresses
+informational messages on stderr, not reports or errors. When no results exist,
+the commands show an informational notice unless quiet mode is enabled.
+
+Detailed credential reports contain the client secret; detailed character
+reports contain access and refresh tokens. Protect stdout, redirected output,
+and report files accordingly.
+
 The SQLite schema has changed and existing databases are not migrated. Use a
 new application directory or recreate the database before using this version.
 Reset deletes local credentials and character authorizations without revoking
