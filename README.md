@@ -190,6 +190,10 @@ From stdin:
 cat ./credentials.json | uv run eve-auth credentials add --from -
 ```
 
+Invalid credential JSON is reported as a usage error without printing supplied
+field values. The same applies to invalid `authorize --from` JSON and missing
+authorization arguments, including in quiet mode.
+
 ### 5. Display credentials
 
 Summary:

@@ -6,10 +6,11 @@ from uuid import UUID
 
 import typer
 from pfmsoft.eve_snippets import save_text_file
-from pydantic import RootModel
+from pydantic import RootModel, ValidationError
 from rich.console import Console
 
 from pfmsoft.eve_auth_manager.cli.helpers import (
+    format_input_validation_error,
     get_auth_manager_settings_from_context,
     get_stdin,
     require_credential_selector,
@@ -38,6 +39,9 @@ class _Arguments(TypedDict):
 ParsedArgsRoot = RootModel[_ParsedArgs]
 ArgumentsRoot = RootModel[_Arguments]
 JsonObjectRoot = RootModel[dict[str, object]]
+_ARGUMENT_FIELDS = frozenset(
+    {"credential_id", "credential_name", "character_id", "min_seconds"}
+)
 
 
 @app.command(name="authorize")
@@ -163,16 +167,28 @@ def authorize(
             json_text = get_stdin()
         else:
             json_text = json_args.read_text()
-        json_object = JsonObjectRoot.model_validate_json(json_text).root
+        try:
+            json_object = JsonObjectRoot.model_validate_json(json_text).root
+        except ValidationError as exc:
+            raise typer.BadParameter(
+                format_input_validation_error(exc, fields=_ARGUMENT_FIELDS),
+                param_hint="--from",
+            ) from exc
         if "cred_id" in json_object or "cred_name" in json_object:
             raise typer.BadParameter(
                 "Legacy JSON credential selectors are not supported; use "
                 "credential_id and credential_name.",
                 param_hint="--from",
             )
-        parsed_arguments = ParsedArgsRoot.model_validate(
-            json_object, extra="ignore"
-        ).root
+        try:
+            parsed_arguments = ParsedArgsRoot.model_validate(
+                json_object, extra="ignore"
+            ).root
+        except ValidationError as exc:
+            raise typer.BadParameter(
+                format_input_validation_error(exc, fields=_ARGUMENT_FIELDS),
+                param_hint="--from",
+            ) from exc
     combined: dict[str, object] = {
         "credential_id": None,
         "credential_name": None,
@@ -187,7 +203,12 @@ def authorize(
         combined["character_id"] = character_id
     if min_seconds is not None:
         combined["min_seconds"] = min_seconds
-    arguments = ArgumentsRoot.model_validate(combined).root
+    try:
+        arguments = ArgumentsRoot.model_validate(combined).root
+    except ValidationError as exc:
+        raise typer.BadParameter(
+            format_input_validation_error(exc, fields=_ARGUMENT_FIELDS)
+        ) from exc
     require_credential_selector(
         credential_id=arguments["credential_id"],
         credential_name=arguments["credential_name"],

@@ -5,9 +5,37 @@ from pathlib import Path
 from typing import cast
 from uuid import UUID
 
+from pydantic import ValidationError
 from typer import BadParameter, Context
 
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+
+
+def format_input_validation_error(
+    error: ValidationError, *, fields: frozenset[str]
+) -> str:
+    """Summarize input validation errors without exposing supplied values."""
+    messages = {
+        "missing": "Field required",
+        "string_type": "Expected a string",
+        "int_type": "Expected an integer",
+        "int_parsing": "Expected an integer",
+        "list_type": "Expected a list",
+        "uuid_type": "Expected a UUID",
+        "uuid_parsing": "Expected a UUID",
+        "json_invalid": "Invalid JSON",
+        "dict_type": "Expected a JSON object",
+        "dataclass_type": "Expected a JSON object",
+    }
+    details: list[str] = []
+    for item in error.errors(
+        include_input=False, include_context=False, include_url=False
+    ):
+        location = item["loc"]
+        field = location[0] if location and location[0] in fields else "input"
+        message = messages.get(item["type"], "Invalid value")
+        details.append(f"{field}: {message}")
+    return "; ".join(details)
 
 
 def validate_output_path(path: Path | None, *, overwrite: bool) -> Path | None:

@@ -14,6 +14,7 @@ import pfmsoft.eve_auth_manager.cli.characters.add as characters_add
 import pfmsoft.eve_auth_manager.cli.characters.display as characters_display
 import pfmsoft.eve_auth_manager.cli.characters.refresh as characters_refresh
 import pfmsoft.eve_auth_manager.cli.characters.revoke as characters_revoke
+import pfmsoft.eve_auth_manager.cli.credentials.add as credentials_add
 import pfmsoft.eve_auth_manager.cli.credentials.display as credentials_display
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.cli.util.name_lookup as lookup_cli
@@ -166,6 +167,94 @@ def test_missing_credential_selectors_are_usage_errors(
     assert (
         "Either --credential-id or --credential-name must be provided." in result.stderr
     )
+    assert result.stdout == ""
+    service.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("command", "payload", "field"),
+    [
+        ("credentials", '{"clientSecret":"private-marker"}', "name"),
+        (
+            "credentials",
+            '{"name":"example","description":"","clientId":"id",'
+            '"clientSecret":["private-marker"],"callbackUrl":"url"}',
+            "clientSecret",
+        ),
+        ("credentials", '{"clientSecret":"private-marker"', "JSON"),
+        ("authorize", '{"credential_name":"private-marker"}', "character_id"),
+        (
+            "authorize",
+            '{"credential_id":"private-marker","character_id":42}',
+            "credential_id",
+        ),
+        ("authorize", '["private-marker"]', "object"),
+        ("authorize", '{"credential_name":"private-marker"', "JSON"),
+        (
+            "authorize",
+            '{"credential_name":"main","character_id":"private-marker"}',
+            "character_id",
+        ),
+    ],
+)
+@pytest.mark.parametrize("from_file", [False, True])
+@pytest.mark.parametrize("quiet", [False, True])
+def test_invalid_json_input_is_a_visible_usage_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    command: str,
+    payload: str,
+    field: str,
+    from_file: bool,
+    quiet: bool,
+) -> None:
+    """Invalid input reports useful errors without echoing sensitive values."""
+    service = MagicMock()
+    module = credentials_add if command == "credentials" else authorize_module
+    monkeypatch.setattr(module, "EveAuthManager", service)
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = ["--application-directory", str(tmp_path)]
+    args.extend(["credentials", "add"] if command == "credentials" else ["authorize"])
+    if from_file:
+        path = tmp_path / "input.json"
+        path.write_text(payload, encoding="utf-8")
+        args.extend(["--from", str(path)])
+    else:
+        args.extend(["--from", "-"])
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args, input=payload)
+
+    assert result.exit_code == 2, result.output
+    assert field.lower() in result.stderr.lower()
+    assert "private-marker" not in result.stderr
+    assert result.stdout == ""
+    service.assert_not_called()
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+def test_authorize_missing_character_id_is_a_usage_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, quiet: bool
+) -> None:
+    """Required combined arguments are validated before opening the service."""
+    service = MagicMock()
+    monkeypatch.setattr(authorize_module, "EveAuthManager", service)
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "authorize",
+        "--credential-name",
+        "main",
+    ]
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 2, result.output
+    assert "character_id" in result.stderr
     assert result.stdout == ""
     service.assert_not_called()
 

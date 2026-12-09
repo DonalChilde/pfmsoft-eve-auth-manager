@@ -50,7 +50,9 @@ Work started:
   and reject existing files before fetching unless `--overwrite` is supplied.
 - Routed character refresh and revoke result lists to stdout even in quiet mode,
   kept revoke confirmation on stderr, and clarified refresh can leave tokens unchanged.
-- Validation: 313 tests pass with Whenever deprecation warnings treated as errors;
+- Report invalid credential and authorization input as visible usage errors
+  without including supplied field values.
+- Validation: 348 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 

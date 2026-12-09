@@ -96,6 +96,8 @@ _Overview of the changes_
 - Write character refresh and revoke result lists to stdout even in quiet mode,
   and show revoke confirmation prompts on stderr. Refresh results are labeled
   as processed because tokens may not need refreshing.
+- Report invalid credential and authorization JSON and missing authorization
+  arguments as usage errors, without displaying supplied field values.
 
 ### Security
 
