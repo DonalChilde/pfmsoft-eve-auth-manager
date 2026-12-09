@@ -517,6 +517,140 @@ def test_character_commands_without_id_still_target_all(
     getattr(character_command_service, service_method).assert_called_once()
 
 
+@pytest.mark.parametrize("command", ["refresh", "revoke"])
+@pytest.mark.parametrize("selected", [False, True])
+@pytest.mark.parametrize("quiet", [False, True])
+def test_character_operation_results_are_visible_on_stdout(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    command: str,
+    selected: bool,
+    quiet: bool,
+) -> None:
+    """Character operation results remain visible even in quiet mode."""
+    credential_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    character = SimpleNamespace(character_id=42, character_name="Jane")
+    manager = MagicMock(spec=EveAuthManager)
+    manager.__enter__.return_value = manager
+    manager.get_credential.return_value = SimpleNamespace(credential_id=credential_id)
+    manager.refresh_character.return_value = character
+    manager.refresh_characters.return_value = [character]
+    manager.list_character_identities.return_value = [character]
+    manager.revoke_characters.return_value = [character]
+    module = characters_refresh if command == "refresh" else characters_revoke
+    monkeypatch.setattr(module, "EveAuthManager", MagicMock(return_value=manager))
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "characters",
+        command,
+        "--credential-name",
+        "main",
+    ]
+    if selected:
+        args.extend(["--character-id", "42"])
+    if command == "revoke":
+        args.append("--force")
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 0, result.output
+    assert ("Processed" if command == "refresh" else "Revoked") in result.stdout
+    assert "42" in result.stdout
+    assert "Jane" in result.stdout
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+@pytest.mark.parametrize("confirmed", [False, True])
+def test_revoke_confirmation_goes_to_stderr(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    quiet: bool,
+    confirmed: bool,
+) -> None:
+    """Required revocation confirmation remains visible without polluting stdout."""
+    manager = MagicMock(spec=EveAuthManager)
+    manager.__enter__.return_value = manager
+    manager.get_credential.return_value = SimpleNamespace(
+        credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    )
+    character = SimpleNamespace(character_id=42, character_name="Jane")
+    manager.list_character_identities.return_value = [character]
+    manager.revoke_characters.return_value = [character]
+    monkeypatch.setattr(
+        characters_revoke, "EveAuthManager", MagicMock(return_value=manager)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "characters",
+        "revoke",
+        "--credential-name",
+        "main",
+    ]
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(
+        main_typer.app, args, input="y\n" if confirmed else "n\n"
+    )
+
+    assert "Are you sure" in result.stderr
+    assert "Are you sure" not in result.stdout
+    if confirmed:
+        assert result.exit_code == 0, result.output
+        assert result.stdout.startswith("# Revoked characters:")
+        assert "Jane" in result.stdout
+        manager.revoke_characters.assert_called_once()
+    else:
+        assert result.exit_code != 0
+        assert "Revoked characters" not in result.stdout
+        manager.revoke_characters.assert_not_called()
+
+
+@pytest.mark.parametrize("command", ["refresh", "revoke"])
+@pytest.mark.parametrize("quiet", [False, True])
+def test_character_operations_without_results_only_report_status(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, command: str, quiet: bool
+) -> None:
+    """Empty operation results produce only an optional informational notice."""
+    manager = MagicMock(spec=EveAuthManager)
+    manager.__enter__.return_value = manager
+    manager.get_credential.return_value = SimpleNamespace(
+        credential_id=UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    )
+    manager.refresh_characters.return_value = []
+    manager.list_character_identities.return_value = []
+    manager.revoke_characters.return_value = []
+    module = characters_refresh if command == "refresh" else characters_revoke
+    monkeypatch.setattr(module, "EveAuthManager", MagicMock(return_value=manager))
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "characters",
+        command,
+        "--credential-name",
+        "main",
+    ]
+    if command == "revoke":
+        args.append("--force")
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 0, result.output
+    assert result.stdout == ""
+    assert ("No characters" in result.stderr) is not quiet
+
+
 def test_character_add_requires_character_id_option(
     tmp_path: Path, character_command_service: MagicMock
 ) -> None:

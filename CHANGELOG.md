@@ -93,6 +93,9 @@ _Overview of the changes_
   retain them when `--quiet` is used.
 - Treat `--to -` as stdout for both list commands, and reject existing report
   files before fetching data unless `--overwrite` is supplied.
+- Write character refresh and revoke result lists to stdout even in quiet mode,
+  and show revoke confirmation prompts on stderr. Refresh results are labeled
+  as processed because tokens may not need refreshing.
 
 ### Security
 

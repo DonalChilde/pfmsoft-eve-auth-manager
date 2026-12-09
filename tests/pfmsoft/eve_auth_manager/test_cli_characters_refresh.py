@@ -7,7 +7,6 @@ from uuid import UUID
 import pytest
 import typer
 
-import pfmsoft.eve_auth_manager.cli.characters.refresh as refresh_module
 import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli.characters.refresh import refresh
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
@@ -157,20 +156,11 @@ def test_refresh_all_characters_exits_cleanly_when_none_found(
 def test_refresh_all_characters_prints_updated_entries(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Refresh should print a heading and refreshed characters when updates exist."""
     ctx = _make_context(tmp_path)
     resolved_cred_id = UUID("66666666-6666-6666-6666-666666666666")
-    printed: list[object] = []
-    console_kwargs: list[dict[str, object]] = []
-
-    class FakeConsole:
-        def __init__(self, **kwargs: object) -> None:
-            console_kwargs.append(dict(kwargs))
-
-        def print(self, message: object) -> None:
-            printed.append(message)
-
     class FakeManager:
         def __enter__(self) -> "FakeManager":
             return self
@@ -198,14 +188,10 @@ def test_refresh_all_characters_prints_updated_entries(
                 _make_character(credential_id=resolved_cred_id, character_id=9),
             ]
 
-    monkeypatch.setattr(refresh_module, "Console", FakeConsole)
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     refresh(ctx, credential_name="main", min_seconds=450, quiet=False)  # type: ignore[arg-type]
 
-    assert console_kwargs == [{"stderr": True}]
-    assert printed == [
-        "# Updated characters:\n",
-        "- 7: Character 7",
-        "- 9: Character 9",
-    ]
+    assert capsys.readouterr().out == (
+        "# Processed characters:\n\n- 7: Character 7\n- 9: Character 9\n"
+    )

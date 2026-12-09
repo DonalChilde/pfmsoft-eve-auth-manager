@@ -394,6 +394,9 @@ Refresh one character:
 uv run eve-auth characters refresh --credential-id <credential-uuid> --character-id <character-id>
 ```
 
+The processed-character list is written to stdout even with `--quiet`.
+It includes characters whose tokens did not need refreshing.
+
 ### 12. Revoke character authorizations
 
 Revoke all authorized characters for a credential:
@@ -407,6 +410,9 @@ Revoke specific characters:
 ```bash
 uv run eve-auth characters revoke --credential-id <credential-uuid> --character-id <id1> --character-id <id2>
 ```
+
+The revoked-character list is written to stdout even with `--quiet`. Confirmation
+prompts remain visible on stderr unless `--force` skips confirmation.
 
 ### 13. Look up EVE entity IDs
 

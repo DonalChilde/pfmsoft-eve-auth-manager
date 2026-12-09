@@ -290,19 +290,12 @@ def test_revoke_exits_cleanly_when_manager_returns_no_revocations(
 def test_revoke_all_prompts_then_prints_revoked_characters(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Revoke should prompt for all characters and print the revoked list."""
     ctx = _make_context(tmp_path)
     credential_id = UUID("21212121-2121-2121-2121-212121212121")
-    printed: list[str] = []
     prompts: list[str] = []
-
-    class FakeConsole:
-        def __init__(self, **kwargs: object) -> None:
-            return None
-
-        def print(self, message: str) -> None:
-            printed.append(message)
 
     class FakeManager:
         def __enter__(self) -> "FakeManager":
@@ -327,12 +320,11 @@ def test_revoke_all_prompts_then_prints_revoked_characters(
             assert revocation_set is None
             return {7: "Jane Capsuleer", 9: "John Capsuleer"}
 
-    monkeypatch.setattr(revoke_module, "Console", FakeConsole)
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
     monkeypatch.setattr(
         revoke_module.typer,
         "confirm",
-        lambda prompt, abort=True: prompts.append(prompt) or True,
+        lambda prompt, abort=True, err=False: prompts.append(prompt) or True,
     )
 
     revoke(ctx, credential_id=credential_id, quiet=False, force=False)  # type: ignore[arg-type]
@@ -340,11 +332,9 @@ def test_revoke_all_prompts_then_prints_revoked_characters(
     assert prompts == [
         "Are you sure you want to revoke all characters? This action cannot be undone.\n- 7 - Jane Capsuleer\n- 9 - John Capsuleer"
     ]
-    assert printed == [
-        "# Revoked characters:\n",
-        "- 7 - Jane Capsuleer",
-        "- 9 - John Capsuleer",
-    ]
+    assert capsys.readouterr().out == (
+        "# Revoked characters:\n\n- 7 - Jane Capsuleer\n- 9 - John Capsuleer\n"
+    )
 
 
 def test_revoke_selected_characters_prompts_with_selected_names(
@@ -383,7 +373,7 @@ def test_revoke_selected_characters_prompts_with_selected_names(
     monkeypatch.setattr(
         revoke_module.typer,
         "confirm",
-        lambda prompt, abort=True: prompts.append(prompt) or True,
+        lambda prompt, abort=True, err=False: prompts.append(prompt) or True,
     )
 
     revoke(ctx, credential_id=credential_id, character_id=[9], quiet=True, force=False)  # type: ignore[arg-type]

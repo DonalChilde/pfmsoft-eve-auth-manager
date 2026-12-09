@@ -52,7 +52,7 @@ def refresh(
         bool,
         typer.Option(
             "--quiet",
-            help="Suppress output messages.",
+            help="Suppress informational messages, not results or errors.",
         ),
     ] = False,
 ) -> None:
@@ -70,9 +70,9 @@ def refresh(
            greater than 1200, the command will always refresh the token.
 
     Outcome:
-        Prints the list of refreshed characters. If no authorized characters are
-        found for the selected credential, the command exits successfully with a
-        warning message.
+        Prints the list of processed characters to stdout, including those whose
+        tokens did not need refreshing. If no authorized characters are found,
+        the command exits successfully with an informational message on stderr.
     """
     if quiet:
         messenger = Console(stderr=True, quiet=True)
@@ -102,6 +102,6 @@ def refresh(
                     "[yellow]No characters found for the specified credentials.[/yellow]"
                 )
                 raise typer.Exit(0)
-        messenger.print("# Updated characters:\n")
+        typer.echo("# Processed characters:\n")
         for character in updated:
-            messenger.print(f"- {character.character_id}: {character.character_name}")
+            typer.echo(f"- {character.character_id}: {character.character_name}")

@@ -1,5 +1,7 @@
 """CLI command for revoking one or more authorized characters."""
 
+import sys
+from contextlib import redirect_stdout
 from typing import Annotated
 from uuid import UUID
 
@@ -42,7 +44,10 @@ def revoke(
         ),
     ] = None,
     quiet: Annotated[
-        bool, typer.Option("--quiet", help="Suppress output messages.")
+        bool,
+        typer.Option(
+            "--quiet", help="Suppress informational messages, not results or errors."
+        ),
     ] = False,
     force: Annotated[
         bool,
@@ -64,8 +69,9 @@ def revoke(
            revocation.
 
     Outcome:
-        Prints the list of revoked character IDs and names. If nothing is
-        revoked, the command exits successfully with a warning message.
+        Prints the list of revoked character IDs and names to stdout. If nothing
+        is revoked, the command exits successfully with an informational message
+        on stderr.
     """
     if quiet:
         messenger = Console(stderr=True, quiet=True)
@@ -109,7 +115,10 @@ def revoke(
                 for char_id in revocation_set:
                     char_name = ids_with_names[char_id]
                     prompts.append(f"- {char_id} - {char_name}")
-            if not typer.confirm("\n".join(prompts), abort=True):
+            # Typer's input prompt writes its final character to stdout.
+            with redirect_stdout(sys.stderr):
+                confirmed = typer.confirm("\n".join(prompts), abort=True, err=True)
+            if not confirmed:
                 messenger.print("[yellow]Revocation cancelled.[/yellow]")
                 raise typer.Exit(0)
         revoked = auth_manager.revoke_characters(
@@ -120,6 +129,6 @@ def revoke(
             "[yellow]No characters were revoked. They may have already been revoked.[/yellow]"
         )
         raise typer.Exit(0)
-    messenger.print("# Revoked characters:\n")
+    typer.echo("# Revoked characters:\n")
     for character in revoked:
-        messenger.print(f"- {character.character_id} - {character.character_name}")
+        typer.echo(f"- {character.character_id} - {character.character_name}")
