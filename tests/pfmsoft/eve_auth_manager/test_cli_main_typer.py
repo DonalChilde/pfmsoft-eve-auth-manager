@@ -17,6 +17,7 @@ import pfmsoft.eve_auth_manager.cli.characters.refresh as characters_refresh
 import pfmsoft.eve_auth_manager.cli.characters.revoke as characters_revoke
 import pfmsoft.eve_auth_manager.cli.credentials.add as credentials_add
 import pfmsoft.eve_auth_manager.cli.credentials.display as credentials_display
+import pfmsoft.eve_auth_manager.cli.credentials.remove as credentials_remove
 import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.cli.util.name_lookup as lookup_cli
@@ -359,6 +360,132 @@ def test_character_commands_preserve_unexpected_failures(
             "main",
             "--quiet",
         ],
+    )
+
+    assert result.exception is error
+    assert result.stdout == ""
+    fake_service.__exit__.assert_called_once()
+
+
+@pytest.mark.parametrize("lookup", ["id", "name", "summary"])
+@pytest.mark.parametrize("quiet", [False, True])
+@pytest.mark.parametrize("to_file", [False, True])
+def test_credentials_list_reports_missing_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    lookup: str,
+    quiet: bool,
+    to_file: bool,
+) -> None:
+    """Lookup failures do not print or overwrite a credential report."""
+    credential_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    error = (
+        CredentialNotFoundError(credential_name="[missing]")
+        if lookup == "name"
+        else CredentialNotFoundError(credential_id=credential_id)
+    )
+    fake_service = MagicMock(spec=EveAuthManager)
+    fake_service.__enter__.return_value = fake_service
+    fake_service.list_credentials.return_value = [
+        SimpleNamespace(credential_id=credential_id)
+    ]
+    if lookup == "summary":
+        fake_service.count_authorized_characters.side_effect = error
+    else:
+        fake_service.get_credential.side_effect = error
+    monkeypatch.setattr(
+        credentials_display, "EveAuthManager", MagicMock(return_value=fake_service)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = ["--application-directory", str(tmp_path), "credentials", "list"]
+    if lookup == "id":
+        args.extend(["--credential-id", str(credential_id)])
+    elif lookup == "name":
+        args.extend(["--credential-name", "[missing]"])
+    output = tmp_path / "credentials.md"
+    output.write_text("unchanged", encoding="utf-8")
+    if to_file:
+        args.extend(["--to", str(output), "--overwrite"])
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 1
+    assert str(error) in result.stderr
+    assert result.stdout == ""
+    assert output.read_text(encoding="utf-8") == "unchanged"
+    fake_service.__exit__.assert_called_once()
+    assert fake_service.__exit__.call_args.args[1] is error
+
+
+@pytest.mark.parametrize("missing", ["credential", "characters"])
+@pytest.mark.parametrize("quiet", [False, True])
+def test_credentials_remove_reports_missing_entities(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, missing: str, quiet: bool
+) -> None:
+    """Lookup errors during removal or associated revocation remain visible."""
+    credential_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    error = (
+        CredentialNotFoundError(credential_id=credential_id)
+        if missing == "credential"
+        else CharactersNotFoundError(credential_id=credential_id, character_ids=[42])
+    )
+    fake_service = MagicMock(spec=EveAuthManager)
+    fake_service.__enter__.return_value = fake_service
+    fake_service.remove_credential.side_effect = error
+    monkeypatch.setattr(
+        credentials_remove, "EveAuthManager", MagicMock(return_value=fake_service)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "credentials",
+        "remove",
+        str(credential_id),
+    ]
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 1
+    assert str(error) in result.stderr
+    assert result.stdout == ""
+    fake_service.__exit__.assert_called_once()
+    assert fake_service.__exit__.call_args.args[1] is error
+
+
+@pytest.mark.parametrize(
+    ("command", "module", "method"),
+    [
+        (["list", "--credential-name", "main"], credentials_display, "get_credential"),
+        (
+            ["remove", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
+            credentials_remove,
+            "remove_credential",
+        ),
+    ],
+)
+def test_credential_commands_preserve_unexpected_failures(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    command: list[str],
+    module: ModuleType,
+    method: str,
+) -> None:
+    """Unexpected service errors are not converted into lookup failures."""
+    fake_service = MagicMock(spec=EveAuthManager)
+    fake_service.__enter__.return_value = fake_service
+    error = RuntimeError("unexpected failure")
+    getattr(fake_service, method).side_effect = error
+    monkeypatch.setattr(module, "EveAuthManager", MagicMock(return_value=fake_service))
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+
+    result = CliRunner().invoke(
+        main_typer.app,
+        ["--application-directory", str(tmp_path), "credentials", *command, "--quiet"],
     )
 
     assert result.exception is error

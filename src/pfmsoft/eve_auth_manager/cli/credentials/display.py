@@ -16,6 +16,7 @@ from whenever import Instant
 
 from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
+    report_missing_entities,
     validate_output_path,
 )
 from pfmsoft.eve_auth_manager.models import AuthCredential
@@ -151,9 +152,10 @@ def display(
         messenger = Console(stderr=True)
     file_path = validate_output_path(file_path, overwrite=overwrite)
     settings = get_auth_manager_settings_from_context(ctx)
-    credentials = _get_credentials_details(
-        settings.authorization_database_path, credential_id, credential_name
-    )
+    with report_missing_entities():
+        credentials = _get_credentials_details(
+            settings.authorization_database_path, credential_id, credential_name
+        )
     if isinstance(credentials, list):
         if not credentials:
             messenger.print("[yellow]No credentials found in the database.[/yellow]")

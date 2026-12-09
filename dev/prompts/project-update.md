@@ -62,7 +62,9 @@ Work started:
   in quiet mode.
 - Report missing credential and character lookup failures in character list,
   refresh, and revoke commands, including in quiet mode.
-- Validation: 404 tests pass with Whenever deprecation warnings treated as errors;
+- Report missing credentials in credential list and removal, and missing
+  characters during removal, including in quiet mode.
+- Validation: 422 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 

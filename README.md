@@ -212,6 +212,10 @@ Detailed by credential ID:
 uv run eve-auth credentials list --credential-id <credential-uuid>
 ```
 
+`credentials list` and `credentials remove` report missing credentials on stderr
+with exit status 1, including in quiet mode. Removal also reports characters
+that disappear during associated token revocation.
+
 ### 6. Authorize and add a character
 
 ```bash

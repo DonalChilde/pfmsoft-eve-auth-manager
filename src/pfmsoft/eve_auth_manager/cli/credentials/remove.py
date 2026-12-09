@@ -8,6 +8,7 @@ from rich.console import Console
 
 from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
+    report_missing_entities,
 )
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 
@@ -33,15 +34,18 @@ def remove_credential(
 
     Notes:
         1. The command expects a valid credential UUID.
-        2. If the credential does not exist, the underlying manager raises an
-           error.
+        2. Missing credentials or characters are reported on stderr with a
+           nonzero exit.
     """
     if quiet:
         messenger = Console(stderr=True, quiet=True)
     else:
         messenger = Console(stderr=True)
     settings = get_auth_manager_settings_from_context(ctx)
-    with EveAuthManager(settings.authorization_database_path) as auth_manager:
+    with (
+        report_missing_entities(),
+        EveAuthManager(settings.authorization_database_path) as auth_manager,
+    ):
         removed = auth_manager.remove_credential(credential_id=credential_id)
     messenger.print(
         f"Credential with ID {removed.credential_id} - "
