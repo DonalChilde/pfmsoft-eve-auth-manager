@@ -9,7 +9,7 @@
 -->
 
 <!--
-release template
+release template - do not edit
 
 ## [Unreleased](https://github.com/DonalChilde/_PROJECT_NAME_/compare/_PREVIOUS_TAG_...dev) _RELEASE_DATE_ISO_
 
@@ -36,7 +36,9 @@ _Overview of the changes_
 
 ### Whats Changed in UNRELEASED
 
-_Overview of the changes_
+Modernizes the public Python and CLI APIs, standardizes credential and character
+selectors and command names, adds explicit SQLite maintenance operations, and
+reports expected authorization and storage failures without exposing details.
 
 ### Added
 
