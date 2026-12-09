@@ -220,6 +220,9 @@ uv run eve-auth characters add --character-id <character-id> --credential-id <cr
 uv run eve-auth characters add --character-id <character-id> --credential-name <credential-name>
 ```
 
+If the selected credential is not found, `characters add` reports the error on
+stderr and exits with status 1, including in quiet mode.
+
 ### 7. Get an authorization payload
 
 Use `authorize` to refresh a character if needed and emit an `AuthorizedDict`

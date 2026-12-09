@@ -14,6 +14,7 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
     require_credential_selector,
 )
+from pfmsoft.eve_auth_manager.protocols import CredentialNotFoundError
 from pfmsoft.eve_auth_manager.service import (
     AuthorizationCodeNotReceivedError,
     CharacterIdentityMismatchError,
@@ -124,6 +125,9 @@ def add(
                 credential_name=credential_name,
                 get_authorization_code=get_authorization_code,
             )
+    except CredentialNotFoundError as exc:
+        typer.echo(f"Authorization failed: {exc}", err=True)
+        raise typer.Exit(1) from exc
     except (
         AuthorizationCodeNotReceivedError,
         CharacterIdentityMismatchError,

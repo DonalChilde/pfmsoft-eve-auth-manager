@@ -58,7 +58,9 @@ Work started:
   fields, while retaining validation of non-overridden inputs.
 - Report missing credentials and characters during authorize on stderr, without
   writing a payload, including in quiet mode.
-- Validation: 382 tests pass with Whenever deprecation warnings treated as errors;
+- Report missing credentials during character authorization on stderr, including
+  in quiet mode.
+- Validation: 385 tests pass with Whenever deprecation warnings treated as errors;
   changed source files have no Pylance errors. The pre-existing
   repository-wide Ruff lint and format failures remain.
 

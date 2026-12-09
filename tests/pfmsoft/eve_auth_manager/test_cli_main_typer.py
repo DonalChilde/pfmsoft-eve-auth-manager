@@ -20,12 +20,14 @@ import pfmsoft.eve_auth_manager.cli.credentials.display as credentials_display
 import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
 import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.cli.util.name_lookup as lookup_cli
+import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli import app as embedded_app
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
     AuthorizedCharacter,
     OauthToken,
 )
+from pfmsoft.eve_auth_manager.protocols import CredentialNotFoundError
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
@@ -171,6 +173,80 @@ def test_missing_credential_selectors_are_usage_errors(
     )
     assert result.stdout == ""
     service.assert_not_called()
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+def test_character_add_reports_missing_credential(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, quiet: bool
+) -> None:
+    """Missing credentials are visible without starting the browser or callback."""
+    fake_manager = MagicMock()
+    fake_manager.__enter__.return_value = fake_manager
+    error = CredentialNotFoundError(credential_name="[missing]")
+    fake_manager.get_credential.side_effect = error
+    monkeypatch.setattr(
+        service_module, "SqliteAuthManager", MagicMock(return_value=fake_manager)
+    )
+    browser = MagicMock()
+    callback = MagicMock()
+    monkeypatch.setattr(characters_add.webbrowser, "open", browser)
+    monkeypatch.setattr(
+        characters_add, "start_web_server_and_listen_for_code", callback
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "characters",
+        "add",
+        "--character-id",
+        "42",
+        "--credential-name",
+        "[missing]",
+    ]
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 1
+    assert str(error) in result.stderr
+    assert result.stdout == ""
+    fake_manager.__exit__.assert_called_once()
+    browser.assert_not_called()
+    callback.assert_not_called()
+
+
+def test_character_add_does_not_convert_unexpected_errors(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Unexpected service errors remain distinguishable from lookup failures."""
+    fake_service = MagicMock(spec=EveAuthManager)
+    fake_service.__enter__.return_value = fake_service
+    error = RuntimeError("unexpected failure")
+    fake_service.authorize_character.side_effect = error
+    monkeypatch.setattr(
+        characters_add, "EveAuthManager", MagicMock(return_value=fake_service)
+    )
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "characters",
+            "add",
+            "--character-id",
+            "42",
+            "--credential-name",
+            "main",
+            "--quiet",
+        ],
+    )
+
+    assert result.exception is error
+    assert result.stdout == ""
+    fake_service.__exit__.assert_called_once()
 
 
 @pytest.mark.parametrize(
