@@ -1,5 +1,6 @@
 """CLI command for adding ESI application credentials from JSON input."""
 
+import sqlite3
 from pathlib import Path
 from typing import Annotated
 
@@ -95,8 +96,12 @@ def add_credentials(
             ),
             param_hint="--from",
         ) from exc
-    with EveAuthManager(settings.authorization_database_path) as auth_manager:
-        added_creds = auth_manager.add_credential(credentials)
+    try:
+        with EveAuthManager(settings.authorization_database_path) as auth_manager:
+            added_creds = auth_manager.add_credential(credentials)
+    except (sqlite3.Error, OSError) as exc:
+        typer.echo("Credential could not be added.", err=True)
+        raise typer.Exit(1) from exc
     messenger.print(
         f"Credentials added successfully for {added_creds.credential_name}"
         f" with ID: {added_creds.credential_id}"

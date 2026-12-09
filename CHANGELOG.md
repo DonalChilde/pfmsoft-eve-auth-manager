@@ -120,6 +120,8 @@ _Overview of the changes_
   characters during removal, on stderr even in quiet mode.
 - Report reset filesystem, SQLite, and EVE SSO errors on stderr, warning that
   the database may have already been deleted or partially recreated.
+- Report `credentials add` SQLite and database setup failures on stderr without
+  exception details.
 - Report ESI request and invalid-response errors from `util name-lookup` on
   stderr, even in quiet mode, without writing results.
 

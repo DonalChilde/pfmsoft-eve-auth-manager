@@ -1,14 +1,18 @@
 """Tests for the credentials add CLI command."""
 
 import json
+import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 from uuid import UUID
 
 import pytest
+from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.credentials.add as add_module
 import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
+import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli.credentials.add import add_credentials
 from pfmsoft.eve_auth_manager.models import EsiAppCredential
@@ -23,6 +27,95 @@ def _make_context(tmp_path: Path) -> SimpleNamespace:
         logging_directory=tmp_path / "logs",
     )
     return SimpleNamespace(obj={SETTINGS_KEY: settings})
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+def test_add_credentials_reports_sqlite_failure(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    quiet: bool,
+) -> None:
+    """SQLite failures are visible and do not expose exception details."""
+    manager = MagicMock()
+    manager.__enter__.return_value = manager
+    error = sqlite3.OperationalError("private-database-marker")
+    manager.add_credential.side_effect = error
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: manager)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda log_dir: None)
+    monkeypatch.setattr(
+        cli_helpers,
+        "get_stdin",
+        lambda: json.dumps(
+            {
+                "name": "Main App",
+                "description": "",
+                "clientId": "client-id",
+                "clientSecret": "secret",
+                "callbackUrl": "http://localhost/callback",
+                "scopes": [],
+            }
+        ),
+    )
+    args = [
+        "--application-directory",
+        str(tmp_path),
+        "credentials",
+        "add",
+    ]
+    if quiet:
+        args.append("--quiet")
+
+    result = CliRunner().invoke(main_typer.app, args)
+
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert "Credential could not be added." in result.stderr
+    assert "private-database-marker" not in result.stderr
+    assert "Credentials added successfully" not in result.stderr
+    manager.__exit__.assert_called_once()
+
+
+def test_add_credentials_preserves_unexpected_failures(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Unexpected storage failures are not converted into SQLite errors."""
+    manager = MagicMock()
+    manager.__enter__.return_value = manager
+    error = RuntimeError("unexpected failure")
+    manager.add_credential.side_effect = error
+    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: manager)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda log_dir: None)
+    monkeypatch.setattr(
+        cli_helpers,
+        "get_stdin",
+        lambda: json.dumps(
+            {
+                "name": "Main App",
+                "description": "",
+                "clientId": "client-id",
+                "clientSecret": "secret",
+                "callbackUrl": "http://localhost/callback",
+                "scopes": [],
+            }
+        ),
+    )
+
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "credentials",
+            "add",
+            "--quiet",
+        ],
+    )
+
+    assert result.exception is error
+    assert result.stdout == ""
+    assert "Credential could not be added." not in result.stderr
+    manager.__exit__.assert_called_once()
 
 
 def test_add_credentials_reads_json_from_stdin(

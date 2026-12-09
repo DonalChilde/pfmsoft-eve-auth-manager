@@ -78,7 +78,9 @@ Work started:
   been deleted or partially recreated, including in quiet mode.
 - Report ESI name-lookup HTTP and invalid-response errors on stderr without
   writing results, including in quiet mode.
-- Validation: 483 tests pass with Whenever deprecation warnings treated as errors;
+- Report credential-add SQLite and database setup failures on stderr without
+  exposing exception details.
+- Validation: 486 tests pass with Whenever deprecation warnings treated as errors;
   the changed character-add source has no editor-reported errors. The
   pre-existing repository-wide Ruff lint and format failures remain.
 

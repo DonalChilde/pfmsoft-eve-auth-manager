@@ -197,6 +197,8 @@ field values. The same applies to invalid `authorize --from` JSON and missing
 authorization arguments, including in quiet mode.
 Input files must be UTF-8. When using `--from -`, pipe or redirect input rather
 than entering it at an interactive terminal.
+SQLite or database setup failures are reported on stderr without exposing
+exception details.
 
 ### 5. Display credentials
 
