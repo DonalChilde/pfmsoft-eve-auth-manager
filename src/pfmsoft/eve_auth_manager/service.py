@@ -13,6 +13,7 @@ from pfmsoft.eve_auth_manager.auth import token_tools
 from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
     generate_request_params,
 )
+from pfmsoft.eve_auth_manager.min_seconds import MinSeconds, validate_min_seconds
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
     AuthorizedCharacter,
@@ -149,9 +150,10 @@ class EveAuthManager:
         ]
 
     def refresh_character(
-        self, *, credential_id: UUID, character_id: int, min_seconds: int = 300
+        self, *, credential_id: UUID, character_id: int, min_seconds: MinSeconds = 300
     ) -> AuthorizedCharacter:
         """Refresh one character if its remaining token lifetime is too short."""
+        validate_min_seconds(min_seconds)
         return self._manager.refresh_character(
             credential_id, character_id, min_seconds=min_seconds
         )
@@ -161,9 +163,10 @@ class EveAuthManager:
         *,
         credential_id: UUID,
         character_ids: set[int] | None = None,
-        min_seconds: int = 300,
+        min_seconds: MinSeconds = 300,
     ) -> list[AuthorizedCharacter]:
         """Refresh selected characters, or all when character_ids is None."""
+        validate_min_seconds(min_seconds)
         return self._manager.refresh_characters(
             credential_id, character_ids=character_ids, min_seconds=min_seconds
         )
@@ -267,7 +270,7 @@ class EveAuthManager:
         character_id: int,
         credential_id: UUID | None = None,
         credential_name: str | None = None,
-        min_seconds: int = 300,
+        min_seconds: MinSeconds = 300,
     ) -> AuthorizedDict:
         """Return a current access-token payload for an authorized character.
 
@@ -276,6 +279,7 @@ class EveAuthManager:
             credential_id: Credential ID, taking precedence over credential_name.
             credential_name: Credential name when credential_id is not provided.
             min_seconds: Refresh if the token has less than this lifetime remaining.
+                Use -1 to force a refresh.
 
         Returns:
             An authorization payload containing the access token but no refresh token.
@@ -283,6 +287,7 @@ class EveAuthManager:
         Raises:
             ValueError: If no credential selector is provided.
         """
+        validate_min_seconds(min_seconds)
         credential = self.get_credential(
             credential_id=credential_id, credential_name=credential_name
         )
@@ -305,7 +310,7 @@ class EveAuthManager:
         character_id: int,
         credential_id: UUID | None = None,
         credential_name: str | None = None,
-        min_seconds: int = 300,
+        min_seconds: MinSeconds = 300,
     ) -> dict[str, object]:
         """Refresh a character token and fetch its ESI character attributes.
 
@@ -314,6 +319,7 @@ class EveAuthManager:
             credential_id: Credential ID, taking precedence over credential_name.
             credential_name: Credential name when credential_id is not provided.
             min_seconds: Refresh if the token has less than this lifetime remaining.
+                Use -1 to force a refresh.
 
         Returns:
             The JSON object returned by the ESI character attributes endpoint.
@@ -323,6 +329,7 @@ class EveAuthManager:
             TokenRefreshError: If the access token cannot be refreshed.
             DecodeTokenError: If the refreshed token cannot be validated.
         """
+        validate_min_seconds(min_seconds)
         credential = self.get_credential(
             credential_id=credential_id, credential_name=credential_name
         )

@@ -51,7 +51,9 @@ def example(
         int,
         typer.Option(
             "--min-seconds",
-            help="Refresh the access token if its lifetime is below this value.",
+            help="Refresh below this lifetime; use -1 to force. Valid range: -1 or 0 to 1200.",
+            min=-1,
+            max=1200,
         ),
     ] = 300,
     indent: Annotated[

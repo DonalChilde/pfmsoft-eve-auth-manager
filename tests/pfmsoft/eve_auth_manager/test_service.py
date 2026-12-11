@@ -258,6 +258,45 @@ def test_get_authorization_payload_returns_refreshed_access_token_only(
     }
 
 
+def test_get_authorization_payload_passes_force_refresh_sentinel(
+    tmp_path: Path, authorization_setup: tuple[MagicMock, MagicMock, MagicMock]
+) -> None:
+    """The managed authorization API forwards the explicit force-refresh sentinel."""
+    manager, _, _ = authorization_setup
+
+    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+        service.get_authorization_payload(
+            credential_id=CREDENTIAL_ID,
+            character_id=42,
+            min_seconds=-1,
+        )
+
+    manager.refresh_character.assert_called_once_with(
+        credential_id=CREDENTIAL_ID, character_id=42, min_seconds=-1
+    )
+
+
+@pytest.mark.parametrize("min_seconds", [-2, 1201, True, 1.5, "300", None])
+def test_managed_api_rejects_invalid_min_seconds(
+    tmp_path: Path,
+    authorization_setup: tuple[MagicMock, MagicMock, MagicMock],
+    min_seconds: object,
+) -> None:
+    """Managed service methods reject out-of-range and non-integer thresholds."""
+    manager, _, _ = authorization_setup
+
+    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+        with pytest.raises(ValueError, match="min_seconds"):
+            service.get_authorization_payload(
+                credential_id=CREDENTIAL_ID,
+                character_id=42,
+                min_seconds=min_seconds,  # type: ignore[arg-type]
+            )
+
+    manager.get_credential.assert_not_called()
+    manager.refresh_character.assert_not_called()
+
+
 def test_get_authorization_payload_requires_credential_selector(
     tmp_path: Path, authorization_setup: tuple[MagicMock, MagicMock, MagicMock]
 ) -> None:

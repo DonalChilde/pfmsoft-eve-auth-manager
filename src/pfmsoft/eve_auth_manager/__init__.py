@@ -12,6 +12,7 @@ if TYPE_CHECKING:
         TokenRevocationError,
         TokenValidationError,
     )
+    from pfmsoft.eve_auth_manager.min_seconds import MinSeconds
     from pfmsoft.eve_auth_manager.models import (
         AuthCredential,
         AuthorizedCharacter,
@@ -84,6 +85,7 @@ _EXPORT_MODULES: dict[str, tuple[str, ...]] = {
         "OauthToken",
         "ValidatedToken",
     ),
+    "min_seconds": ("MinSeconds",),
     "name_lookup": ("NameLookupEntity", "NameLookupResult", "lookup_names"),
     "protocols": (
         "AuthManagerError",
@@ -134,6 +136,7 @@ __all__ = [
     "EveAuthManagerSettingsPydantic",
     "NameLookupEntity",
     "NameLookupResult",
+    "MinSeconds",
     "NewTokenRequestError",
     "OAuthMetadataTD",
     "OAuthMetadataTimestamped",

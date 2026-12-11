@@ -174,6 +174,37 @@ def write_authorized_character(
         )
 
 
+def write_authorized_character_if_token_matches(
+    connection: sqlite3.Connection,
+    *,
+    character: AuthorizedCharacter,
+    expected_character: AuthorizedCharacter,
+) -> bool:
+    """Update an authorized character only if its token has not changed.
+
+    Returns:
+        True if the update was committed; False if another refresh changed the token.
+    """
+    expected_token = json_io.json_dumps(expected_character.oauth_token.token_data)
+    with connection:
+        cursor = connection.execute(
+            """
+            UPDATE authorized_characters
+            SET character_name = ?, expires_at = ?, oauth_token = ?
+            WHERE credential_id = ? AND character_id = ? AND oauth_token = ?
+            """,
+            (
+                character.character_name,
+                character.expires_at,
+                json_io.json_dumps(character.oauth_token.token_data),
+                str(character.credential_id),
+                character.character_id,
+                expected_token,
+            ),
+        )
+    return cursor.rowcount == 1
+
+
 def query_authorized_character(
     connection: sqlite3.Connection, *, credential_id: UUID, character_id: int
 ) -> AuthorizedCharacter | None:

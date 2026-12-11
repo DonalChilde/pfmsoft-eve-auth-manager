@@ -38,7 +38,8 @@ _Overview of the changes_
 
 Modernizes the public Python and CLI APIs, standardizes credential and character
 selectors and command names, adds explicit SQLite maintenance operations, and
-reports expected authorization and storage failures without exposing details.
+reports expected authorization and storage failures without exposing details,
+and supports coordinated forced token refreshes.
 
 ### Added
 
@@ -51,6 +52,8 @@ reports expected authorization and storage failures without exposing details.
   a caller-provided authorization-code callback.
 - Add `EveAuthManager.get_authorization_payload` to obtain a current access-token
   payload from Python.
+- Accept `min_seconds=-1` in managed authorization operations to force a token
+  refresh, coordinating overlapping refreshes and protecting newer stored tokens.
 - Add `EveAuthManager` operations for adding, retrieving, listing, and removing
   credentials, and counting their authorized characters.
 - Add `EveAuthManager` operations to retrieve, list, refresh, and revoke

@@ -168,26 +168,35 @@ def test_refresh_token_posts_expected_payload(monkeypatch: pytest.MonkeyPatch) -
 
 
 @pytest.mark.parametrize(
-    ("error", "pattern"),
+    ("error", "message"),
     [
-        (FakeHTTPError("boom"), "HTTP error during token refresh: boom"),
-        (RuntimeError("boom"), "Unexpected error during token refresh: boom"),
+        (FakeHTTPError("refresh-token-marker"), "HTTP error during token refresh."),
+        (
+            RuntimeError("refresh-token-marker"),
+            "Unexpected error during token refresh.",
+        ),
     ],
 )
 def test_refresh_token_wraps_errors(
-    monkeypatch: pytest.MonkeyPatch, error: Exception, pattern: str
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+    message: str,
 ) -> None:
-    """Token refresh should map HTTP and unexpected failures to domain errors."""
+    """Token refresh errors stay explicit without including sensitive details."""
     monkeypatch.setattr(oauth_tokens, "HTTPError", FakeHTTPError)
     session = FakeSession(FakeResponse({}, error=error))
 
-    with pytest.raises(oauth_tokens.TokenRefreshError, match=pattern):
+    with pytest.raises(oauth_tokens.TokenRefreshError) as exc_info:
         oauth_tokens.refresh_token(
             refresh_token="refresh-token",
             client_id="client-id",
             token_endpoint="https://issuer.example/token",
             session=session,  # type: ignore[arg-type]
         )
+    assert str(exc_info.value) == message
+    assert "refresh-token-marker" not in caplog.text
+    assert exc_info.value.__suppress_context__
 
 
 def test_revoke_refresh_token_posts_expected_payload(

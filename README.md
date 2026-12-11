@@ -239,6 +239,8 @@ uv run eve-auth authorize --credential-name <credential-name> --character-id <ch
 
 `--min-seconds 1200` requests refresh behavior for the maximum supported token
 lifetime window before a refresh is skipped.
+Use `--min-seconds -1` to force a refresh regardless of the token's remaining
+lifetime. Other accepted values range from 0 to 1200 seconds.
 
 If the credential or character is not found, `authorize` reports the error on
 stderr and exits with status 1, including in quiet mode.

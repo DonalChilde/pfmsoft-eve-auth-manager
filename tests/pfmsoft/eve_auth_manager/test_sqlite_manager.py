@@ -2,7 +2,9 @@
 
 # pyright: standard
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event, Lock
 from types import SimpleNamespace
 from uuid import UUID, uuid5
 
@@ -179,6 +181,148 @@ def test_manager_enter_fetches_and_caches_oauth_metadata(
         assert second.oauth_metadata.metadata == _metadata_payload()
     finally:
         second.__exit__(None, None, None)
+
+
+@pytest.mark.parametrize("min_seconds", [-2, 1201, True, 1.5, "300", None])
+def test_manager_rejects_invalid_min_seconds(
+    tmp_path: Path, min_seconds: object
+) -> None:
+    """SQLite manager methods reject invalid thresholds before database access."""
+    manager = SqliteAuthManager(tmp_path / "auth.db")
+
+    with pytest.raises(ValueError, match="min_seconds"):
+        manager.refresh_character(
+            UUID("abababab-abab-abab-abab-abababababab"),
+            7,
+            min_seconds=min_seconds,  # type: ignore[arg-type]
+        )
+    with pytest.raises(ValueError, match="min_seconds"):
+        manager.refresh_characters(
+            UUID("abababab-abab-abab-abab-abababababab"),
+            min_seconds=min_seconds,  # type: ignore[arg-type]
+        )
+
+
+def test_concurrent_forced_refresh_waiter_observes_committed_token(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Only one overlapping force-refresh runs, and both callers get its result."""
+    credential_id = UUID("abababab-abab-abab-abab-abababababab")
+    current_timestamp = Instant.now().timestamp()
+    manager, _events = _enter_manager(tmp_path, monkeypatch)
+    app_credential = _make_app_credential("concurrent-app")
+    credential = AuthCredential(
+        credential_id=credential_id,
+        name=app_credential.name,
+        description=app_credential.description,
+        clientId=app_credential.clientId,
+        clientSecret=app_credential.clientSecret,
+        callbackUrl=app_credential.callbackUrl,
+        scopes=app_credential.scopes,
+        created_at=1_234,
+    )
+    stored_character = AuthorizedCharacter(
+        character_id=7,
+        credential_id=credential_id,
+        character_name="Concurrent Character",
+        expires_at=current_timestamp + 3_600,
+        oauth_token=OauthToken(
+            token_data={
+                "access_token": "old-access-token",
+                "refresh_token": "old-refresh-token",
+                "expires_in": 3_600,
+                "token_type": "Bearer",
+            }
+        ),
+    )
+    refreshed_token = OauthToken(
+        token_data={
+            "access_token": "new-access-token",
+            "refresh_token": "new-refresh-token",
+            "expires_in": 7_200,
+            "token_type": "Bearer",
+        }
+    )
+    refreshed_character = AuthorizedCharacter(
+        character_id=7,
+        credential_id=credential_id,
+        character_name="Concurrent Character",
+        expires_at=current_timestamp + 7_200,
+        oauth_token=refreshed_token,
+    )
+    manager_module.query.write_credentials(
+        manager._connection_check(), credentials=credential
+    )
+    manager_module.query.write_authorized_character(
+        manager._connection_check(), character=stored_character
+    )
+    db_path = manager._db_path
+    manager.__exit__(None, None, None)
+
+    refresh_started = Event()
+    second_lock_requested = Event()
+    release_refresh = Event()
+    call_lock = Lock()
+    lock_call_count = 0
+    refresh_call_count = 0
+    original_get_refresh_lock = manager_module._get_refresh_lock
+
+    def tracked_get_refresh_lock(
+        path: Path, requested_credential_id: UUID, requested_character_id: int
+    ) -> Lock:
+        nonlocal lock_call_count
+        with call_lock:
+            lock_call_count += 1
+            if lock_call_count == 2:
+                second_lock_requested.set()
+        return original_get_refresh_lock(
+            path, requested_credential_id, requested_character_id
+        )
+
+    def refresh_token(**kwargs: object) -> OauthToken:
+        nonlocal refresh_call_count
+        with call_lock:
+            refresh_call_count += 1
+            is_first_call = refresh_call_count == 1
+        if is_first_call:
+            refresh_started.set()
+            if not release_refresh.wait(timeout=5):
+                raise TimeoutError("Test refresh was not released.")
+        return refreshed_token
+
+    monkeypatch.setattr(manager_module, "_get_refresh_lock", tracked_get_refresh_lock)
+    monkeypatch.setattr(
+        manager_module.token_tools, "refresh_existing_token", refresh_token
+    )
+    monkeypatch.setattr(
+        manager_module.token_tools,
+        "validate_token",
+        lambda **kwargs: SimpleNamespace(
+            character_id=7, character_name="Concurrent Character"
+        ),
+    )
+    monkeypatch.setattr(
+        manager_module.token_tools,
+        "create_character_token",
+        lambda **kwargs: refreshed_character,
+    )
+
+    def force_refresh() -> AuthorizedCharacter:
+        with SqliteAuthManager(db_path) as auth_manager:
+            return auth_manager.refresh_character(credential_id, 7, min_seconds=-1)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(force_refresh)
+        assert refresh_started.wait(timeout=5)
+        second = executor.submit(force_refresh)
+        assert second_lock_requested.wait(timeout=5)
+        release_refresh.set()
+        first_result = first.result(timeout=5)
+        second_result = second.result(timeout=5)
+
+    assert refresh_call_count == 1
+    assert first_result == refreshed_character
+    assert second_result == refreshed_character
 
 
 def test_manager_closes_resources_when_enter_fails(

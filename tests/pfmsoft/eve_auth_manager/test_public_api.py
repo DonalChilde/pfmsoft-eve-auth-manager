@@ -44,6 +44,7 @@ import pfmsoft.eve_auth_manager as package
                 "AuthorizedDict",
             ],
         ),
+        ("min_seconds", ["MinSeconds"]),
         (
             "service",
             [

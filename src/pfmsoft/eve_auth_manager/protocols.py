@@ -1,13 +1,13 @@
 """Protocol and exception types for auth manager implementations."""
 
 from collections.abc import Iterable
-from typing import Annotated, Protocol
+from typing import Protocol
 from uuid import UUID
 
-from annotated_types import Ge, Le
 from httpx2 import Client
 from jwt import PyJWKClient
 
+from pfmsoft.eve_auth_manager.min_seconds import MinSeconds
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
     AuthorizedCharacter,
@@ -245,7 +245,7 @@ class AuthManagerProtocol(Protocol):
         credential_id: UUID,
         character_id: int,
         *,
-        min_seconds: Annotated[int, Ge(0), Le(1200)] = 300,
+        min_seconds: MinSeconds = 300,
     ) -> AuthorizedCharacter:
         """Refresh the authorized character for the given character ID.
 
@@ -269,7 +269,7 @@ class AuthManagerProtocol(Protocol):
         credential_id: UUID,
         character_ids: set[int] | None = None,
         *,
-        min_seconds: Annotated[int, Ge(0), Le(1200)] = 300,
+        min_seconds: MinSeconds = 300,
     ) -> list[AuthorizedCharacter]:
         """Refresh authorized characters for the given credential ID.
 
