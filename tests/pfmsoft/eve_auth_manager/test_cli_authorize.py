@@ -426,6 +426,8 @@ def test_authorize_cli_accepts_canonical_selectors_with_json(
             str(cli_id),
             "--credential-name",
             "cli-name",
+            "--min-seconds",
+            "-1",
         ],
         input='{"credential_id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",'
         '"credential_name":"json-name","character_id":42}',
@@ -436,8 +438,36 @@ def test_authorize_cli_accepts_canonical_selectors_with_json(
         credential_id=cli_id,
         credential_name="cli-name",
         character_id=42,
-        min_seconds=300,
+        min_seconds=-1,
     )
+
+
+@pytest.mark.parametrize("min_seconds", ["-2", "1201"])
+def test_authorize_cli_rejects_out_of_range_min_seconds(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, min_seconds: str
+) -> None:
+    """CLI threshold options enforce the shared supported range."""
+    fake_service = MagicMock()
+    monkeypatch.setattr(authorize_module, "EveAuthManager", fake_service)
+    monkeypatch.setattr(main_typer, "setup_logging", MagicMock())
+
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "authorize",
+            "--credential-name",
+            "main",
+            "--character-id",
+            "42",
+            "--min-seconds",
+            min_seconds,
+        ],
+    )
+
+    assert result.exit_code == 2
+    fake_service.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -534,6 +564,16 @@ def test_authorize_cli_overrides_invalid_corresponding_json_field(
         ),
         (
             {"credential_name": "main", "character_id": 42, "min_seconds": None},
+            [],
+            "min_seconds",
+        ),
+        (
+            {"credential_name": "main", "character_id": 42, "min_seconds": True},
+            [],
+            "min_seconds",
+        ),
+        (
+            {"credential_name": "main", "character_id": 42, "min_seconds": "300"},
             [],
             "min_seconds",
         ),

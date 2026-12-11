@@ -20,6 +20,7 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     require_credential_selector,
     validate_output_path,
 )
+from pfmsoft.eve_auth_manager.min_seconds import MinSeconds
 from pfmsoft.eve_auth_manager.models import AuthorizedDictRoot
 from pfmsoft.eve_auth_manager.protocols import (
     CharacterNotFoundError,
@@ -34,7 +35,7 @@ class _Arguments(TypedDict):
     credential_id: NotRequired[UUID]
     credential_name: NotRequired[str]
     character_id: int
-    min_seconds: int
+    min_seconds: MinSeconds
 
 
 ArgumentsRoot = RootModel[_Arguments]
@@ -91,7 +92,10 @@ def authorize(
         typer.Option(
             "--min-seconds",
             help="Minimum number of seconds remaining on the access token before it will "
-            "be refreshed. Defaults to 300 when not provided in JSON.",
+            "be refreshed. Use -1 to force a refresh; otherwise use 0 through 1200. "
+            "Defaults to 300 when not provided in JSON.",
+            min=-1,
+            max=1200,
         ),
     ] = None,
     indent: Annotated[

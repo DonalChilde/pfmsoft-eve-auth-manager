@@ -126,12 +126,12 @@ def refresh_token(
         response = session.post(token_endpoint, headers=headers, data=payload)
         response.raise_for_status()
         result = response.json()
-    except HTTPError as e:
-        logger.error(f"HTTP error during token refresh: {e}")
-        raise TokenRefreshError(f"HTTP error during token refresh: {e}") from e
-    except Exception as e:
-        logger.error(f"Unexpected error during token refresh: {e}")
-        raise TokenRefreshError(f"Unexpected error during token refresh: {e}") from e
+    except HTTPError:
+        logger.error("HTTP error during token refresh")
+        raise TokenRefreshError("HTTP error during token refresh.") from None
+    except Exception:
+        logger.error("Unexpected error during token refresh")
+        raise TokenRefreshError("Unexpected error during token refresh.") from None
     return result
 
 

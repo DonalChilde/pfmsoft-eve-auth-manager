@@ -25,6 +25,7 @@ from pfmsoft.eve_auth_manager.sqlite.query_helpers import (
     query_credentials,
     query_oauth_metadata,
     write_authorized_character,
+    write_authorized_character_if_token_matches,
     write_credentials,
     write_oauth_metadata,
 )
@@ -197,6 +198,59 @@ def test_authorized_character_queries_round_trip_update_and_delete(
         assert query_authorized_characters(
             connection, credential_id=credential.credential_id
         ) == [updated_first]
+    finally:
+        connection.close()
+
+
+def test_authorized_character_refresh_write_does_not_replace_newer_token(
+    tmp_path: Path,
+) -> None:
+    """Conditional token writes leave a newer committed character untouched."""
+    credential_id = UUID("44444444-4444-4444-4444-444444444444")
+    previous_character = _make_character(credential_id=credential_id, character_id=7)
+    latest_character = AuthorizedCharacter(
+        character_id=7,
+        credential_id=credential_id,
+        character_name="Latest Character",
+        expires_at=9_999,
+        oauth_token=OauthToken(
+            token_data={
+                "access_token": "latest-access-token",
+                "refresh_token": "latest-refresh-token",
+                "expires_in": 7_200,
+                "token_type": "Bearer",
+            }
+        ),
+    )
+    stale_result = AuthorizedCharacter(
+        character_id=7,
+        credential_id=credential_id,
+        character_name="Stale Character",
+        expires_at=8_888,
+        oauth_token=OauthToken(
+            token_data={
+                "access_token": "stale-access-token",
+                "refresh_token": "stale-refresh-token",
+                "expires_in": 7_200,
+                "token_type": "Bearer",
+            }
+        ),
+    )
+    connection = _open_db(tmp_path)
+    try:
+        write_authorized_character(connection, character=latest_character)
+
+        assert not write_authorized_character_if_token_matches(
+            connection,
+            character=stale_result,
+            expected_character=previous_character,
+        )
+        assert (
+            query_authorized_character(
+                connection, credential_id=credential_id, character_id=7
+            )
+            == latest_character
+        )
     finally:
         connection.close()
 

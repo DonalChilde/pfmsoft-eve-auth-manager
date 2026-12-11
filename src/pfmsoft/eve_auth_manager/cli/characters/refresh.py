@@ -50,7 +50,9 @@ def refresh(
         int,
         typer.Option(
             "--min-seconds",
-            help="Refresh only when token lifetime is below this many seconds.",
+            help="Refresh below this lifetime; use -1 to force. Valid range: -1 or 0 to 1200.",
+            min=-1,
+            max=1200,
         ),
     ] = 300,
     quiet: Annotated[
@@ -71,8 +73,8 @@ def refresh(
            selected credential are refreshed.
         4. Character refresh is skipped when the token lifetime is greater than
            or equal to --min-seconds.
-        5. Maximum token lifetime is 20 minutes (1200 seconds). If --min-seconds is
-           greater than 1200, the command will always refresh the token.
+        5. Maximum token lifetime is 20 minutes (1200 seconds). Use -1 to force a
+           refresh; other values must be between 0 and 1200.
 
     Outcome:
         Prints the list of processed characters to stdout, including those whose
