@@ -18,8 +18,13 @@ from typing import Annotated
 import typer
 
 from pfmsoft.eve_auth_manager import __app_name__, __version__
+from pfmsoft.eve_auth_manager.cli.helpers import STANDALONE_CONTEXT_KEY
 from pfmsoft.eve_auth_manager.logging_config import setup_logging
-from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, get_settings
+from pfmsoft.eve_auth_manager.settings import (
+    SETTINGS_KEY,
+    get_settings,
+    initialize_app,
+)
 
 from . import app as auth_manager_app
 from .authorize import app as authorize_app
@@ -34,7 +39,7 @@ def default_options(
         Path | None,
         typer.Option(
             "--application-directory",
-            help="Application directory for the database and logs.",
+            help="Application directory for configuration, database, and logs.",
         ),
     ] = None,
 ) -> None:
@@ -49,17 +54,26 @@ def default_options(
         The resolved EveAuthManagerSettings object is stored in ctx.obj under
         the SETTINGS_KEY key.
     """
+    invoked_subcommand = getattr(ctx, "invoked_subcommand", None)
+    is_utility_group = invoked_subcommand == "util"
     try:
-        settings = get_settings(application_directory)
-    except ValueError as exc:
-        raise typer.BadParameter(
-            str(exc), param_hint="--application-directory"
-        ) from exc
-    setup_logging(log_dir=settings.logging_directory)
-    ctx.obj = {SETTINGS_KEY: settings}
-    logger.info(
-        f"Starting {__app_name__} v{__version__} with settings: {asdict(settings)!r}"
-    )
+        settings = get_settings(
+            application_directory,
+            load_config=not is_utility_group,
+        )
+        if invoked_subcommand not in (None, "version", "util"):
+            initialize_app(settings)
+            setup_logging(log_dir=settings.logging_directory)
+            logger.info(
+                f"Starting {__app_name__} v{__version__} with settings: "
+                f"{asdict(settings)!r}"
+            )
+    except (OSError, ValueError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    ctx.obj = {
+        SETTINGS_KEY: settings,
+        STANDALONE_CONTEXT_KEY: True,
+    }
 
 
 app = typer.Typer(

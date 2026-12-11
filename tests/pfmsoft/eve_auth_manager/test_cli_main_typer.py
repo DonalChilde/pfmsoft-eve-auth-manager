@@ -47,12 +47,14 @@ def test_default_options_initializes_context_and_logging(
         authorization_database_path=tmp_path / "auth.db",
         logging_directory=tmp_path / "logs",
     )
-    ctx = SimpleNamespace(obj=None)
+    ctx = SimpleNamespace(obj=None, invoked_subcommand="credentials")
     calls: dict[str, object] = {}
 
     monkeypatch.setattr(
-        main_typer, "get_settings", lambda application_directory: settings
+        main_typer, "get_settings", lambda application_directory, **kwargs: settings
     )
+    initialize = MagicMock()
+    monkeypatch.setattr(main_typer, "initialize_app", initialize)
     monkeypatch.setattr(
         main_typer,
         "setup_logging",
@@ -66,7 +68,8 @@ def test_default_options_initializes_context_and_logging(
 
     main_typer.default_options(ctx)  # type: ignore[arg-type]
 
-    assert ctx.obj == {SETTINGS_KEY: settings}
+    assert ctx.obj == {SETTINGS_KEY: settings, "_eve_auth_manager_standalone": True}
+    initialize.assert_called_once_with(settings)
     assert calls["log_dir"] == settings.logging_directory
     assert "Starting" in str(calls["message"])
     assert "with settings:" in str(calls["message"])
@@ -84,7 +87,7 @@ def test_main_app_help_lists_top_level_command_groups(
     runner = CliRunner()
 
     monkeypatch.setattr(
-        main_typer, "get_settings", lambda application_directory: settings
+        main_typer, "get_settings", lambda application_directory, **kwargs: settings
     )
     monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
     monkeypatch.setattr(main_typer.logger, "info", lambda message: None)
@@ -96,6 +99,43 @@ def test_main_app_help_lists_top_level_command_groups(
     assert "credentials" in result.stdout
     assert "characters" in result.stdout
     assert "util" in result.stdout
+
+
+def test_version_command_resolves_settings_without_initializing_files(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Settings inspection does not create config, app, or log files."""
+    setup_logging = MagicMock()
+    monkeypatch.setattr(main_typer, "setup_logging", setup_logging)
+    result = CliRunner().invoke(
+        main_typer.app,
+        ["--application-directory", str(tmp_path), "version"],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert not list(tmp_path.iterdir())
+    setup_logging.assert_not_called()
+
+
+def test_operational_command_initializes_configuration(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Operational standalone commands explicitly initialize the app."""
+    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    result = CliRunner().invoke(
+        main_typer.app,
+        [
+            "--application-directory",
+            str(tmp_path),
+            "credentials",
+            "list",
+            "--help",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / "config.toml").is_file()
+    assert (tmp_path / "logs").is_dir()
 
 
 @pytest.mark.parametrize("group", ["credentials", "characters"])
@@ -1201,7 +1241,7 @@ def test_application_directory_option_overrides_environment_and_dotenv(
 
     assert result.exit_code == 0, result.output
     assert str(tmp_path / "cli" / "eve_auth_manager.sqlite") in result.stdout
-    assert (tmp_path / "cli" / "logs").is_dir()
+    assert not (tmp_path / "cli").exists()
     assert not (tmp_path / "env").exists()
     assert not (tmp_path / "dotenv").exists()
 
@@ -1221,7 +1261,7 @@ def test_application_directory_environment_overrides_dotenv(
 
     assert result.exit_code == 0, result.output
     assert str(tmp_path / "env" / "eve_auth_manager.sqlite") in result.stdout
-    assert (tmp_path / "env" / "logs").is_dir()
+    assert not (tmp_path / "env").exists()
     assert not (tmp_path / "dotenv").exists()
 
 
@@ -1240,7 +1280,7 @@ def test_application_directory_uses_dotenv_without_environment(
 
     assert result.exit_code == 0, result.output
     assert str(tmp_path / "dotenv" / "eve_auth_manager.sqlite") in result.stdout
-    assert (tmp_path / "dotenv" / "logs").is_dir()
+    assert not (tmp_path / "dotenv").exists()
 
 
 def test_application_directory_dotenv_dev_overrides_dotenv(

@@ -1,7 +1,7 @@
 """Public application operations for managing EVE authorization."""
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
@@ -21,8 +21,8 @@ from pfmsoft.eve_auth_manager.models import (
     EsiAppCredential,
 )
 from pfmsoft.eve_auth_manager.protocols import AuthManagerError
-from pfmsoft.eve_auth_manager.settings import USER_AGENT
 from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
 
 
 class AuthorizationCodeNotReceivedError(AuthManagerError):
@@ -70,9 +70,25 @@ class CharacterAuthorizationResult:
 class EveAuthManager:
     """High-level authorization service owning a SQLite auth manager."""
 
-    def __init__(self, database_path: str | Path) -> None:
-        """Create a service for the given SQLite database path."""
-        self._manager = SqliteAuthManager(database_path)
+    def __init__(
+        self,
+        database_path: str | Path,
+        *,
+        host_identity: Sequence[HostIdentity] | None = None,
+    ) -> None:
+        """Create a service for the given SQLite database path.
+
+        Args:
+            database_path: Path to the SQLite auth database.
+            host_identity: Optional narrow-to-broad host identity chain.
+        """
+        self._user_agent = build_user_agent(host_identity)
+        if host_identity is None:
+            self._manager = SqliteAuthManager(database_path)
+        else:
+            self._manager = SqliteAuthManager(
+                database_path, host_identity=host_identity
+            )
 
     def __enter__(self) -> EveAuthManager:
         """Open the database and OAuth resources."""
@@ -238,6 +254,7 @@ class EveAuthManager:
             authorization_code=code,
             code_verifier=request.code_verifier,
             oauth_metadata=metadata,
+            user_agent=self._user_agent,
         )
         validated = token_tools.validate_token(
             access_token=token.access_token,
@@ -344,7 +361,7 @@ class EveAuthManager:
         )
         headers = {
             "Authorization": f"Bearer {character.oauth_token.access_token}",
-            "User-Agent": USER_AGENT,
+            "User-Agent": self._user_agent,
         }
         try:
             response = self._manager.session.get(url, headers=headers)

@@ -19,7 +19,11 @@ from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
 from pfmsoft.eve_auth_manager.cli.characters.add import add
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.service import AuthorizationCallbackError
-from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+from pfmsoft.eve_auth_manager.settings import (
+    SETTINGS_KEY,
+    EveAuthManagerSettings,
+)
+from pfmsoft.eve_auth_manager.user_agent import USER_AGENT
 
 
 def _make_context(tmp_path: Path) -> SimpleNamespace:
@@ -443,6 +447,7 @@ def test_add_completes_successful_authorization_flow(
         "authorization_code": "auth-code",
         "code_verifier": "verifier-value",
         "oauth_metadata": oauth_metadata,
+        "user_agent": USER_AGENT,
     }
     assert calls["validate_token_kwargs"] == {
         "access_token": "access-token",

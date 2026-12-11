@@ -1,11 +1,12 @@
 """Look up EVE Online universe entity IDs by exact name."""
 
+from collections.abc import Sequence
 from typing import TypedDict
 
 from pfmsoft.eve_snippets.httpx2.http_session_factory import client_manager
 from pydantic import TypeAdapter
 
-from pfmsoft.eve_auth_manager.settings import USER_AGENT
+from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
 
 SEARCH_ENDPOINT = "https://esi.evetech.net/universe/ids"
 """ESI universe IDs lookup endpoint."""
@@ -24,7 +25,11 @@ NameLookupResult = dict[str, list[NameLookupEntity]]
 _result_adapter = TypeAdapter(NameLookupResult)
 
 
-def lookup_names(names: list[str]) -> NameLookupResult:
+def lookup_names(
+    names: list[str],
+    *,
+    host_identity: Sequence[HostIdentity] | None = None,
+) -> NameLookupResult:
     """Return ESI universe entities matching the supplied exact names.
 
     Matching is case-insensitive. Results are grouped by ESI entity category;
@@ -32,6 +37,7 @@ def lookup_names(names: list[str]) -> NameLookupResult:
 
     Args:
         names: One or more EVE entity names to look up.
+        host_identity: Optional narrow-to-broad host identity chain.
 
     Returns:
         Matching entities grouped by ESI category, or an empty mapping.
@@ -43,7 +49,8 @@ def lookup_names(names: list[str]) -> NameLookupResult:
     """
     if not names:
         raise ValueError("Provide at least one name to look up.")
-    with client_manager(user_agent=USER_AGENT) as session:
+    user_agent = build_user_agent(host_identity)
+    with client_manager(user_agent=user_agent) as session:
         response = session.post(url=SEARCH_ENDPOINT, json=names)
         response.raise_for_status()
         return _result_adapter.validate_python(response.json())

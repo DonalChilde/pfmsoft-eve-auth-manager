@@ -1,6 +1,6 @@
 # Plan: Settings lifecycle and host identity
 
-**Status:** Proposed for review; not approved for implementation.
+**Status:** Implemented.
 
 ## Confirmed planning constraints
 
@@ -17,14 +17,15 @@
 
 Plan the related work in [issue 17](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/issues/17)
 and [issue 18](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/issues/18).
-Both affect settings and initialization boundaries. This document proposes a
-sequence and identifies design decisions that need approval before code changes.
+Both affect settings and initialization boundaries. This document records the
+approved decisions and implementation sequence.
 
-## Current behavior
+## Behavior and implementation status
 
 - [`settings.py`](../../src/pfmsoft/eve_auth_manager/settings.py) resolves
-  application-directory settings and creates the application and log
-  directories as part of `get_settings()`.
+  application-directory settings without side effects. `initialize_config()`
+  only creates the config file; `initialize_app()` creates application/log
+  directories and calls config initialization.
 - Settings currently come from an explicit application-directory argument,
   environment variables, `.env.dev`/`.env` files, and platform defaults. The
   README documents CLI override, environment, dotenv, then default precedence.
@@ -33,15 +34,14 @@ sequence and identifies design decisions that need approval before code changes.
   resolves settings and configures logging before dispatching commands.
 - Opening `EveAuthManager` opens SQLite and HTTP/JWKS resources. SQLite
   initialization and OAuth metadata loading happen in the manager context.
-- The `USER_AGENT` constant in `settings.py` already identifies Eve Auth with
-  its package name, version, and project URL. Several outbound paths use that
-  constant directly, including the SQLite manager, OAuth helpers,
-  `name_lookup`, and the service's character-attributes request.
+- The User-Agent builder formats Eve Auth's identity with its package name,
+  version, and project URL. The SQLite manager, OAuth helpers, `name_lookup`,
+  and the service's character-attributes request use the resulting value.
 - The existing reset command and
   [`maintenance.py`](../../src/pfmsoft/eve_auth_manager/sqlite/maintenance.py)
   reset the auth database, not configuration.
 
-## Proposed implementation sequence
+## Implementation sequence
 
 ### 1. Agree on shared API and configuration conventions
 
@@ -50,9 +50,9 @@ Before implementation, approve:
 - **Approved:** Precedence when TOML is added. Final direction: explicit CLI/parent
   selection, environment variables, `.env.dev`, `.env`, TOML, then defaults,
   preserving the current documented ordering where it exists.
-- **Approved:** The public host-identity shape. Final direction: typed product name,
-  optional version, and optional contact value, passed at runtime rather than
-  persisted in Eve Auth configuration.
+- **Approved:** Runtime host identities are passed as a chain of typed mappings,
+  rather than persisted in Eve Auth configuration. The primary application
+  requires product name, version, and contact.
 - **Approved:** Config reset API and CLI command. Final direction: a config-only API plus a clearly separate
   `util config reset` command with confirmation and a force option.
 - **Approved:** Standalone and embedded initialization lifecycle. The standalone
@@ -62,31 +62,35 @@ Before implementation, approve:
   Third-party APIs and CLIs are responsible for calling `get_settings()` and
   initialization explicitly before use.
 
-Keep these proposals distinct from approved decisions.
+The approved behavioral choices above are implemented; the interface names
+below document the public API added for them.
 
 ### 2. Public interface inventory
 
-The behavior and lifecycle decisions above are approved; the names and exact
-signatures below are proposed for implementation and remain subject to API
-review:
+The behavior and lifecycle decisions above are approved and implemented; the
+public API includes:
 
-- Keep `get_settings(application_directory: Path | None = None)` as the
-  side-effect-free settings resolver.
+- Keep `get_settings(application_directory: Path | None = None, *,
+  load_config: bool = True)` as the side-effect-free settings resolver.
+  `load_config=False` supports recovery operations that must proceed when the
+  existing TOML is malformed.
 - Add `get_config_path(settings) -> Path`,
   `read_config_file(path) -> Mapping[str, object]`, and
   `merge_config_settings(settings, values) -> EveAuthManagerSettings` as config
   path, parsing, and pure-merge helpers.
 - Add `initialize_config(settings)` to create the default config without
-  overwriting an existing file.
+  overwriting an existing file or creating application directories.
+- Add `initialize_app(settings)` to create application/log directories and
+  call `initialize_config(settings)`.
 - Add `reset_config(settings)` as the config-only Python reset API. The CLI
   command is `eve-auth util config reset`; confirmation and `--force` are
   handled by the CLI before calling the reset operation.
-- Add a public, typed `HostIdentity` value with required `product_name` and
-  optional `version` and `contact` fields, plus
-  `build_user_agent(host_identity: HostIdentity | None = None) -> str`.
-- Accept optional host identity at the runtime request entry points, including
-  `EveAuthManager` and `lookup_names`, and propagate the composed User-Agent
-  through the SQLite manager and OAuth helpers.
+- Add a public `HostIdentity` TypedDict with required `product_name` and
+  optional `version` and `contact` fields. `build_user_agent` accepts an
+  optional sequence of identities; its first entry requires all three fields.
+- Accept an optional host identity chain at the runtime request entry points,
+  `EveAuthManager`, `SqliteAuthManager`, and `lookup_names`, and propagate the
+  composed User-Agent through the SQLite manager and OAuth helpers.
 - Export the supported public types and functions from the package-level API
   in `pfmsoft.eve_auth_manager.__init__`.
 
@@ -104,9 +108,11 @@ review:
    precedence. Until TOML settings are introduced, merging must preserve the
    current settings unchanged. Unknown keys should fail explicitly rather than
    silently appearing to configure the application.
-4. Add a public initializer that creates the default TOML file only when it is
-   absent, using exclusive creation so it cannot overwrite an existing or
-   concurrently created file.
+4. Add `initialize_config(settings)` to create the default TOML file only when
+   it is absent, using exclusive creation so it cannot overwrite an existing
+   or concurrently created file. It must not create application directories.
+   Add `initialize_app(settings)` to create the application/log directories
+   and then call `initialize_config(settings)`.
 5. Keep default-file replacement separate from normal initialization. An
    explicit reset/replacement must make a timestamped, non-overwriting backup
    of an existing `config.toml` before writing the default template. If backup
@@ -115,9 +121,10 @@ review:
    settings, normalize the selected application directory, and calculate
    paths without creating directories, files, or a database.
 7. Keep service/storage startup separate. An embedding parent should be able
-   to resolve settings, explicitly initialize Eve Auth configuration in its
-   chosen directory, and then start Eve Auth-owned storage through the service
-   lifecycle. Preserve the existing database-path API where practical.
+   to resolve settings, call `initialize_app()` for normal setup or
+   `initialize_config()` when it owns directory setup, and then start Eve
+   Auth-owned storage through the service lifecycle. Preserve the existing
+   database-path API where practical.
 8. Add a config-only reset operation. It must handle malformed source config,
    ask for confirmation unless forced, create the backup before replacement,
    and leave the database, credentials, caches, logs, and unrelated
@@ -129,7 +136,7 @@ review:
 
 1. Keep Eve Auth's product name, version, and project URL in every generated
    User-Agent. Preserve the current default identity for standalone use.
-2. Add an optional typed host identity and a single User-Agent builder.
+2. Add an optional typed host identity chain and a single User-Agent builder.
    Validate all supplied values as safe HTTP header content and reject invalid
    values before any request. Do not include tokens or other secrets.
 3. Thread the built value through every outbound path:

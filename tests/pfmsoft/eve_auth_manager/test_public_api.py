@@ -17,9 +17,16 @@ import pfmsoft.eve_auth_manager as package
             [
                 "EveAuthManagerSettings",
                 "EveAuthManagerSettingsPydantic",
+                "get_config_path",
                 "get_settings",
+                "initialize_app",
+                "initialize_config",
+                "merge_config_settings",
+                "read_config_file",
+                "reset_config",
             ],
         ),
+        ("user_agent", ["HostIdentity", "build_user_agent"]),
         ("sqlite.manager", ["SqliteAuthManager"]),
         (
             "protocols",

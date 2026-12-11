@@ -1,11 +1,13 @@
 """Tests for the public ESI name lookup API."""
 
 from typing import Self
+from unittest.mock import MagicMock
 
 import pytest
 from pydantic import ValidationError
 
 import pfmsoft.eve_auth_manager.name_lookup as name_lookup
+from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
 
 
 def test_lookup_names_returns_grouped_results(
@@ -85,6 +87,59 @@ def test_lookup_names_rejects_empty_input() -> None:
     """An empty name list fails before any network request."""
     with pytest.raises(ValueError, match="at least one"):
         name_lookup.lookup_names([])
+
+
+def test_lookup_names_rejects_unsafe_identity_before_opening_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unsafe identity fields cannot reach an HTTP client."""
+    client = MagicMock()
+    monkeypatch.setattr(name_lookup, "client_manager", client)
+    identities: list[HostIdentity] = [
+        {"product_name": "app", "version": "v1", "contact": "bad\r\nheader"}
+    ]
+
+    with pytest.raises(ValueError):
+        name_lookup.lookup_names(["Tritanium"], host_identity=identities)
+
+    client.assert_not_called()
+
+
+def test_lookup_names_passes_host_identity_to_http_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Programmatic lookup attributes the embedding host in its request."""
+    host_identity: list[HostIdentity] = [
+        {"product_name": "MyGameBot", "version": "1.2", "contact": "ops@example.com"},
+        {"product_name": "Plugin"},
+    ]
+    client_options: dict[str, object] = {}
+
+    class Response:
+        def raise_for_status(self) -> None:
+            pass
+
+        def json(self) -> object:
+            return {}
+
+    class Client:
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
+        def post(self, *, url: str, json: list[str]) -> Response:
+            return Response()
+
+    def create_client(**kwargs: object) -> Client:
+        client_options.update(kwargs)
+        return Client()
+
+    monkeypatch.setattr(name_lookup, "client_manager", create_client)
+
+    assert name_lookup.lookup_names(["Tritanium"], host_identity=host_identity) == {}
+    assert client_options["user_agent"] == build_user_agent(host_identity)
 
 
 def test_lookup_names_propagates_http_errors(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -47,12 +47,15 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 - `src/pfmsoft/eve_auth_manager/name_lookup.py`: Public exact-name ESI universe
   entity lookup with validated, typed results grouped by entity category.
   The CLI reports HTTP and invalid-response errors on stderr.
-- `src/pfmsoft/eve_auth_manager/settings.py`: Environment and application
-  directory settings. The default database is
-  `<application-directory>/eve_auth_manager.sqlite`, with logs in
+- `src/pfmsoft/eve_auth_manager/settings.py`: Side-effect-free environment and
+  application-directory settings resolution, TOML helpers, config-only
+  initialization, app initialization, and config reset. The default config is
+  `<application-directory>/config.toml`, the database is
+  `<application-directory>/eve_auth_manager.sqlite`, and logs are in
   `<application-directory>/logs`.
 - `src/pfmsoft/eve_auth_manager/cli/main_typer.py`: Standalone `eve-auth`
-  entry point; initializes settings and logging and mounts the command groups.
+  entry point; resolves settings, explicitly initializes the app and
+  logging for operational commands, and mounts the command groups.
 - `src/pfmsoft/eve_auth_manager/cli/`: Typer command implementation.
   `authorize` emits JSON and reports token refresh/decode failures;
   `credentials` manages ESI app credentials;
@@ -71,8 +74,8 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 - Typer and Rich for the CLI.
 - Pydantic and pydantic-settings for input models and configuration.
 - `httpx2` for OAuth and ESI HTTP requests.
-- `USER_AGENT` is sent by the SQLite HTTP client, OAuth token helpers, JWKS
-  key lookup, and exact-name ESI lookup.
+- The User-Agent builder formats Eve Auth's identity and an optional runtime
+  chain of `HostIdentity` dictionaries for host/dependency attribution.
 - PyJWT for access-token validation and PyJWK signing-key lookup.
 - `cryptography` for OAuth security operations.
 - `pfmsoft-eve-snippets` for shared HTTP and SQLite helpers.
