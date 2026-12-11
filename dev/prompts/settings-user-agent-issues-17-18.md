@@ -64,7 +64,33 @@ Before implementation, approve:
 
 Keep these proposals distinct from approved decisions.
 
-### 2. Implement issue 18: separate resolving, initializing, and starting
+### 2. Public interface inventory
+
+The behavior and lifecycle decisions above are approved; the names and exact
+signatures below are proposed for implementation and remain subject to API
+review:
+
+- Keep `get_settings(application_directory: Path | None = None)` as the
+  side-effect-free settings resolver.
+- Add `get_config_path(settings) -> Path`,
+  `read_config_file(path) -> Mapping[str, object]`, and
+  `merge_config_settings(settings, values) -> EveAuthManagerSettings` as config
+  path, parsing, and pure-merge helpers.
+- Add `initialize_config(settings)` to create the default config without
+  overwriting an existing file.
+- Add `reset_config(settings)` as the config-only Python reset API. The CLI
+  command is `eve-auth util config reset`; confirmation and `--force` are
+  handled by the CLI before calling the reset operation.
+- Add a public, typed `HostIdentity` value with required `product_name` and
+  optional `version` and `contact` fields, plus
+  `build_user_agent(host_identity: HostIdentity | None = None) -> str`.
+- Accept optional host identity at the runtime request entry points, including
+  `EveAuthManager` and `lookup_names`, and propagate the composed User-Agent
+  through the SQLite manager and OAuth helpers.
+- Export the supported public types and functions from the package-level API
+  in `pfmsoft.eve_auth_manager.__init__`.
+
+### 3. Implement issue 18: separate resolving, initializing, and starting
 
 1. Add a config-path helper resolving to
    `<application-directory>/config.toml`.
@@ -99,7 +125,7 @@ Keep these proposals distinct from approved decisions.
 9. Update standalone CLI initialization so any filesystem changes are
    explicit rather than an accidental effect of resolving settings.
 
-### 3. Implement issue 17: compose and propagate request identity
+### 4. Implement issue 17: compose and propagate request identity
 
 1. Keep Eve Auth's product name, version, and project URL in every generated
    User-Agent. Preserve the current default identity for standalone use.
@@ -114,7 +140,7 @@ Keep these proposals distinct from approved decisions.
    host-provided attribution additive; it must not replace Eve Auth's
    identity.
 
-### 4. Tests and documentation
+### 5. Tests and documentation
 
 - Expand [`test_settings.py`](../../tests/pfmsoft/eve_auth_manager/test_settings.py)
   for absent/valid/invalid TOML, precedence, no side effects, explicit
