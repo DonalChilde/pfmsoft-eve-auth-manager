@@ -30,6 +30,7 @@ from pfmsoft.eve_auth_manager.protocols import (
 from pfmsoft.eve_auth_manager.settings import APP_NAMESPACE
 from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
 from pfmsoft.eve_auth_manager.sqlite.query_helpers import load_table_definitions
+from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
 
 
 def _metadata_payload() -> dict[str, object]:
@@ -82,6 +83,7 @@ def _enter_manager(
     monkeypatch: pytest.MonkeyPatch,
     *,
     fetched_timestamp: int = 1_000,
+    host_identity: list[HostIdentity] | None = None,
 ) -> tuple[SqliteAuthManager, dict[str, object]]:
     """Enter a manager with mocked HTTP metadata fetch and JWKS setup."""
     events: dict[str, object] = {"closed": False, "get_calls": []}
@@ -108,9 +110,11 @@ def _enter_manager(
         def now() -> SimpleNamespace:
             return SimpleNamespace(timestamp=lambda: fetched_timestamp)
 
-    monkeypatch.setattr(
-        manager_module, "config_http_client", lambda *, user_agent: FakeSession()
-    )
+    def create_client(*, user_agent: str) -> FakeSession:
+        events["http_user_agent"] = user_agent
+        return FakeSession()
+
+    monkeypatch.setattr(manager_module, "config_http_client", create_client)
     monkeypatch.setattr(
         manager_module,
         "PyJWKClient",
@@ -118,7 +122,7 @@ def _enter_manager(
     )
     monkeypatch.setattr(manager_module, "Instant", FakeInstant)
 
-    manager = SqliteAuthManager(db_path)
+    manager = SqliteAuthManager(db_path, host_identity=host_identity)
     manager.__enter__()
     return manager, events
 
@@ -154,6 +158,24 @@ def test_manager_enter_fetches_and_caches_oauth_metadata(
         assert manager.oauth_metadata.metadata == _metadata_payload()
         assert manager.jwks_client.url == _metadata_payload()["jwks_uri"]
         assert len(events["get_calls"]) == 1
+    finally:
+        manager.__exit__(None, None, None)
+
+
+def test_manager_propagates_host_identity_to_http_and_jwks_clients(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """OAuth metadata and JWKS requests share the composed User-Agent."""
+    host_identity: list[HostIdentity] = [
+        {"product_name": "MyGameBot", "version": "2", "contact": "ops@example.com"},
+        {"product_name": "Plugin"},
+    ]
+    expected_user_agent = build_user_agent(host_identity)
+    manager, events = _enter_manager(tmp_path, monkeypatch, host_identity=host_identity)
+    try:
+        assert events["http_user_agent"] == expected_user_agent
+        assert events["get_calls"][0]["headers"] == {"User-Agent": expected_user_agent}
+        assert manager.jwks_client.headers == {"User-Agent": expected_user_agent}
     finally:
         manager.__exit__(None, None, None)
 
@@ -819,6 +841,7 @@ def test_manager_refresh_operations_update_only_needed_characters(
                     "refresh_token": "old-refresh-token",
                     "client_id": credential.clientId,
                     "oauth_metadata": manager.oauth_metadata,
+                    "user_agent": build_user_agent(),
                 }
             ],
             "validate": [

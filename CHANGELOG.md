@@ -37,7 +37,8 @@ _Overview of the changes_
 ### Whats Changed in UNRELEASED
 
 Modernizes the public Python and CLI APIs, standardizes credential and character
-selectors and command names, adds explicit SQLite maintenance operations, and
+selectors and command names, adds explicit SQLite maintenance and configuration
+lifecycle operations, supports runtime host attribution for outbound requests,
 reports expected authorization and storage failures without exposing details,
 and supports coordinated forced token refreshes.
 
@@ -64,9 +65,24 @@ and supports coordinated forced token refreshes.
   and maintenance operations from the `pfmsoft.eve_auth_manager` namespace.
 - Add `eve-auth characters example` to refresh an authorized character and fetch
   its ESI character attributes JSON.
+- Add `get_config_path`, `read_config_file`, `merge_config_settings`,
+  `initialize_config`, `initialize_app`, and `reset_config` for explicit
+  TOML configuration and application lifecycle management, plus
+  `eve-auth util config reset` with backup and confirmation.
+- Add `HostIdentity` and `build_user_agent` so embedded applications can add
+  validated application and dependency chains to Eve Auth's outbound User-Agent.
 
 ### Changed
 
+- Move `USER_AGENT` from `pfmsoft.eve_auth_manager.settings` to
+  `pfmsoft.eve_auth_manager.user_agent`.
+- Make `get_settings()` side-effect-free. `initialize_config()` only creates
+  the config file, while `initialize_app()` creates application/log directories
+  and initializes config. Standalone operational commands initialize the app;
+  `eve-auth version` can inspect settings without creating files.
+- Define TOML settings to follow CLI/parent selection, environment variables,
+  `.env.dev`, and `.env`, before defaults. No TOML-configurable settings are
+  declared yet; unsupported keys and malformed config are reported explicitly.
 - Replace `credentials display` and `characters display` with `list`, and
   replace `--cred-id`/`--cred-name` with `--credential-id`/`--credential-name`.
   The `authorize --from` JSON selectors are now `credential_id` and

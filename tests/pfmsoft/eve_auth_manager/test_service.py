@@ -28,8 +28,26 @@ from pfmsoft.eve_auth_manager.service import (
     EveAuthManager,
 )
 from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
 
 CREDENTIAL_ID = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+
+
+def test_service_passes_identity_chain_to_sqlite_manager(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The service forwards the complete chain to its managed SQLite client."""
+    factory = MagicMock()
+    monkeypatch.setattr(service_module, "SqliteAuthManager", factory)
+    identities: list[HostIdentity] = [
+        {"product_name": "app", "version": "v1", "contact": "ops@example.com"},
+        {"product_name": "plugin"},
+    ]
+    path = tmp_path / "auth.sqlite"
+
+    EveAuthManager(path, host_identity=identities)
+
+    factory.assert_called_once_with(path, host_identity=identities)
 
 
 @pytest.fixture
@@ -51,7 +69,9 @@ def authorization_setup(
     )
     manager.get_all_character_ids.return_value = {}
     manager.oauth_metadata.authorization_endpoint = "https://sso.example/authorize"
-    monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: manager)
+    monkeypatch.setattr(
+        service_module, "SqliteAuthManager", lambda path, **kwargs: manager
+    )
     request = AuthenticationRequestParams(
         redirect_url="https://sso.example/authorize?state=state",
         state="state",
@@ -91,7 +111,13 @@ def test_authorize_character_uses_callback_and_stores_validated_token(
     manager, exchange, validate = authorization_setup
     callback = MagicMock(return_value="auth-code")
 
-    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+    host_identity: list[HostIdentity] = [
+        {"product_name": "MyGameBot", "version": "1", "contact": "ops@example.com"},
+        {"product_name": "Plugin", "version": "2"},
+    ]
+    with EveAuthManager(
+        tmp_path / "auth.sqlite", host_identity=host_identity
+    ) as service:
         result = service.authorize_character(
             character_id=42,
             credential_name="main",
@@ -104,6 +130,7 @@ def test_authorize_character_uses_callback_and_stores_validated_token(
         "state",
     )
     assert exchange.call_args.kwargs["code_verifier"] == "verifier"
+    assert exchange.call_args.kwargs["user_agent"] == build_user_agent(host_identity)
     validate.assert_called_once()
     character = manager.add_character.call_args.kwargs["character"]
     assert character.character_id == 42
@@ -314,6 +341,10 @@ def test_get_character_attributes_fetches_authorized_esi_endpoint(
 ) -> None:
     """The service refreshes the token and calls the character attributes endpoint."""
     manager, _, _ = authorization_setup
+    host_identity: list[HostIdentity] = [
+        {"product_name": "MyGameBot", "version": "1", "contact": "ops@example.com"},
+        {"product_name": "Plugin"},
+    ]
     character = AuthorizedCharacter(
         credential_id=CREDENTIAL_ID,
         character_id=42,
@@ -339,7 +370,9 @@ def test_get_character_attributes_fetches_authorized_esi_endpoint(
     }
     manager.session.get.return_value = response
 
-    with EveAuthManager(tmp_path / "auth.sqlite") as service:
+    with EveAuthManager(
+        tmp_path / "auth.sqlite", host_identity=host_identity
+    ) as service:
         attributes = service.get_character_attributes(
             credential_id=CREDENTIAL_ID, character_id=42
         )
@@ -354,7 +387,7 @@ def test_get_character_attributes_fetches_authorized_esi_endpoint(
         "https://esi.evetech.net/characters/42/attributes/?datasource=tranquility"
     )
     assert call.kwargs["headers"]["Authorization"] == "Bearer access-token"
-    assert "User-Agent" in call.kwargs["headers"]
+    assert call.kwargs["headers"]["User-Agent"] == build_user_agent(host_identity)
 
 
 def test_add_credential_returns_identity(

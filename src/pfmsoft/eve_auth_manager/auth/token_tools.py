@@ -15,6 +15,7 @@ from pfmsoft.eve_auth_manager.models import (
     ValidatedToken,
 )
 from pfmsoft.eve_auth_manager.settings import AUDIENCE
+from pfmsoft.eve_auth_manager.user_agent import USER_AGENT
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,7 @@ def request_new_token(
     authorization_code: str,
     code_verifier: str,
     oauth_metadata: OAuthMetadataTimestamped,
+    user_agent: str = USER_AGENT,
 ) -> OauthToken:
     """Exchange an authorization code for an `OauthToken` model.
 
@@ -39,6 +41,7 @@ def request_new_token(
         code_verifier: PKCE verifier paired with the authorization request.
         oauth_metadata: OAuth endpoint metadata used to resolve the token
             endpoint.
+        user_agent: User-Agent header value for the request.
 
     Returns:
         OauthToken built from the parsed token response.
@@ -49,6 +52,7 @@ def request_new_token(
         code_verifier=code_verifier,
         token_endpoint=oauth_metadata.token_endpoint,
         session=session,
+        user_agent=user_agent,
     )
     return OauthToken(token_data=token_response)
 
@@ -60,6 +64,7 @@ async def async_request_new_token(
     authorization_code: str,
     code_verifier: str,
     oauth_metadata: OAuthMetadataTimestamped,
+    user_agent: str = USER_AGENT,
 ) -> OauthToken:
     """Asynchronously exchange an authorization code for an `OauthToken`.
 
@@ -73,6 +78,7 @@ async def async_request_new_token(
         code_verifier: PKCE verifier paired with the authorization request.
         oauth_metadata: OAuth endpoint metadata used to resolve the token
             endpoint.
+        user_agent: User-Agent header value for the request.
 
     Returns:
         OauthToken built from the parsed token response.
@@ -83,6 +89,7 @@ async def async_request_new_token(
         code_verifier=code_verifier,
         token_endpoint=oauth_metadata.token_endpoint,
         session=session,
+        user_agent=user_agent,
     )
     return OauthToken(token_data=token_response)
 
@@ -93,6 +100,7 @@ def refresh_existing_token(
     refresh_token: str,
     client_id: str,
     oauth_metadata: OAuthMetadataTimestamped,
+    user_agent: str = USER_AGENT,
 ) -> OauthToken:
     """Refresh an OAuth token and return the replacement `OauthToken` model.
 
@@ -102,6 +110,7 @@ def refresh_existing_token(
         client_id: OAuth client identifier for the application.
         oauth_metadata: OAuth endpoint metadata used to resolve the token
             endpoint.
+        user_agent: User-Agent header value for the request.
 
     Returns:
         OauthToken built from the parsed refresh response.
@@ -111,6 +120,7 @@ def refresh_existing_token(
         client_id=client_id,
         token_endpoint=oauth_metadata.token_endpoint,
         session=session,
+        user_agent=user_agent,
     )
     return OauthToken(token_data=token_response)
 
@@ -121,6 +131,7 @@ async def async_refresh_existing_token(
     refresh_token: str,
     client_id: str,
     oauth_metadata: OAuthMetadataTimestamped,
+    user_agent: str = USER_AGENT,
 ) -> OauthToken:
     """Asynchronously refresh an OAuth token and return an `OauthToken`.
 
@@ -130,6 +141,7 @@ async def async_refresh_existing_token(
         client_id: OAuth client identifier for the application.
         oauth_metadata: OAuth endpoint metadata used to resolve the token
             endpoint.
+        user_agent: User-Agent header value for the request.
 
     Returns:
         OauthToken built from the parsed refresh response.
@@ -139,6 +151,7 @@ async def async_refresh_existing_token(
         client_id=client_id,
         token_endpoint=oauth_metadata.token_endpoint,
         session=session,
+        user_agent=user_agent,
     )
     return OauthToken(token_data=token_response)
 
@@ -149,6 +162,7 @@ def revoke_refresh_token(
     refresh_token: str,
     client_id: str,
     oauth_metadata: OAuthMetadataTimestamped,
+    user_agent: str = USER_AGENT,
 ) -> Any:
     """Submit a refresh-token revocation request.
 
@@ -161,6 +175,7 @@ def revoke_refresh_token(
         client_id: OAuth client identifier for the application.
         oauth_metadata: OAuth endpoint metadata used to resolve the revocation
             endpoint.
+        user_agent: User-Agent header value for the request.
 
     Returns:
         Parsed response body returned by the revocation endpoint.
@@ -170,6 +185,7 @@ def revoke_refresh_token(
         revocation_endpoint=oauth_metadata.revocation_endpoint,
         client_id=client_id,
         session=session,
+        user_agent=user_agent,
     )
 
 

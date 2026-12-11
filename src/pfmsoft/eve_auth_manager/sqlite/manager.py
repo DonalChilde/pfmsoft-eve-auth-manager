@@ -1,6 +1,7 @@
 """SQLite-backed auth manager for credentials, characters, and OAuth metadata."""
 
 import sqlite3
+from collections.abc import Sequence
 from contextlib import ExitStack
 from pathlib import Path
 from threading import Lock
@@ -33,9 +34,9 @@ from pfmsoft.eve_auth_manager.settings import (
     APP_NAMESPACE,
     AUDIENCE,
     OAUTH_METADATA_URL,
-    USER_AGENT,
 )
 from pfmsoft.eve_auth_manager.sqlite import query_helpers as query
+from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
 
 _refresh_locks_guard = Lock()
 _refresh_locks: dict[tuple[Path, UUID, int], Lock] = {}
@@ -54,7 +55,11 @@ class SqliteAuthManager(AuthManagerProtocol):
     """SQLite-backed implementation of the auth manager protocol."""
 
     def __init__(
-        self, db_path: str | Path, oauth_metadata_timeout: int = 604_800
+        self,
+        db_path: str | Path,
+        oauth_metadata_timeout: int = 604_800,
+        *,
+        host_identity: Sequence[HostIdentity] | None = None,
     ) -> None:
         """Initialize the auth manager with the SQLite database path.
 
@@ -62,9 +67,11 @@ class SqliteAuthManager(AuthManagerProtocol):
             db_path: Path to the SQLite database file.
             oauth_metadata_timeout: Timeout for OAuth metadata in seconds. default is
                 604,800 seconds (7 days).
+            host_identity: Optional narrow-to-broad host identity chain.
         """
         self._db_path = Path(db_path)
         self._oauth_metadata_timeout = oauth_metadata_timeout
+        self._user_agent = build_user_agent(host_identity)
         self._sqlite_connection: sqlite3.Connection | None = None
         self._session: Client | None = None
         self._oauth_metadata: OAuthMetadataTimestamped | None = None
@@ -85,7 +92,7 @@ class SqliteAuthManager(AuthManagerProtocol):
                 self._db_path, init_sql=query.load_table_definitions()
             )
             stack.callback(self._sqlite_connection.close)
-            self._session = config_http_client(user_agent=USER_AGENT)
+            self._session = config_http_client(user_agent=self._user_agent)
             stack.callback(self._session.close)
             self._ensure_oauth_metadata()
             stack.pop_all()
@@ -127,7 +134,9 @@ class SqliteAuthManager(AuthManagerProtocol):
                 "HTTP client session is not initialized. Use the context manager."
             )
         session = self._session_check()
-        response = session.get(OAUTH_METADATA_URL, headers={"User-Agent": USER_AGENT})
+        response = session.get(
+            OAUTH_METADATA_URL, headers={"User-Agent": self._user_agent}
+        )
         response.raise_for_status()
         metadata = response.json()
         return OAuthMetadataTimestamped(
@@ -155,7 +164,7 @@ class SqliteAuthManager(AuthManagerProtocol):
         if self._oauth_metadata is None:
             raise RuntimeError("Failed to load OAuth metadata.")
         self._jwks_client = PyJWKClient(
-            self._oauth_metadata.jwks_uri, headers={"User-Agent": USER_AGENT}
+            self._oauth_metadata.jwks_uri, headers={"User-Agent": self._user_agent}
         )
 
     def _connection_check(self) -> sqlite3.Connection:
@@ -393,6 +402,7 @@ class SqliteAuthManager(AuthManagerProtocol):
                 refresh_token=character.oauth_token.refresh_token,
                 client_id=credential.clientId,
                 oauth_metadata=oauth_metadata,
+                user_agent=self._user_agent,
             )
             query.delete_authorized_character(
                 conn, credential_id=credential_id, character_id=character_id
@@ -449,6 +459,7 @@ class SqliteAuthManager(AuthManagerProtocol):
                     refresh_token=character.oauth_token.refresh_token,
                     client_id=credential.clientId,
                     oauth_metadata=oauth_metadata,
+                    user_agent=self._user_agent,
                 )
                 query.delete_authorized_character(
                     conn,
@@ -585,6 +596,7 @@ class SqliteAuthManager(AuthManagerProtocol):
             refresh_token=character.oauth_token.refresh_token,
             client_id=credential.clientId,
             oauth_metadata=oauth_metadata,
+            user_agent=self._user_agent,
         )
         validated_token = token_tools.validate_token(
             access_token=refreshed_token.access_token,

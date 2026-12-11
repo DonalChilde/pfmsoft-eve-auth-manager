@@ -96,18 +96,21 @@ def test_token_tool_request_refresh_revoke_validate_and_create_wrappers(
         authorization_code="auth-code",
         code_verifier="verifier",
         oauth_metadata=metadata,
+        user_agent="host-agent",
     )
     refreshed = token_tools.refresh_existing_token(
         session,
         refresh_token="refresh-me",
         client_id="client-id",
         oauth_metadata=metadata,
+        user_agent="host-agent",
     )
     revoked = token_tools.revoke_refresh_token(
         session,
         refresh_token="refresh-me",
         client_id="client-id",
         oauth_metadata=metadata,
+        user_agent="host-agent",
     )
     validated = token_tools.validate_token(
         "jwt-token",
@@ -135,18 +138,21 @@ def test_token_tool_request_refresh_revoke_validate_and_create_wrappers(
         "code_verifier": "verifier",
         "token_endpoint": metadata.token_endpoint,
         "session": session,
+        "user_agent": "host-agent",
     }
     assert events["refresh"] == {
         "refresh_token": "refresh-me",
         "client_id": "client-id",
         "token_endpoint": metadata.token_endpoint,
         "session": session,
+        "user_agent": "host-agent",
     }
     assert events["revoke"] == {
         "refresh_token": "refresh-me",
         "revocation_endpoint": metadata.revocation_endpoint,
         "client_id": "client-id",
         "session": session,
+        "user_agent": "host-agent",
     }
     assert events["validate"] == {
         "access_token": "jwt-token",
@@ -196,6 +202,7 @@ def test_async_token_tool_wrappers_delegate_to_async_oauth_helpers(
             authorization_code="auth-code",
             code_verifier="verifier",
             oauth_metadata=metadata,
+            user_agent="async-host-agent",
         )
     )
     refreshed = asyncio.run(
@@ -204,6 +211,7 @@ def test_async_token_tool_wrappers_delegate_to_async_oauth_helpers(
             refresh_token="refresh-me",
             client_id="client-id",
             oauth_metadata=metadata,
+            user_agent="async-host-agent",
         )
     )
 
@@ -211,3 +219,5 @@ def test_async_token_tool_wrappers_delegate_to_async_oauth_helpers(
     assert refreshed.refresh_token == "fresh-refresh"
     assert events["request"]["token_endpoint"] == metadata.token_endpoint
     assert events["refresh"]["token_endpoint"] == metadata.token_endpoint
+    assert events["request"]["user_agent"] == "async-host-agent"
+    assert events["refresh"]["user_agent"] == "async-host-agent"

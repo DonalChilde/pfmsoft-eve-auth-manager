@@ -18,6 +18,8 @@ from pfmsoft.eve_auth_manager.protocols import (
 )
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
+STANDALONE_CONTEXT_KEY = "_eve_auth_manager_standalone"
+
 
 @contextmanager
 def report_missing_entities() -> Generator[None]:

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 import pfmsoft.eve_auth_manager.auth.oauth_tokens as oauth_tokens
-from pfmsoft.eve_auth_manager.settings import USER_AGENT
+from pfmsoft.eve_auth_manager.user_agent import USER_AGENT
 
 
 class FakeHTTPError(Exception):
@@ -116,6 +116,97 @@ def test_request_token_posts_expected_payload(monkeypatch: pytest.MonkeyPatch) -
             },
         }
     ]
+
+
+def test_oauth_helpers_use_supplied_user_agent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """All synchronous OAuth operations use the composed runtime identity."""
+    monkeypatch.setattr(oauth_tokens, "HTTPError", FakeHTTPError)
+    user_agent = "pfmsoft-eve-auth-manager/1 (url) Host/2"
+    calls = [
+        (
+            oauth_tokens.request_token,
+            {
+                "client_id": "client",
+                "authorization_code": "code",
+                "code_verifier": "verifier",
+                "token_endpoint": "https://issuer.example/token",
+            },
+        ),
+        (
+            oauth_tokens.refresh_token,
+            {
+                "refresh_token": "refresh",
+                "client_id": "client",
+                "token_endpoint": "https://issuer.example/token",
+            },
+        ),
+        (
+            oauth_tokens.revoke_refresh_token,
+            {
+                "refresh_token": "refresh",
+                "revocation_endpoint": "https://issuer.example/revoke",
+                "client_id": "client",
+            },
+        ),
+    ]
+
+    for operation, arguments in calls:
+        session = FakeSession(FakeResponse({"ok": True}))
+        operation(
+            **arguments,
+            session=session,
+            user_agent=user_agent,
+        )
+        assert session.calls[0]["headers"]["User-Agent"] == user_agent
+
+
+def test_async_oauth_helpers_use_supplied_user_agent() -> None:
+    """All asynchronous OAuth operations use the composed runtime identity."""
+    user_agent = "pfmsoft-eve-auth-manager/1 (url) Host/2"
+    operations = [
+        (
+            oauth_tokens.async_request_token,
+            {
+                "client_id": "client",
+                "authorization_code": "code",
+                "code_verifier": "verifier",
+                "token_endpoint": "https://issuer.example/token",
+            },
+        ),
+        (
+            oauth_tokens.async_refresh_token,
+            {
+                "refresh_token": "refresh",
+                "client_id": "client",
+                "token_endpoint": "https://issuer.example/token",
+            },
+        ),
+        (
+            oauth_tokens.async_revoke_refresh_token,
+            {
+                "refresh_token": "refresh",
+                "revocation_endpoint": "https://issuer.example/revoke",
+                "client_id": "client",
+            },
+        ),
+    ]
+
+    async def run_operations() -> list[str]:
+        agents: list[str] = []
+        for operation, arguments in operations:
+            session = FakeAsyncSession(FakeAsyncResponse({"ok": True}))
+            await operation(
+                **arguments,
+                session=session,
+                user_agent=user_agent,
+            )
+            headers = session.calls[0]["headers"]
+            agents.append(headers["User-Agent"])
+        return agents
+
+    assert asyncio.run(run_operations()) == [user_agent] * len(operations)
 
 
 @pytest.mark.parametrize(
