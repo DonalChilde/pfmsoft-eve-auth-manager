@@ -36,6 +36,8 @@ jobs:
         run: uv run ruff format --check
 
       - name: Run tests
+        env:
+          _TYPER_FORCE_DISABLE_TERMINAL: "1"
         run: uv run pytest
 
       - name: Build distributions
