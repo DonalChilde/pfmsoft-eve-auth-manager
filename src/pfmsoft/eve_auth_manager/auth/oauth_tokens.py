@@ -7,7 +7,7 @@ from typing import Any
 from httpx2 import AsyncClient, Client, HTTPError
 from jwt import ExpiredSignatureError, PyJWKClient, decode, get_unverified_header
 
-from pfmsoft.eve_auth_manager.user_agent import USER_AGENT
+from pfmsoft.eve_auth_manager.settings import USER_AGENT
 
 logger = logging.getLogger(__name__)
 

@@ -33,10 +33,14 @@ from pfmsoft.eve_auth_manager.protocols import (
 from pfmsoft.eve_auth_manager.settings import (
     APP_NAMESPACE,
     AUDIENCE,
+    EVE_AUTH_IDENTITY,
     OAUTH_METADATA_URL,
 )
+from pfmsoft.eve_auth_manager.snippets.user_agent import (
+    HostIdentity,
+    build_user_agent,
+)
 from pfmsoft.eve_auth_manager.sqlite import query_helpers as query
-from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
 
 _refresh_locks_guard = Lock()
 _refresh_locks: dict[tuple[Path, UUID, int], Lock] = {}
@@ -71,7 +75,11 @@ class SqliteAuthManager(AuthManagerProtocol):
         """
         self._db_path = Path(db_path)
         self._oauth_metadata_timeout = oauth_metadata_timeout
-        self._user_agent = build_user_agent(host_identity)
+        if host_identity is not None and not host_identity:
+            raise ValueError(
+                "The host identity chain must include a primary application."
+            )
+        self._user_agent = build_user_agent([*(host_identity or ()), EVE_AUTH_IDENTITY])
         self._sqlite_connection: sqlite3.Connection | None = None
         self._session: Client | None = None
         self._oauth_metadata: OAuthMetadataTimestamped | None = None

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 import pfmsoft.eve_auth_manager.auth.oauth_tokens as oauth_tokens
-from pfmsoft.eve_auth_manager.user_agent import USER_AGENT
+from pfmsoft.eve_auth_manager.settings import USER_AGENT
 
 
 class FakeHTTPError(Exception):

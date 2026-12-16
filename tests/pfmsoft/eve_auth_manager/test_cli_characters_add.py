@@ -21,9 +21,9 @@ from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.service import AuthorizationCallbackError
 from pfmsoft.eve_auth_manager.settings import (
     SETTINGS_KEY,
+    USER_AGENT,
     EveAuthManagerSettings,
 )
-from pfmsoft.eve_auth_manager.user_agent import USER_AGENT
 
 
 def _make_context(tmp_path: Path) -> SimpleNamespace:

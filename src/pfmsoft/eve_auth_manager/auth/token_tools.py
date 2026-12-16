@@ -14,8 +14,7 @@ from pfmsoft.eve_auth_manager.models import (
     OauthToken,
     ValidatedToken,
 )
-from pfmsoft.eve_auth_manager.settings import AUDIENCE
-from pfmsoft.eve_auth_manager.user_agent import USER_AGENT
+from pfmsoft.eve_auth_manager.settings import AUDIENCE, USER_AGENT
 
 logger = logging.getLogger(__name__)
 

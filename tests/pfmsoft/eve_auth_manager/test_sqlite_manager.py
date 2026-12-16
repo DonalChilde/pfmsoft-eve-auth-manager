@@ -27,10 +27,17 @@ from pfmsoft.eve_auth_manager.protocols import (
     CharactersNotFoundError,
     CredentialNotFoundError,
 )
-from pfmsoft.eve_auth_manager.settings import APP_NAMESPACE
+from pfmsoft.eve_auth_manager.settings import (
+    APP_NAMESPACE,
+    EVE_AUTH_IDENTITY,
+    USER_AGENT,
+)
+from pfmsoft.eve_auth_manager.snippets.user_agent import (
+    HostIdentity,
+    build_user_agent,
+)
 from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
 from pfmsoft.eve_auth_manager.sqlite.query_helpers import load_table_definitions
-from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
 
 
 def _metadata_payload() -> dict[str, object]:
@@ -149,6 +156,12 @@ def test_manager_guard_methods_raise_before_initialization(tmp_path: Path) -> No
         _ = manager.jwks_client
 
 
+def test_manager_rejects_an_explicit_empty_identity_chain(tmp_path: Path) -> None:
+    """An explicit host chain must contain a primary application."""
+    with pytest.raises(ValueError, match="primary application"):
+        SqliteAuthManager(tmp_path / "auth.db", host_identity=[])
+
+
 def test_manager_enter_fetches_and_caches_oauth_metadata(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -170,7 +183,7 @@ def test_manager_propagates_host_identity_to_http_and_jwks_clients(
         {"product_name": "MyGameBot", "version": "2", "contact": "ops@example.com"},
         {"product_name": "Plugin"},
     ]
-    expected_user_agent = build_user_agent(host_identity)
+    expected_user_agent = build_user_agent([*host_identity, EVE_AUTH_IDENTITY])
     manager, events = _enter_manager(tmp_path, monkeypatch, host_identity=host_identity)
     try:
         assert events["http_user_agent"] == expected_user_agent
@@ -841,7 +854,7 @@ def test_manager_refresh_operations_update_only_needed_characters(
                     "refresh_token": "old-refresh-token",
                     "client_id": credential.clientId,
                     "oauth_metadata": manager.oauth_metadata,
-                    "user_agent": build_user_agent(),
+                    "user_agent": USER_AGENT,
                 }
             ],
             "validate": [

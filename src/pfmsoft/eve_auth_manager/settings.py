@@ -13,7 +13,11 @@ from uuid import NAMESPACE_DNS, uuid5
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typer import get_app_dir
 
-from pfmsoft.eve_auth_manager import __app_name__
+from pfmsoft.eve_auth_manager import __app_name__, __url__, __version__
+from pfmsoft.eve_auth_manager.snippets.user_agent import (
+    HostIdentity,
+    build_user_agent,
+)
 
 # Typical application settings
 APP_DOMAIN = f"{__app_name__}"
@@ -28,6 +32,14 @@ OAUTH_METADATA_URL = (
     "https://login.eveonline.com/.well-known/oauth-authorization-server"
 )
 """URL to fetch OAuth metadata from the ESI auth server."""
+EVE_AUTH_IDENTITY: HostIdentity = {
+    "product_name": __app_name__,
+    "version": __version__,
+    "contact": __url__,
+}
+"""Identity used for Eve Auth Manager in outbound User-Agent headers."""
+USER_AGENT = build_user_agent([EVE_AUTH_IDENTITY])
+"""Default User-Agent header value for standalone outbound requests."""
 _DEFAULT_CONFIG_CONTENT = "# Eve Auth Manager configuration.\n"
 
 

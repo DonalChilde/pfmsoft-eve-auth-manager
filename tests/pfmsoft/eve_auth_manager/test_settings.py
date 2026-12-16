@@ -7,7 +7,18 @@ from typing import BinaryIO, TextIO
 import pytest
 
 import pfmsoft.eve_auth_manager.settings as settings_module
+from pfmsoft.eve_auth_manager import __app_name__, __url__, __version__
 from pfmsoft.eve_auth_manager.settings import EveAuthManagerSettings
+
+
+def test_user_agent_constants_identify_eve_auth_manager() -> None:
+    """Eve Auth's identity and standalone User-Agent use package metadata."""
+    assert settings_module.EVE_AUTH_IDENTITY == {
+        "product_name": __app_name__,
+        "version": __version__,
+        "contact": __url__,
+    }
+    assert settings_module.USER_AGENT == (f"{__app_name__}/{__version__} ({__url__})")
 
 
 def test_pydantic_settings_uses_provided_application_directory() -> None:

@@ -7,7 +7,11 @@ import pytest
 from pydantic import ValidationError
 
 import pfmsoft.eve_auth_manager.name_lookup as name_lookup
-from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
+from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY
+from pfmsoft.eve_auth_manager.snippets.user_agent import (
+    HostIdentity,
+    build_user_agent,
+)
 
 
 def test_lookup_names_returns_grouped_results(
@@ -89,6 +93,12 @@ def test_lookup_names_rejects_empty_input() -> None:
         name_lookup.lookup_names([])
 
 
+def test_lookup_names_rejects_an_explicit_empty_identity_chain() -> None:
+    """An explicit host chain must contain a primary application."""
+    with pytest.raises(ValueError, match="primary application"):
+        name_lookup.lookup_names(["Tritanium"], host_identity=[])
+
+
 def test_lookup_names_rejects_unsafe_identity_before_opening_client(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -139,7 +149,9 @@ def test_lookup_names_passes_host_identity_to_http_client(
     monkeypatch.setattr(name_lookup, "client_manager", create_client)
 
     assert name_lookup.lookup_names(["Tritanium"], host_identity=host_identity) == {}
-    assert client_options["user_agent"] == build_user_agent(host_identity)
+    assert client_options["user_agent"] == build_user_agent(
+        [*host_identity, EVE_AUTH_IDENTITY]
+    )
 
 
 def test_lookup_names_propagates_http_errors(monkeypatch: pytest.MonkeyPatch) -> None:

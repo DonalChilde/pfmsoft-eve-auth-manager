@@ -69,13 +69,15 @@ and supports coordinated forced token refreshes.
   `initialize_config`, `initialize_app`, and `reset_config` for explicit
   TOML configuration and application lifecycle management, plus
   `eve-auth util config reset` with backup and confirmation.
-- Add `HostIdentity` and `build_user_agent` so embedded applications can add
-  validated application and dependency chains to Eve Auth's outbound User-Agent.
+- Add the reusable `HostIdentity` and `build_user_agent` snippet so applications
+  can validate and format application and dependency User-Agent chains.
 
 ### Changed
 
-- Move `USER_AGENT` from `pfmsoft.eve_auth_manager.settings` to
-  `pfmsoft.eve_auth_manager.user_agent`.
+- Move the application-specific `EVE_AUTH_IDENTITY` and `USER_AGENT` constants
+  to `pfmsoft.eve_auth_manager.settings`.
+- Use the reusable User-Agent snippet for formatting and validation, including
+  strict HTTP-token checks for product names and versions.
 - Make `get_settings()` side-effect-free. `initialize_config()` only creates
   the config file, while `initialize_app()` creates application/log directories
   and initializes config. Standalone operational commands initialize the app;
@@ -99,6 +101,10 @@ and supports coordinated forced token refreshes.
 ### Deprecated
 
 ### Removed
+
+- Remove the `pfmsoft.eve_auth_manager.user_agent` module. Import
+  `HostIdentity` and `build_user_agent` from the package or reusable snippet,
+  and `EVE_AUTH_IDENTITY` and `USER_AGENT` from settings.
 
 ### Fixed
 

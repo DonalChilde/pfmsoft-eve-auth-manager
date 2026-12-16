@@ -117,7 +117,7 @@ _EXPORT_MODULES: dict[str, tuple[str, ...]] = {
     ),
     "sqlite.maintenance": ("check_database", "reset_database", "vacuum_database"),
     "sqlite.manager": ("SqliteAuthManager",),
-    "user_agent": ("HostIdentity", "build_user_agent"),
+    "snippets.user_agent": ("HostIdentity", "build_user_agent"),
 }
 _EXPORTS = {name: module for module, names in _EXPORT_MODULES.items() for name in names}
 __all__ = [

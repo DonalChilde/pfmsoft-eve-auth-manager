@@ -27,8 +27,12 @@ from pfmsoft.eve_auth_manager.service import (
     CharacterIdentityMismatchError,
     EveAuthManager,
 )
+from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY
+from pfmsoft.eve_auth_manager.snippets.user_agent import (
+    HostIdentity,
+    build_user_agent,
+)
 from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
-from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
 
 CREDENTIAL_ID = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 
@@ -48,6 +52,12 @@ def test_service_passes_identity_chain_to_sqlite_manager(
     EveAuthManager(path, host_identity=identities)
 
     factory.assert_called_once_with(path, host_identity=identities)
+
+
+def test_service_rejects_an_explicit_empty_identity_chain(tmp_path: Path) -> None:
+    """An explicit host chain must contain a primary application."""
+    with pytest.raises(ValueError, match="primary application"):
+        EveAuthManager(tmp_path / "auth.sqlite", host_identity=[])
 
 
 @pytest.fixture
@@ -130,7 +140,9 @@ def test_authorize_character_uses_callback_and_stores_validated_token(
         "state",
     )
     assert exchange.call_args.kwargs["code_verifier"] == "verifier"
-    assert exchange.call_args.kwargs["user_agent"] == build_user_agent(host_identity)
+    assert exchange.call_args.kwargs["user_agent"] == build_user_agent(
+        [*host_identity, EVE_AUTH_IDENTITY]
+    )
     validate.assert_called_once()
     character = manager.add_character.call_args.kwargs["character"]
     assert character.character_id == 42
@@ -387,7 +399,9 @@ def test_get_character_attributes_fetches_authorized_esi_endpoint(
         "https://esi.evetech.net/characters/42/attributes/?datasource=tranquility"
     )
     assert call.kwargs["headers"]["Authorization"] == "Bearer access-token"
-    assert call.kwargs["headers"]["User-Agent"] == build_user_agent(host_identity)
+    assert call.kwargs["headers"]["User-Agent"] == build_user_agent(
+        [*host_identity, EVE_AUTH_IDENTITY]
+    )
 
 
 def test_add_credential_returns_identity(
