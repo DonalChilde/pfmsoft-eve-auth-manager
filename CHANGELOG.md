@@ -71,6 +71,8 @@ and supports coordinated forced token refreshes.
   `eve-auth util config reset` with backup and confirmation.
 - Add the reusable `HostIdentity` and `build_user_agent` snippet so applications
   can validate and format application and dependency User-Agent chains.
+- Add reusable TOML config loading, initialization, backup, atomic replacement,
+  and reset operations in `pfmsoft.eve_auth_manager.snippets.toml_config`.
 
 ### Changed
 
@@ -78,6 +80,8 @@ and supports coordinated forced token refreshes.
   to `pfmsoft.eve_auth_manager.settings`.
 - Use the reusable User-Agent snippet for formatting and validation, including
   strict HTTP-token checks for product names and versions.
+- Use the reusable TOML lifecycle snippet for Eve Auth configuration operations.
+  Backups use the `config.<timestamp>.toml.bak` naming convention.
 - Make `get_settings()` side-effect-free. `initialize_config()` only creates
   the config file, while `initialize_app()` creates application/log directories
   and initializes config. Standalone operational commands initialize the app;

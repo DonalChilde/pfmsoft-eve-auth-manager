@@ -8,7 +8,7 @@
 # [tool.uv]
 # exclude-newer = "1 week"
 # ///
-"""Tests for loading TOML configuration and creating timestamped backups."""
+"""Tests for reusable TOML configuration file operations."""
 
 import sys
 from dataclasses import dataclass
@@ -82,7 +82,7 @@ def test_backup_config_copies_contents_and_uses_safe_timestamp(
 
     backup_path = toml_config.backup_config(config_path)
 
-    assert backup_path.name == "config.backup-2026-12-15T02-50-06+00-00.toml"
+    assert backup_path.name == ("config.2026-12-15T02-50-06.000000+00-00.toml.bak")
     assert backup_path.read_bytes() == config_path.read_bytes()
 
 
@@ -99,7 +99,7 @@ def test_backup_config_does_not_overwrite_existing_backup(
 
     config_path = tmp_path / "config.toml"
     config_path.write_text('name = "new"\n', encoding="utf-8")
-    backup_path = tmp_path / "config.backup-2026-12-15T02-50-06+00-00.toml"
+    backup_path = tmp_path / "config.2026-12-15T02-50-06.000000+00-00.toml.bak"
     backup_path.write_text("existing backup\n", encoding="utf-8")
     monkeypatch.setattr(toml_config, "datetime", FixedDateTime)
 
@@ -107,6 +107,118 @@ def test_backup_config_does_not_overwrite_existing_backup(
         toml_config.backup_config(config_path)
 
     assert backup_path.read_text(encoding="utf-8") == "existing backup\n"
+
+
+def test_backup_config_removes_partial_file_after_copy_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A failed copy leaves neither a complete nor partial backup."""
+    config_path = tmp_path / "config.toml"
+    config_path.write_text('name = "original"\n', encoding="utf-8")
+
+    def fail_copy(source: object, destination: object) -> None:
+        raise OSError("copy failed")
+
+    monkeypatch.setattr(toml_config.shutil, "copyfileobj", fail_copy)
+
+    with pytest.raises(OSError, match="copy failed"):
+        toml_config.backup_config(config_path)
+
+    assert not list(tmp_path.glob("config.*.toml.bak"))
+
+
+def test_initialize_config_creates_file_without_replacing_existing(
+    tmp_path: Path,
+) -> None:
+    """Initialization is exclusive and reports whether it created the file."""
+    config_path = tmp_path / "config.toml"
+
+    assert toml_config.initialize_config(config_path, "# default\n") is True
+    assert config_path.read_text(encoding="utf-8") == "# default\n"
+    assert toml_config.initialize_config(config_path, "# replacement\n") is False
+    assert config_path.read_text(encoding="utf-8") == "# default\n"
+
+
+def test_replace_config_replaces_content_atomically(tmp_path: Path) -> None:
+    """Replacement writes the requested content and removes its temporary file."""
+    config_path = tmp_path / "config.toml"
+    config_path.write_text("old = true\n", encoding="utf-8")
+
+    toml_config.replace_config(config_path, "# new default\n")
+
+    assert config_path.read_text(encoding="utf-8") == "# new default\n"
+    assert not list(tmp_path.glob(".config.toml.*.tmp"))
+
+
+def test_replace_config_failure_preserves_original(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A failed replacement leaves the destination and no temporary file."""
+    config_path = tmp_path / "config.toml"
+    config_path.write_text("old = true\n", encoding="utf-8")
+
+    def fail_replace(source: object, destination: object) -> None:
+        raise OSError("replace failed")
+
+    monkeypatch.setattr(toml_config.os, "replace", fail_replace)
+
+    with pytest.raises(OSError, match="replace failed"):
+        toml_config.replace_config(config_path, "# new default\n")
+
+    assert config_path.read_text(encoding="utf-8") == "old = true\n"
+    assert not list(tmp_path.glob(".config.toml.*.tmp"))
+
+
+def test_reset_config_backs_up_and_replaces_existing_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Reset preserves original bytes in a backup before replacing the file."""
+
+    class FixedDateTime(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return cls(2026, 12, 15, 2, 50, 6, tzinfo=tz or UTC)
+
+    config_path = tmp_path / "config.toml"
+    config_path.write_bytes(b"invalid = [")
+    monkeypatch.setattr(toml_config, "datetime", FixedDateTime)
+
+    backup_path = toml_config.reset_config(config_path, "# default\n")
+
+    assert backup_path is not None
+    assert backup_path.read_bytes() == b"invalid = ["
+    assert config_path.read_text(encoding="utf-8") == "# default\n"
+
+
+def test_reset_config_creates_missing_file_without_backup(tmp_path: Path) -> None:
+    """Reset creates an absent config without manufacturing a backup."""
+    config_path = tmp_path / "config.toml"
+
+    assert toml_config.reset_config(config_path, "# default\n") is None
+    assert config_path.read_text(encoding="utf-8") == "# default\n"
+
+
+def test_reset_config_replacement_failure_preserves_original(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A replacement failure after backup leaves the original config intact."""
+    config_path = tmp_path / "config.toml"
+    config_path.write_text("old = true\n", encoding="utf-8")
+
+    def fail_replace(source: object, destination: object) -> None:
+        raise OSError("replace failed")
+
+    monkeypatch.setattr(toml_config.os, "replace", fail_replace)
+
+    with pytest.raises(OSError, match="replace failed"):
+        toml_config.reset_config(config_path, "# default\n")
+
+    assert config_path.read_text(encoding="utf-8") == "old = true\n"
+    backups = list(tmp_path.glob("config.*.toml.bak"))
+    assert len(backups) == 1
+    assert backups[0].read_text(encoding="utf-8") == "old = true\n"
+    assert not list(tmp_path.glob(".config.toml.*.tmp"))
 
 
 if __name__ == "__main__":

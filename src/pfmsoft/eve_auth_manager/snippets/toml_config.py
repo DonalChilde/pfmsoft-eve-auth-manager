@@ -3,20 +3,21 @@
 # [tool.uv]
 # exclude-newer = "1 week"
 # ///
-"""Load and validate TOML configuration files, with dated backups.
+"""Load, initialize, back up, and reset TOML configuration files.
 
-Version: 1.0.0
+Version: 1.1.0
 Source Url: https://gist.github.com/768678221a4deeccd6ad0a45a726b0c6
-Release Date: 2026-12-15
+Release Date: 2026-12-16
 
-This snippet offers a standard interface for loading and validating TOML config files.
-An app using this snippet can pass in a config file path and validation function and
-receive a created and validated config object. Backups use the name
-`config.backup-<filesystem-safe-iso-timestamp>.toml`.
+This snippet offers reusable file lifecycle operations for TOML configuration.
+Applications own schema validation and default content. Backups use the name
+`config.<filesystem-safe-iso-timestamp>.toml.bak`.
 
 """
 
+import os
 import shutil
+import tempfile
 import tomllib
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -27,7 +28,7 @@ from typing import Any, Literal
 def filesystem_safe_iso_timestamp(
     timespec: Literal[
         "auto", "hours", "minutes", "seconds", "milliseconds", "microseconds"
-    ] = "seconds",
+    ] = "microseconds",
 ) -> str:
     """Format the current UTC time as a filesystem-safe ISO 8601 timestamp.
 
@@ -83,11 +84,96 @@ def backup_config(path: str | Path) -> Path:
     config_path = Path(path)
     timestamp = filesystem_safe_iso_timestamp()
     backup_path = config_path.with_name(
-        f"{config_path.stem}.backup-{timestamp}{config_path.suffix}"
+        f"{config_path.stem}.{timestamp}{config_path.suffix}.bak"
     )
 
-    with config_path.open("rb") as source, backup_path.open("xb") as destination:
-        shutil.copyfileobj(source, destination)
-    shutil.copystat(config_path, backup_path)
+    backup_created = False
+    try:
+        with config_path.open("rb") as source, backup_path.open("xb") as destination:
+            backup_created = True
+            shutil.copyfileobj(source, destination)
+        shutil.copystat(config_path, backup_path)
+    except OSError:
+        if backup_created:
+            backup_path.unlink(missing_ok=True)
+        raise
 
     return backup_path
+
+
+def initialize_config(path: str | Path, content: str) -> bool:
+    """Create a configuration file without replacing an existing file.
+
+    Args:
+        path: Path to the configuration file.
+        content: UTF-8 content for a newly created file.
+
+    Returns:
+        ``True`` when the file was created, otherwise ``False``.
+
+    Raises:
+        OSError: If the file cannot be created.
+    """
+    config_path = Path(path)
+    try:
+        with config_path.open("x", encoding="utf-8") as config_file:
+            config_file.write(content)
+    except FileExistsError:
+        return False
+    return True
+
+
+def replace_config(path: str | Path, content: str) -> None:
+    """Atomically replace a configuration file with UTF-8 content.
+
+    Args:
+        path: Path to the configuration file.
+        content: New file content.
+
+    Raises:
+        OSError: If the temporary file cannot be written or replaced.
+    """
+    config_path = Path(path)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=config_path.parent,
+            prefix=f".{config_path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as temporary_file:
+            temporary_path = Path(temporary_file.name)
+            temporary_file.write(content)
+        os.replace(temporary_path, config_path)
+    except OSError:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
+
+
+def reset_config(path: str | Path, content: str) -> Path | None:
+    """Reset a configuration file, backing up existing content first.
+
+    Args:
+        path: Path to the configuration file.
+        content: New UTF-8 content.
+
+    Returns:
+        The backup path when an existing file was reset, otherwise ``None``.
+
+    Raises:
+        OSError: If initialization, backup, or replacement fails.
+    """
+    config_path = Path(path)
+    if config_path.exists():
+        backup_path = backup_config(config_path)
+        replace_config(config_path, content)
+        return backup_path
+
+    if not initialize_config(config_path, content):
+        raise FileExistsError(
+            f"Configuration file appeared during reset: {config_path}"
+        )
+    return None

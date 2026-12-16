@@ -483,9 +483,9 @@ reset_database("/path/to/eve_auth_manager.sqlite")
 
 Config reset is separate from database reset. It replaces only
 `config.toml`; an existing file is backed up to a timestamped sibling before
-replacement. It does not initialize logging or modify the database, tokens,
-or caches. Malformed TOML can still be reset because the backup preserves the
-original bytes.
+replacement using the `config.<timestamp>.toml.bak` name format. It does not
+initialize logging or modify the database, tokens, or caches. Malformed TOML
+can still be reset because the backup preserves the original bytes.
 
 ```bash
 uv run eve-auth util config reset
@@ -506,7 +506,9 @@ The canonical Python imports come from `pfmsoft.eve_auth_manager`. The package
 exports the service and its result types, settings and config lifecycle helpers, the
 SQLite manager and protocol, domain models and exceptions, name lookup, and
 SQLite maintenance functions. Host identity types and the User-Agent builder
-are also public. OAuth callback helpers remain in the `auth` modules.
+are also public. Reusable TOML loading, initialization, backup, replacement, and
+reset operations live in `pfmsoft.eve_auth_manager.snippets.toml_config`. OAuth
+callback helpers remain in the `auth` modules.
 
 Use the application service to authorize a character with a stored credential.
 The callback must verify the returned OAuth state before returning the code;
