@@ -5,6 +5,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
+from typing import Self
 from uuid import UUID
 
 from httpx2 import HTTPError
@@ -98,7 +99,7 @@ class EveAuthManager:
                 database_path, host_identity=host_identity
             )
 
-    def __enter__(self) -> EveAuthManager:
+    def __enter__(self) -> Self:
         """Open the database and OAuth resources."""
         self._manager.__enter__()
         return self

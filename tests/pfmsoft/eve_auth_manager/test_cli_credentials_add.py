@@ -4,6 +4,7 @@ import json
 import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Self
 from unittest.mock import MagicMock
 from uuid import UUID
 
@@ -128,7 +129,7 @@ def test_add_credentials_reads_json_from_stdin(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -189,7 +190,7 @@ def test_add_credentials_reads_json_from_file(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -245,7 +246,7 @@ def test_add_credentials_reports_file_load_and_success_when_not_quiet(
             printed.append(message)
 
     class FakeManager:
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:

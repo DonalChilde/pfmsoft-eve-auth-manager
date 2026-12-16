@@ -650,8 +650,10 @@ def test_authorize_overrides_do_not_bypass_invalid_json_or_legacy_keys(
     "json_input",
     [
         '{"cred_name":"main","character_id":42}',
-        '{"cred_id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",'
-        '"credential_name":"main","character_id":42}',
+        (
+            '{"cred_id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",'
+            '"credential_name":"main","character_id":42}'
+        ),
     ],
 )
 def test_authorize_rejects_legacy_json_selectors(
@@ -678,7 +680,7 @@ def test_authorize_prints_authorized_json_to_stdout(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -750,7 +752,7 @@ def test_authorize_reads_json_from_stdin_when_requested(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -829,7 +831,7 @@ def test_authorize_writes_authorized_json_to_file(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -912,7 +914,7 @@ def test_authorize_reports_saved_output_path_when_not_quiet(
             printed.append(message)
 
     class FakeManager:
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:

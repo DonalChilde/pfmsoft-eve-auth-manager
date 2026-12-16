@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Self
 from uuid import UUID
 
 import pytest
@@ -231,7 +232,7 @@ def test_get_credentials_details_returns_single_entry_by_id(
     )
 
     class FakeManager:
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -274,7 +275,7 @@ def test_get_credentials_details_returns_single_entry_by_name(
     )
 
     class FakeManager:
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -321,7 +322,7 @@ def test_get_credentials_details_returns_summary_for_all_credentials(
     )
 
     class FakeManager:
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:

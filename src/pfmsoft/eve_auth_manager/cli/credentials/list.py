@@ -51,7 +51,7 @@ def detailed_list(credential_details: CredentialDetails) -> str:
     for row in table_rows:
         table.add_row(row)
 
-    report_string = "\n".join(["# Credential Details", "", table.render()])
+    report_string = f"# Credential Details\n\n{table.render()}"
     return mdformat_text(report_string, extensions=["tables"])
 
 
@@ -73,7 +73,7 @@ def list_credentials_summary(
             ]
         )
 
-    report_string = "\n".join(["# Credentials Summary", "", table.render()])
+    report_string = f"# Credentials Summary\n\n{table.render()}"
     return mdformat_text(report_string, extensions=["tables"])
 
 

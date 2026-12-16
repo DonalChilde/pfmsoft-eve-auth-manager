@@ -13,32 +13,42 @@ logger = logging.getLogger(__name__)
 
 
 class TokenValidationError(Exception):
+    """Raised when token validation cannot be completed."""
+
     def __init__(self, *args: object) -> None:
-        """Raised when token validation cannot be completed successfully."""
+        """Initialize a token validation error."""
         super().__init__(*args)
 
 
 class NewTokenRequestError(Exception):
+    """Raised when an authorization-code token request fails."""
+
     def __init__(self, *args: object) -> None:
-        """Raised when exchanging an authorization code for token data fails."""
+        """Initialize a token request error."""
         super().__init__(*args)
 
 
 class TokenRefreshError(Exception):
+    """Raised when refreshing an OAuth token fails."""
+
     def __init__(self, *args: object) -> None:
-        """Raised when refreshing an OAuth token fails."""
+        """Initialize a token refresh error."""
         super().__init__(*args)
 
 
 class TokenRevocationError(Exception):
+    """Raised when token revocation fails."""
+
     def __init__(self, *args: object) -> None:
-        """Raised when submitting a token revocation request fails."""
+        """Initialize a token revocation error."""
         super().__init__(*args)
 
 
 class DecodeTokenError(Exception):
+    """Raised when a JWT cannot be decoded and validated."""
+
     def __init__(self, *args: object) -> None:
-        """Raised when a JWT cannot be decoded and validated."""
+        """Initialize a token decode error."""
         super().__init__(*args)
 
 
@@ -135,7 +145,7 @@ def refresh_token(
     except HTTPError:
         logger.error("HTTP error during token refresh")
         raise TokenRefreshError("HTTP error during token refresh.") from None
-    except Exception:
+    except Exception:  # noqa: BLE001
         logger.error("Unexpected error during token refresh")
         raise TokenRefreshError("Unexpected error during token refresh.") from None
     return result

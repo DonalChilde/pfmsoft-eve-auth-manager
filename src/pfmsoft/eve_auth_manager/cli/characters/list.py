@@ -36,7 +36,7 @@ def detailed_list(character: AuthorizedCharacter) -> str:
         table.add_row([field_info.name, value])
 
     table.add_row(["expires_in", character.expires_in])
-    report_string = "\n".join(["# Character Details", "", table.render()])
+    report_string = f"# Character Details\n\n{table.render()}"
     return mdformat_text(report_string, extensions=["tables"])
 
 
@@ -57,7 +57,7 @@ def list_characters_summary(
             ]
         )
 
-    report_string = "\n".join(["# Characters Summary", "", table.render()])
+    report_string = f"# Characters Summary\n\n{table.render()}"
     return mdformat_text(report_string, extensions=["tables"])
 
 

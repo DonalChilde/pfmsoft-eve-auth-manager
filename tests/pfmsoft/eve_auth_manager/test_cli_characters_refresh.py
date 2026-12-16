@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Self
 from unittest.mock import MagicMock
 from uuid import UUID
 
@@ -161,7 +162,7 @@ def test_refresh_single_character_delegates_to_refresh_character(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -226,7 +227,7 @@ def test_refresh_all_characters_exits_cleanly_when_none_found(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -282,7 +283,7 @@ def test_refresh_all_characters_prints_updated_entries(
     resolved_cred_id = UUID("66666666-6666-6666-6666-666666666666")
 
     class FakeManager:
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:

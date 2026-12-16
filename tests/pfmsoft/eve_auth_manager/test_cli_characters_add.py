@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Self
 from unittest.mock import MagicMock
 from uuid import UUID
 
@@ -276,7 +277,7 @@ def test_add_exits_cleanly_when_character_is_already_authorized(
             authorization_endpoint="https://login.eveonline.com/authorize"
         )
 
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -330,7 +331,7 @@ def test_add_completes_successful_authorization_flow(
             self.session = session
             self.jwks_client = jwks_client
 
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -478,7 +479,7 @@ def test_add_exits_when_authorization_code_is_not_received(
             authorization_endpoint="https://login.eveonline.com/authorize"
         )
 
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -543,7 +544,7 @@ def test_add_exits_when_validated_character_does_not_match_request(
         session = object()
         jwks_client = object()
 
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -676,7 +677,7 @@ def test_add_browser_auto_open_reports_result(
             self.jwks_client = object()
             self.oauth_metadata = oauth_metadata
 
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -771,7 +772,7 @@ def test_add_resolves_credentials_by_name(
             self.session = object()
             self.jwks_client = object()
 
-        def __enter__(self) -> FakeManager:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -845,7 +846,7 @@ def test_add_quiet_still_shows_manual_url_and_timeout_error(
     """Quiet mode must not hide information needed to complete authorization."""
 
     class FakeService:
-        def __enter__(self) -> FakeService:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:

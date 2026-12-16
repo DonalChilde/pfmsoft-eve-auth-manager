@@ -6,6 +6,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from threading import Lock
 from types import TracebackType
+from typing import Self
 from uuid import UUID, uuid5
 
 from httpx2 import Client
@@ -85,7 +86,7 @@ class SqliteAuthManager(AuthManagerProtocol):
         self._oauth_metadata: OAuthMetadataTimestamped | None = None
         self._jwks_client: PyJWKClient | None = None
 
-    def __enter__(self) -> SqliteAuthManager:
+    def __enter__(self) -> Self:
         """Enter the context manager.
 
         Opens a read/write SQLite connection, configures the HTTP client used
@@ -550,19 +551,21 @@ class SqliteAuthManager(AuthManagerProtocol):
             observed_character = self._get_refresh_character(
                 conn, credential_id=credential_id, character_id=character_id
             )
-        with _get_refresh_lock(self._db_path, credential_id, character_id):
-            with self._connection_check() as conn:
-                credential = query.query_credential(conn, credential_id=credential_id)
-                if credential is None:
-                    raise CredentialNotFoundError(credential_id=credential_id)
-                return self._refresh_character_locked(
-                    conn,
-                    credential=credential,
-                    credential_id=credential_id,
-                    character_id=character_id,
-                    min_seconds=min_seconds,
-                    observed_character=observed_character,
-                )
+        with (
+            _get_refresh_lock(self._db_path, credential_id, character_id),
+            self._connection_check() as conn,
+        ):
+            credential = query.query_credential(conn, credential_id=credential_id)
+            if credential is None:
+                raise CredentialNotFoundError(credential_id=credential_id)
+            return self._refresh_character_locked(
+                conn,
+                credential=credential,
+                credential_id=credential_id,
+                character_id=character_id,
+                min_seconds=min_seconds,
+                observed_character=observed_character,
+            )
 
     @staticmethod
     def _get_refresh_character(

@@ -540,8 +540,10 @@ def test_credential_commands_preserve_unexpected_failures(
         ("credentials", '{"clientSecret":"private-marker"}', "name"),
         (
             "credentials",
-            '{"name":"example","description":"","clientId":"id",'
-            '"clientSecret":["private-marker"],"callbackUrl":"url"}',
+            (
+                '{"name":"example","description":"","clientId":"id",'
+                '"clientSecret":["private-marker"],"callbackUrl":"url"}'
+            ),
             "clientSecret",
         ),
         ("credentials", '{"clientSecret":"private-marker"', "JSON"),
