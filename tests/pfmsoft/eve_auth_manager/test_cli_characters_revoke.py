@@ -10,10 +10,10 @@ import typer
 from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.characters.revoke as revoke_module
-import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.service as service_module
 import pfmsoft.eve_auth_manager.sqlite.manager as sqlite_manager_module
 from pfmsoft.eve_auth_manager.auth.oauth_tokens import TokenRevocationError
+from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.characters.revoke import revoke
 from pfmsoft.eve_auth_manager.models import (
     AuthorizedCharacter,
@@ -141,7 +141,7 @@ def test_revoke_keeps_manager_open_until_revocation(
     class FakeManager:
         active = False
 
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             self.active = True
             return self
 
@@ -181,7 +181,7 @@ def test_revoke_rejects_unknown_character_id(
     credential_id = UUID("66666666-6666-6666-6666-666666666666")
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -337,7 +337,7 @@ def test_revoke_specific_characters_delegates_to_manager(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -395,7 +395,7 @@ def test_revoke_exits_cleanly_when_confirmation_is_declined(
     credential_id = UUID("17171717-1717-1717-1717-171717171717")
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -436,7 +436,7 @@ def test_revoke_exits_cleanly_when_manager_returns_no_revocations(
     credential_id = UUID("18181818-1818-1818-1818-181818181818")
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -482,7 +482,7 @@ def test_revoke_all_prompts_then_prints_revoked_characters(
     prompts: list[str] = []
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -534,7 +534,7 @@ def test_revoke_selected_characters_prompts_with_selected_names(
     prompts: list[str] = []
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:

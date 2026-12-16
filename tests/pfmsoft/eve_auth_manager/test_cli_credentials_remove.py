@@ -9,9 +9,9 @@ import pytest
 from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.credentials.remove as remove_module
-import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.auth.oauth_tokens import TokenRevocationError
+from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.credentials.remove import remove_credential
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
@@ -105,7 +105,7 @@ def test_remove_credential_delegates_to_auth_manager(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -140,7 +140,7 @@ def test_remove_credential_prints_confirmation_when_not_quiet(
             printed.append(message)
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:

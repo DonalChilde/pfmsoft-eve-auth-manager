@@ -11,11 +11,11 @@ import typer
 from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.characters.example as example_module
-import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
     DecodeTokenError,
     TokenRefreshError,
 )
+from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.protocols import (
     CharacterNotFoundError,
     CredentialNotFoundError,

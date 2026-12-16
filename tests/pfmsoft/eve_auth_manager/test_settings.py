@@ -7,9 +7,9 @@ from typing import BinaryIO, TextIO
 import pytest
 
 import pfmsoft.eve_auth_manager.settings as settings_module
-from pfmsoft.eve_auth_manager.snippets import toml_config
 from pfmsoft.eve_auth_manager import __app_name__, __url__, __version__
 from pfmsoft.eve_auth_manager.settings import EveAuthManagerSettings
+from pfmsoft.eve_auth_manager.snippets import toml_config
 
 
 def test_user_agent_constants_identify_eve_auth_manager() -> None:

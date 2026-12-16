@@ -19,10 +19,10 @@ import pfmsoft.eve_auth_manager.cli.credentials.add as credentials_add
 import pfmsoft.eve_auth_manager.cli.credentials.list as credentials_list
 import pfmsoft.eve_auth_manager.cli.credentials.remove as credentials_remove
 import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
-import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.cli.util.name_lookup as lookup_cli
 import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli import app as embedded_app
+from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
     AuthorizedCharacter,

@@ -572,7 +572,7 @@ def test_manager_uses_canonical_credential_keywords(
             credential_id: app_credential.name
         }
         with pytest.raises(TypeError, match="cred_id"):
-            manager.get_credential(**{"cred_id": credential_id})
+            manager.get_credential(cred_id=credential_id)
     finally:
         manager.__exit__(None, None, None)
 

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
+from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.settings import get_config_path, get_settings
 
 

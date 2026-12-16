@@ -10,12 +10,12 @@ import typer
 from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.characters.add as add_module
-import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
     DecodeTokenError,
     NewTokenRequestError,
 )
+from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.characters.add import add
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.service import AuthorizationCallbackError
@@ -276,7 +276,7 @@ def test_add_exits_cleanly_when_character_is_already_authorized(
             authorization_endpoint="https://login.eveonline.com/authorize"
         )
 
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -330,7 +330,7 @@ def test_add_completes_successful_authorization_flow(
             self.session = session
             self.jwks_client = jwks_client
 
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -478,7 +478,7 @@ def test_add_exits_when_authorization_code_is_not_received(
             authorization_endpoint="https://login.eveonline.com/authorize"
         )
 
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -543,7 +543,7 @@ def test_add_exits_when_validated_character_does_not_match_request(
         session = object()
         jwks_client = object()
 
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -676,7 +676,7 @@ def test_add_browser_auto_open_reports_result(
             self.jwks_client = object()
             self.oauth_metadata = oauth_metadata
 
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -771,7 +771,7 @@ def test_add_resolves_credentials_by_name(
             self.session = object()
             self.jwks_client = object()
 
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -845,7 +845,7 @@ def test_add_quiet_still_shows_manual_url_and_timeout_error(
     """Quiet mode must not hide information needed to complete authorization."""
 
     class FakeService:
-        def __enter__(self) -> "FakeService":
+        def __enter__(self) -> FakeService:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:

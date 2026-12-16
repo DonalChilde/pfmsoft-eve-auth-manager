@@ -676,25 +676,25 @@ class SqliteAuthManager(AuthManagerProtocol):
             refreshed_characters: list[AuthorizedCharacter] = []
             observed_characters = {char.character_id: char for char in characters}
         for observed_character in observed_characters.values():
-            with _get_refresh_lock(
-                self._db_path, credential_id, observed_character.character_id
+            with (
+                _get_refresh_lock(
+                    self._db_path, credential_id, observed_character.character_id
+                ),
+                self._connection_check() as conn,
             ):
-                with self._connection_check() as conn:
-                    credential = query.query_credential(
-                        conn, credential_id=credential_id
+                credential = query.query_credential(conn, credential_id=credential_id)
+                if credential is None:
+                    raise CredentialNotFoundError(credential_id=credential_id)
+                refreshed_characters.append(
+                    self._refresh_character_locked(
+                        conn,
+                        credential=credential,
+                        credential_id=credential_id,
+                        character_id=observed_character.character_id,
+                        min_seconds=min_seconds,
+                        observed_character=observed_character,
                     )
-                    if credential is None:
-                        raise CredentialNotFoundError(credential_id=credential_id)
-                    refreshed_characters.append(
-                        self._refresh_character_locked(
-                            conn,
-                            credential=credential,
-                            credential_id=credential_id,
-                            character_id=observed_character.character_id,
-                            min_seconds=min_seconds,
-                            observed_character=observed_character,
-                        )
-                    )
+                )
         return refreshed_characters
 
     @property

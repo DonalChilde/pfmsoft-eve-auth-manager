@@ -5,7 +5,7 @@ from uuid import UUID
 
 import pytest
 
-import pfmsoft.eve_auth_manager.auth.token_tools as token_tools
+from pfmsoft.eve_auth_manager.auth import token_tools
 from pfmsoft.eve_auth_manager.models import (
     OAuthMetadataTimestamped,
     OauthToken,

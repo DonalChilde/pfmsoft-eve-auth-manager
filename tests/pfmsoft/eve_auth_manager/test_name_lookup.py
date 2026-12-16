@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import ValidationError
 
-import pfmsoft.eve_auth_manager.name_lookup as name_lookup
+from pfmsoft.eve_auth_manager import name_lookup
 from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY
 from pfmsoft.eve_auth_manager.snippets.user_agent import (
     HostIdentity,

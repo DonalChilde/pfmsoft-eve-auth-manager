@@ -9,12 +9,12 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
     DecodeTokenError,
     TokenRefreshError,
 )
+from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.characters.refresh import refresh
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
@@ -161,7 +161,7 @@ def test_refresh_single_character_delegates_to_refresh_character(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -226,7 +226,7 @@ def test_refresh_all_characters_exits_cleanly_when_none_found(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -282,7 +282,7 @@ def test_refresh_all_characters_prints_updated_entries(
     resolved_cred_id = UUID("66666666-6666-6666-6666-666666666666")
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:

@@ -13,12 +13,12 @@ from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.authorize as authorize_module
 import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
-import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
     DecodeTokenError,
     TokenRefreshError,
 )
+from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.authorize import authorize
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.protocols import (
@@ -678,7 +678,7 @@ def test_authorize_prints_authorized_json_to_stdout(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -750,7 +750,7 @@ def test_authorize_reads_json_from_stdin_when_requested(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -829,7 +829,7 @@ def test_authorize_writes_authorized_json_to_file(
     calls: dict[str, object] = {}
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -912,7 +912,7 @@ def test_authorize_reports_saved_output_path_when_not_quiet(
             printed.append(message)
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> FakeManager:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
