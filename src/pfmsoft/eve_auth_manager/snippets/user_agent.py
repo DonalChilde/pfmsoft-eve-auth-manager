@@ -1,9 +1,19 @@
-"""User-Agent identity composition for outbound HTTP requests."""
+# /// script
+# requires-python = ">=3.15"
+# [tool.uv]
+# exclude-newer = "1 week"
+# ///
+"""User-Agent identity composition for outbound HTTP requests.
+
+Version: 1.0.0
+Source Url: https://gist.github.com/592c0b44f307dc27026c4a9e2e61fa75
+Release Date: 2026-12-16
+
+"""
 
 from collections.abc import Mapping, Sequence
+from string import ascii_letters, digits
 from typing import NotRequired, ReadOnly, TypedDict, TypeGuard
-
-from pfmsoft.eve_auth_manager import __app_name__, __url__, __version__
 
 
 class HostIdentity(TypedDict):
@@ -14,11 +24,7 @@ class HostIdentity(TypedDict):
     contact: NotRequired[ReadOnly[str]]
 
 
-_EVE_AUTH_IDENTITY: HostIdentity = {
-    "product_name": __app_name__,
-    "version": __version__,
-    "contact": __url__,
-}
+_HTTP_TOKEN_CHARACTERS = frozenset(ascii_letters + digits + "!#$%&'*+-.^_`|~")
 
 
 def _validate_visible_ascii(value: object, *, field_name: str) -> str:
@@ -29,6 +35,13 @@ def _validate_visible_ascii(value: object, *, field_name: str) -> str:
     return value
 
 
+def _validate_http_token(value: object, *, field_name: str) -> str:
+    token = _validate_visible_ascii(value, field_name=field_name)
+    if any(character not in _HTTP_TOKEN_CHARACTERS for character in token):
+        raise ValueError(f"{field_name} must contain only HTTP token characters.")
+    return token
+
+
 def _is_mapping(value: object) -> TypeGuard[Mapping[object, object]]:
     return isinstance(value, Mapping)
 
@@ -37,14 +50,14 @@ def _format_agent(agent: object, *, index: int) -> str:
     if not _is_mapping(agent):
         raise ValueError(f"Host identity at position {index} must be a mapping.")
 
-    host_product = _validate_visible_ascii(
+    host_product = _validate_http_token(
         agent.get("product_name"), field_name=f"host identity {index} product_name"
     )
     for field in ("version", "contact"):
         if index == 0 and field not in agent:
             raise ValueError(f"The primary host identity must include {field}.")
     if "version" in agent:
-        version = _validate_visible_ascii(
+        version = _validate_http_token(
             agent["version"], field_name=f"host identity {index} version"
         )
         host_product += f"/{version}"
@@ -60,23 +73,47 @@ def _format_agent(agent: object, *, index: int) -> str:
 
 
 def build_user_agent(
-    host_identity: Sequence[HostIdentity] | None = None,
+    identities: Sequence[HostIdentity],
 ) -> str:
-    """Build Eve Auth's User-Agent with an optional narrow-to-broad host chain.
+    """Build a User-Agent from an application-to-dependency identity chain.
 
-    The first host agent is the primary application and must include a version
-    and contact. Remaining dependencies may provide either or both.
+    Args:
+        identities: Nonempty sequence ordered from the primary application to
+            the library making the request. The primary identity must include
+            a version and contact; later identities may omit either.
+
+    Returns:
+        The formatted User-Agent header value.
+
+    Raises:
+        ValueError: If the chain or an identity is invalid.
     """
-    if host_identity is not None and not host_identity:
+    if not identities:
         raise ValueError("The host identity chain must include a primary application.")
 
-    identities = host_identity if host_identity is not None else ()
     rendered_agents = [
         _format_agent(agent, index=index) for index, agent in enumerate(identities)
     ]
-    rendered_agents.append(_format_agent(_EVE_AUTH_IDENTITY, index=len(identities)))
     return " ".join(rendered_agents)
 
 
-USER_AGENT = build_user_agent()
-"""Default User-Agent header value sent to remote OAuth and ESI services."""
+if __name__ == "__main__":
+    app: HostIdentity = {
+        "product_name": "MyApp",
+        "version": "1.0",
+        "contact": "https://example.com",
+    }
+    library: HostIdentity = {"product_name": "MyLibrary", "version": "2.0"}
+    print(build_user_agent([app, library]))
+
+    library_with_contact: HostIdentity = {
+        "product_name": "MyLibrary",
+        "version": "2.0",
+        "contact": "https://example.com/library",
+    }
+    dependency: HostIdentity = {
+        "product_name": "MyDependency",
+        "version": "3.0",
+        "contact": "https://example.com/dependency",
+    }
+    print(build_user_agent([app, library_with_contact, dependency]))

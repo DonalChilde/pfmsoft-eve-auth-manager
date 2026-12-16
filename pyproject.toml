@@ -44,11 +44,7 @@ exclude-newer = "1 week"
 pfmsoft-eve-snippets = false
 
 [dependency-groups]
-dev = [
-    "pytest>=9.2.0",
-    "pytest-cov>=7.1.0",
-    "ruff>=0.17.6",
-]
+dev = ["pytest>=9.2.0", "pytest-cov>=7.1.0", "ruff>=0.17.6"]
 
 [project.scripts]
 # script entry-points
@@ -68,10 +64,7 @@ branch = true
 parallel = true
 
 [tool.ruff.lint]
-select = ["B", "UP", "D", "DOC", "FIX", "I", "F401"]
-# non-imperative-mood (D401)
-ignore = ["D401", "D101", "D421"]
-# extend-select = ["I"]
+extend-select = ["D"]
 
 
 [tool.ruff.lint.pydocstyle]

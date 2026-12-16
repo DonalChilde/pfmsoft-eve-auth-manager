@@ -103,7 +103,7 @@ def example(
         else:
             typer.echo("Authorization failed: Token validation failed.", err=True)
         raise typer.Exit(1) from exc
-    except CharacterAttributesRequestError:
+    except CharacterAttributesRequestError as exc:
         typer.echo("ESI character attributes request failed.", err=True)
         raise typer.Exit(1) from exc
 

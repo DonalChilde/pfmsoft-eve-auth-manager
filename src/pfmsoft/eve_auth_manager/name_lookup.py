@@ -6,7 +6,11 @@ from typing import TypedDict
 from pfmsoft.eve_snippets.httpx2.http_session_factory import client_manager
 from pydantic import TypeAdapter
 
-from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
+from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY
+from pfmsoft.eve_auth_manager.snippets.user_agent import (
+    HostIdentity,
+    build_user_agent,
+)
 
 SEARCH_ENDPOINT = "https://esi.evetech.net/universe/ids"
 """ESI universe IDs lookup endpoint."""
@@ -49,7 +53,9 @@ def lookup_names(
     """
     if not names:
         raise ValueError("Provide at least one name to look up.")
-    user_agent = build_user_agent(host_identity)
+    if host_identity is not None and not host_identity:
+        raise ValueError("The host identity chain must include a primary application.")
+    user_agent = build_user_agent([*(host_identity or ()), EVE_AUTH_IDENTITY])
     with client_manager(user_agent=user_agent) as session:
         response = session.post(url=SEARCH_ENDPOINT, json=names)
         response.raise_for_status()

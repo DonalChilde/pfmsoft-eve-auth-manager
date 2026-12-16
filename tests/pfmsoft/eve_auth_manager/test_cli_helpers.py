@@ -42,7 +42,7 @@ def test_get_auth_manager_settings_from_context_requires_expected_key(
 
 
 def test_get_stdin_returns_redirected_input(monkeypatch: pytest.MonkeyPatch) -> None:
-    """stdin helper should read piped input when stdin is non-interactive."""
+    """Stdin helper should read piped input when stdin is non-interactive."""
 
     class FakeStdin:
         def isatty(self) -> bool:
@@ -59,7 +59,7 @@ def test_get_stdin_returns_redirected_input(monkeypatch: pytest.MonkeyPatch) -> 
 def test_get_stdin_rejects_interactive_terminal(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """stdin helper should fail when called without piped or redirected input."""
+    """Stdin helper should fail when called without piped or redirected input."""
 
     class FakeStdin:
         def isatty(self) -> bool:

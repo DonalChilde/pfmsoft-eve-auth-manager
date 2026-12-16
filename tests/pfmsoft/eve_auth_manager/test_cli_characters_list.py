@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Self
 from uuid import UUID
 
 import pytest
@@ -152,7 +153,7 @@ def test_list_exits_cleanly_when_no_characters_found(
     resolved_cred_id = UUID("12121212-1212-1212-1212-121212121212")
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -189,7 +190,7 @@ def test_list_prints_plain_detailed_markdown_to_stdout(
     character = _make_character(credential_id=credential_id, character_id=42)
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -241,7 +242,7 @@ def test_list_writes_summary_markdown_to_file(
     output_path = tmp_path / "characters.md"
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
@@ -301,7 +302,7 @@ def test_list_prints_rich_markdown_to_stdout(
             printed.append(message)
 
     class FakeManager:
-        def __enter__(self) -> "FakeManager":
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, exc_type: object, exc: object, tb: object) -> None:

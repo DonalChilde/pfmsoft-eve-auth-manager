@@ -5,7 +5,7 @@ import warnings
 import pytest
 from whenever import WheneverDeprecationWarning
 
-import pfmsoft.eve_auth_manager.helpers.whenever.instant_helpers as instant_helpers
+from pfmsoft.eve_auth_manager.helpers.whenever import instant_helpers
 
 
 def test_timestamp_helpers_return_current_values(

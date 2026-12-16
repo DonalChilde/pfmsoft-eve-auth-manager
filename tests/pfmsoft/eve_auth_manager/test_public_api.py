@@ -26,7 +26,7 @@ import pfmsoft.eve_auth_manager as package
                 "reset_config",
             ],
         ),
-        ("user_agent", ["HostIdentity", "build_user_agent"]),
+        ("snippets.user_agent", ["HostIdentity", "build_user_agent"]),
         ("sqlite.manager", ["SqliteAuthManager"]),
         (
             "protocols",

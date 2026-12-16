@@ -9,10 +9,10 @@ import typer
 from httpx2 import ConnectError
 from typer.testing import CliRunner
 
-import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.cli.util.name_lookup as lookup_cli
 import pfmsoft.eve_auth_manager.name_lookup as lookup_service
 from pfmsoft.eve_auth_manager.cli import app as embedded_app
+from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.name_lookup import NameLookupResult
 
 

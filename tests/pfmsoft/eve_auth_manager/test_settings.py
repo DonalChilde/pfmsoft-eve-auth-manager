@@ -7,7 +7,19 @@ from typing import BinaryIO, TextIO
 import pytest
 
 import pfmsoft.eve_auth_manager.settings as settings_module
+from pfmsoft.eve_auth_manager import __app_name__, __url__, __version__
 from pfmsoft.eve_auth_manager.settings import EveAuthManagerSettings
+from pfmsoft.eve_auth_manager.snippets import toml_config
+
+
+def test_user_agent_constants_identify_eve_auth_manager() -> None:
+    """Eve Auth's identity and standalone User-Agent use package metadata."""
+    assert settings_module.EVE_AUTH_IDENTITY == {
+        "product_name": __app_name__,
+        "version": __version__,
+        "contact": __url__,
+    }
+    assert settings_module.USER_AGENT == (f"{__app_name__}/{__version__} ({__url__})")
 
 
 def test_pydantic_settings_uses_provided_application_directory() -> None:
@@ -122,6 +134,7 @@ def test_initialize_config_creates_default_and_preserves_existing_file(
     original_content = config_path.read_text(encoding="utf-8")
 
     assert original_content == "# Eve Auth Manager configuration.\n"
+    assert settings_module.get_settings(tmp_path) == settings
     assert not settings.logging_directory.exists()
     assert not settings.authorization_database_path.exists()
 
@@ -216,6 +229,7 @@ def test_reset_config_backs_up_malformed_toml_and_changes_no_database(
     )
     assert database_path.read_bytes() == b"database"
     assert not settings.logging_directory.exists()
+    assert settings_module.get_settings(tmp_path) == settings
 
 
 def test_reset_config_creates_defaults_when_config_is_absent(tmp_path: Path) -> None:
@@ -244,7 +258,7 @@ def test_reset_config_backup_failure_preserves_original(
         raise OSError("copy failed")
 
     monkeypatch.setattr(
-        settings_module.shutil,
+        toml_config.shutil,
         "copyfileobj",
         fail_copy,
     )
@@ -269,12 +283,12 @@ def test_reset_config_does_not_overwrite_existing_backup_or_config(
         def now(tz: object) -> datetime:
             return fixed_time
 
-    monkeypatch.setattr(settings_module, "datetime", FixedDateTime)
+    monkeypatch.setattr(toml_config, "datetime", FixedDateTime)
     settings = settings_module.get_settings(tmp_path, load_config=False)
     config_path = settings_module.get_config_path(settings)
     config_path.parent.mkdir(parents=True, exist_ok=True)
     config_path.write_text("keep this\n", encoding="utf-8")
-    backup_path = tmp_path / "config.20261211T000000.000000Z.toml.bak"
+    backup_path = tmp_path / "config.2026-12-11T00-00-00.000000+00-00.toml.bak"
     backup_path.write_text("existing backup\n", encoding="utf-8")
 
     with pytest.raises(FileExistsError):

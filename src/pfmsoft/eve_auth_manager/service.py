@@ -5,6 +5,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
+from typing import Self
 from uuid import UUID
 
 from httpx2 import HTTPError
@@ -21,8 +22,12 @@ from pfmsoft.eve_auth_manager.models import (
     EsiAppCredential,
 )
 from pfmsoft.eve_auth_manager.protocols import AuthManagerError
+from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY
+from pfmsoft.eve_auth_manager.snippets.user_agent import (
+    HostIdentity,
+    build_user_agent,
+)
 from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
-from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
 
 
 class AuthorizationCodeNotReceivedError(AuthManagerError):
@@ -82,7 +87,11 @@ class EveAuthManager:
             database_path: Path to the SQLite auth database.
             host_identity: Optional narrow-to-broad host identity chain.
         """
-        self._user_agent = build_user_agent(host_identity)
+        if host_identity is not None and not host_identity:
+            raise ValueError(
+                "The host identity chain must include a primary application."
+            )
+        self._user_agent = build_user_agent([*(host_identity or ()), EVE_AUTH_IDENTITY])
         if host_identity is None:
             self._manager = SqliteAuthManager(database_path)
         else:
@@ -90,7 +99,7 @@ class EveAuthManager:
                 database_path, host_identity=host_identity
             )
 
-    def __enter__(self) -> EveAuthManager:
+    def __enter__(self) -> Self:
         """Open the database and OAuth resources."""
         self._manager.__enter__()
         return self

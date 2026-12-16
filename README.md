@@ -104,8 +104,9 @@ initialize_app(settings)
 
 Outbound OAuth, JWKS, and ESI requests always identify Eve Auth Manager. Hosts
 embedding the API can add their own runtime attribution without storing it in
-Eve Auth configuration. The default `USER_AGENT` is available from
-`pfmsoft.eve_auth_manager.user_agent`:
+Eve Auth configuration. The application's `EVE_AUTH_IDENTITY` and default
+`USER_AGENT` constants are available from
+`pfmsoft.eve_auth_manager.settings`:
 
 ```python
 from pfmsoft.eve_auth_manager import (
@@ -135,11 +136,18 @@ with EveAuthManager(
 constructing a class. List identities from the primary application to broader
 dependencies. The first entry requires nonempty `product_name`, `version`, and
 `contact` strings; later entries require `product_name` and may include
-`version` and `contact`. Values must contain only printable ASCII; host versions
-need not follow a particular format. Eve Auth's own identity is appended to the
-chain; when omitted, its existing standalone User-Agent is unchanged. An empty
-chain is invalid. The same optional chain can be passed to `SqliteAuthManager`
-or `lookup_names`.
+`version` and `contact`. Product names and versions must contain only HTTP token
+characters. Contact values must contain only printable ASCII and are escaped
+when formatted. Eve Auth's own identity is appended to the chain; when omitted,
+its existing standalone User-Agent is unchanged. An explicitly empty chain is
+invalid. The same optional chain can be passed to `SqliteAuthManager` or
+`lookup_names`.
+
+`HostIdentity` and the generic `build_user_agent` function are implemented by
+`pfmsoft.eve_auth_manager.snippets.user_agent` and are also re-exported from the
+package namespace. Unlike the application entry points above, the generic
+builder requires an explicit nonempty identity chain and does not append Eve
+Auth's identity automatically.
 
 ## CLI Overview
 
@@ -475,9 +483,9 @@ reset_database("/path/to/eve_auth_manager.sqlite")
 
 Config reset is separate from database reset. It replaces only
 `config.toml`; an existing file is backed up to a timestamped sibling before
-replacement. It does not initialize logging or modify the database, tokens,
-or caches. Malformed TOML can still be reset because the backup preserves the
-original bytes.
+replacement using the `config.<timestamp>.toml.bak` name format. It does not
+initialize logging or modify the database, tokens, or caches. Malformed TOML
+can still be reset because the backup preserves the original bytes.
 
 ```bash
 uv run eve-auth util config reset
@@ -498,7 +506,9 @@ The canonical Python imports come from `pfmsoft.eve_auth_manager`. The package
 exports the service and its result types, settings and config lifecycle helpers, the
 SQLite manager and protocol, domain models and exceptions, name lookup, and
 SQLite maintenance functions. Host identity types and the User-Agent builder
-are also public. OAuth callback helpers remain in the `auth` modules.
+are also public. Reusable TOML loading, initialization, backup, replacement, and
+reset operations live in `pfmsoft.eve_auth_manager.snippets.toml_config`. OAuth
+callback helpers remain in the `auth` modules.
 
 Use the application service to authorize a character with a stored credential.
 The callback must verify the returned OAuth state before returning the code;

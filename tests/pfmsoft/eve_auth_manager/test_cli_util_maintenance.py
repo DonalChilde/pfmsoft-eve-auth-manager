@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.cli.util.maintenance as maintenance_cli
+from pfmsoft.eve_auth_manager.cli import main_typer
 
 
 def _disable_logging(*, log_dir: Path) -> None:

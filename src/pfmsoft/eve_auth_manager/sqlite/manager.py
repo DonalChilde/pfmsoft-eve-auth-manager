@@ -6,6 +6,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from threading import Lock
 from types import TracebackType
+from typing import Self
 from uuid import UUID, uuid5
 
 from httpx2 import Client
@@ -33,10 +34,14 @@ from pfmsoft.eve_auth_manager.protocols import (
 from pfmsoft.eve_auth_manager.settings import (
     APP_NAMESPACE,
     AUDIENCE,
+    EVE_AUTH_IDENTITY,
     OAUTH_METADATA_URL,
 )
+from pfmsoft.eve_auth_manager.snippets.user_agent import (
+    HostIdentity,
+    build_user_agent,
+)
 from pfmsoft.eve_auth_manager.sqlite import query_helpers as query
-from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
 
 _refresh_locks_guard = Lock()
 _refresh_locks: dict[tuple[Path, UUID, int], Lock] = {}
@@ -71,13 +76,17 @@ class SqliteAuthManager(AuthManagerProtocol):
         """
         self._db_path = Path(db_path)
         self._oauth_metadata_timeout = oauth_metadata_timeout
-        self._user_agent = build_user_agent(host_identity)
+        if host_identity is not None and not host_identity:
+            raise ValueError(
+                "The host identity chain must include a primary application."
+            )
+        self._user_agent = build_user_agent([*(host_identity or ()), EVE_AUTH_IDENTITY])
         self._sqlite_connection: sqlite3.Connection | None = None
         self._session: Client | None = None
         self._oauth_metadata: OAuthMetadataTimestamped | None = None
         self._jwks_client: PyJWKClient | None = None
 
-    def __enter__(self) -> SqliteAuthManager:
+    def __enter__(self) -> Self:
         """Enter the context manager.
 
         Opens a read/write SQLite connection, configures the HTTP client used
@@ -542,19 +551,21 @@ class SqliteAuthManager(AuthManagerProtocol):
             observed_character = self._get_refresh_character(
                 conn, credential_id=credential_id, character_id=character_id
             )
-        with _get_refresh_lock(self._db_path, credential_id, character_id):
-            with self._connection_check() as conn:
-                credential = query.query_credential(conn, credential_id=credential_id)
-                if credential is None:
-                    raise CredentialNotFoundError(credential_id=credential_id)
-                return self._refresh_character_locked(
-                    conn,
-                    credential=credential,
-                    credential_id=credential_id,
-                    character_id=character_id,
-                    min_seconds=min_seconds,
-                    observed_character=observed_character,
-                )
+        with (
+            _get_refresh_lock(self._db_path, credential_id, character_id),
+            self._connection_check() as conn,
+        ):
+            credential = query.query_credential(conn, credential_id=credential_id)
+            if credential is None:
+                raise CredentialNotFoundError(credential_id=credential_id)
+            return self._refresh_character_locked(
+                conn,
+                credential=credential,
+                credential_id=credential_id,
+                character_id=character_id,
+                min_seconds=min_seconds,
+                observed_character=observed_character,
+            )
 
     @staticmethod
     def _get_refresh_character(
@@ -668,25 +679,25 @@ class SqliteAuthManager(AuthManagerProtocol):
             refreshed_characters: list[AuthorizedCharacter] = []
             observed_characters = {char.character_id: char for char in characters}
         for observed_character in observed_characters.values():
-            with _get_refresh_lock(
-                self._db_path, credential_id, observed_character.character_id
+            with (
+                _get_refresh_lock(
+                    self._db_path, credential_id, observed_character.character_id
+                ),
+                self._connection_check() as conn,
             ):
-                with self._connection_check() as conn:
-                    credential = query.query_credential(
-                        conn, credential_id=credential_id
+                credential = query.query_credential(conn, credential_id=credential_id)
+                if credential is None:
+                    raise CredentialNotFoundError(credential_id=credential_id)
+                refreshed_characters.append(
+                    self._refresh_character_locked(
+                        conn,
+                        credential=credential,
+                        credential_id=credential_id,
+                        character_id=observed_character.character_id,
+                        min_seconds=min_seconds,
+                        observed_character=observed_character,
                     )
-                    if credential is None:
-                        raise CredentialNotFoundError(credential_id=credential_id)
-                    refreshed_characters.append(
-                        self._refresh_character_locked(
-                            conn,
-                            credential=credential,
-                            credential_id=credential_id,
-                            character_id=observed_character.character_id,
-                            min_seconds=min_seconds,
-                            observed_character=observed_character,
-                        )
-                    )
+                )
         return refreshed_characters
 
     @property

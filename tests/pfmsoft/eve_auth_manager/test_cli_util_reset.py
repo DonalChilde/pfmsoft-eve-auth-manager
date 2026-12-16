@@ -10,8 +10,8 @@ import typer
 from httpx2 import ConnectError
 from typer.testing import CliRunner
 
-import pfmsoft.eve_auth_manager.cli.main_typer as main_typer
 import pfmsoft.eve_auth_manager.cli.util.reset as reset_module
+from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.util.reset import reset_database
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 

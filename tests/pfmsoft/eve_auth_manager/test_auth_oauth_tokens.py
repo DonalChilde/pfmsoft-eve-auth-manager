@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import pfmsoft.eve_auth_manager.auth.oauth_tokens as oauth_tokens
-from pfmsoft.eve_auth_manager.user_agent import USER_AGENT
+from pfmsoft.eve_auth_manager.auth import oauth_tokens
+from pfmsoft.eve_auth_manager.settings import USER_AGENT
 
 
 class FakeHTTPError(Exception):
@@ -19,15 +19,18 @@ class FakeResponse:
     def __init__(
         self, payload, *, status_code: int = 200, error: Exception | None = None
     ):
+        """Initialize the response with a payload or configured error."""
         self._payload = payload
         self.status_code = status_code
         self._error = error
 
     def raise_for_status(self) -> None:
+        """Raise the configured error, if present."""
         if self._error is not None:
             raise self._error
 
     def json(self):
+        """Return the configured response payload."""
         return self._payload
 
 
@@ -35,12 +38,14 @@ class FakeSession:
     """Synchronous session double that records post calls."""
 
     def __init__(self, response: FakeResponse):
+        """Initialize the session with a response."""
         self.response = response
         self.calls: list[dict[str, object]] = []
 
     def post(
         self, url: str, *, headers: dict[str, str], data: dict[str, str]
     ) -> FakeResponse:
+        """Record and return the configured response."""
         self.calls.append({"url": url, "headers": headers, "data": data})
         return self.response
 
@@ -51,15 +56,18 @@ class FakeAsyncResponse:
     def __init__(
         self, payload, *, status_code: int = 200, error: Exception | None = None
     ):
+        """Initialize the response with a payload or configured error."""
         self._payload = payload
         self.status_code = status_code
         self._error = error
 
     def raise_for_status(self) -> None:
+        """Raise the configured error, if present."""
         if self._error is not None:
             raise self._error
 
     async def json(self):
+        """Return the configured response payload."""
         return self._payload
 
 
@@ -67,12 +75,14 @@ class FakeAsyncSession:
     """Asynchronous session double that records post calls."""
 
     def __init__(self, response: FakeAsyncResponse):
+        """Initialize the session with a response."""
         self.response = response
         self.calls: list[dict[str, object]] = []
 
     async def post(
         self, url: str, *, headers: dict[str, str], data: dict[str, str]
     ) -> FakeAsyncResponse:
+        """Record and return the configured response."""
         self.calls.append({"url": url, "headers": headers, "data": data})
         return self.response
 

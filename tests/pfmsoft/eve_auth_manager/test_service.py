@@ -27,8 +27,12 @@ from pfmsoft.eve_auth_manager.service import (
     CharacterIdentityMismatchError,
     EveAuthManager,
 )
+from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY
+from pfmsoft.eve_auth_manager.snippets.user_agent import (
+    HostIdentity,
+    build_user_agent,
+)
 from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
-from pfmsoft.eve_auth_manager.user_agent import HostIdentity, build_user_agent
 
 CREDENTIAL_ID = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 
@@ -48,6 +52,12 @@ def test_service_passes_identity_chain_to_sqlite_manager(
     EveAuthManager(path, host_identity=identities)
 
     factory.assert_called_once_with(path, host_identity=identities)
+
+
+def test_service_rejects_an_explicit_empty_identity_chain(tmp_path: Path) -> None:
+    """An explicit host chain must contain a primary application."""
+    with pytest.raises(ValueError, match="primary application"):
+        EveAuthManager(tmp_path / "auth.sqlite", host_identity=[])
 
 
 @pytest.fixture
@@ -130,7 +140,9 @@ def test_authorize_character_uses_callback_and_stores_validated_token(
         "state",
     )
     assert exchange.call_args.kwargs["code_verifier"] == "verifier"
-    assert exchange.call_args.kwargs["user_agent"] == build_user_agent(host_identity)
+    assert exchange.call_args.kwargs["user_agent"] == build_user_agent(
+        [*host_identity, EVE_AUTH_IDENTITY]
+    )
     validate.assert_called_once()
     character = manager.add_character.call_args.kwargs["character"]
     assert character.character_id == 42
@@ -172,13 +184,15 @@ def test_authorize_character_rejects_wrong_character(
         token_data={"sub": "CHARACTER:EVE:99", "name": "Other", "exp": 1000}
     )
 
-    with EveAuthManager(tmp_path / "auth.sqlite") as service:
-        with pytest.raises(CharacterIdentityMismatchError, match="99.*42"):
-            service.authorize_character(
-                character_id=42,
-                credential_id=CREDENTIAL_ID,
-                get_authorization_code=lambda *_: "auth-code",
-            )
+    with (
+        EveAuthManager(tmp_path / "auth.sqlite") as service,
+        pytest.raises(CharacterIdentityMismatchError, match="99.*42"),
+    ):
+        service.authorize_character(
+            character_id=42,
+            credential_id=CREDENTIAL_ID,
+            get_authorization_code=lambda *_: "auth-code",
+        )
     manager.add_character.assert_not_called()
 
 
@@ -188,13 +202,15 @@ def test_authorize_character_rejects_empty_code(
     """An empty callback result cannot be sent to the token endpoint."""
     manager, exchange, _ = authorization_setup
 
-    with EveAuthManager(tmp_path / "auth.sqlite") as service:
-        with pytest.raises(AuthorizationCodeNotReceivedError):
-            service.authorize_character(
-                character_id=42,
-                credential_id=CREDENTIAL_ID,
-                get_authorization_code=lambda *_: "",
-            )
+    with (
+        EveAuthManager(tmp_path / "auth.sqlite") as service,
+        pytest.raises(AuthorizationCodeNotReceivedError),
+    ):
+        service.authorize_character(
+            character_id=42,
+            credential_id=CREDENTIAL_ID,
+            get_authorization_code=lambda *_: "",
+        )
 
     exchange.assert_not_called()
     manager.add_character.assert_not_called()
@@ -205,12 +221,14 @@ def test_authorize_character_requires_credential_selector(
 ) -> None:
     """A missing credential selector fails before OAuth work."""
     manager, exchange, _ = authorization_setup
-    with EveAuthManager(tmp_path / "auth.sqlite") as service:
-        with pytest.raises(ValueError, match="credential"):
-            service.authorize_character(
-                character_id=42,
-                get_authorization_code=lambda *_: "auth-code",
-            )
+    with (
+        EveAuthManager(tmp_path / "auth.sqlite") as service,
+        pytest.raises(ValueError, match="credential"),
+    ):
+        service.authorize_character(
+            character_id=42,
+            get_authorization_code=lambda *_: "auth-code",
+        )
     manager.get_credential.assert_not_called()
     exchange.assert_not_called()
 
@@ -224,13 +242,15 @@ def test_callback_failure_closes_service_resources(
     def fail_callback(url: str, callback_url: str, state: str) -> str:
         raise TimeoutError("callback timed out")
 
-    with pytest.raises(TimeoutError, match="timed out"):
-        with EveAuthManager(tmp_path / "auth.sqlite") as service:
-            service.authorize_character(
-                character_id=42,
-                credential_id=CREDENTIAL_ID,
-                get_authorization_code=fail_callback,
-            )
+    with (
+        pytest.raises(TimeoutError, match="timed out"),
+        EveAuthManager(tmp_path / "auth.sqlite") as service,
+    ):
+        service.authorize_character(
+            character_id=42,
+            credential_id=CREDENTIAL_ID,
+            get_authorization_code=fail_callback,
+        )
 
     assert manager.__exit__.call_args.args[0] is TimeoutError
     exchange.assert_not_called()
@@ -312,13 +332,15 @@ def test_managed_api_rejects_invalid_min_seconds(
     """Managed service methods reject out-of-range and non-integer thresholds."""
     manager, _, _ = authorization_setup
 
-    with EveAuthManager(tmp_path / "auth.sqlite") as service:
-        with pytest.raises(ValueError, match="min_seconds"):
-            service.get_authorization_payload(
-                credential_id=CREDENTIAL_ID,
-                character_id=42,
-                min_seconds=min_seconds,  # type: ignore[arg-type]
-            )
+    with (
+        EveAuthManager(tmp_path / "auth.sqlite") as service,
+        pytest.raises(ValueError, match="min_seconds"),
+    ):
+        service.get_authorization_payload(
+            credential_id=CREDENTIAL_ID,
+            character_id=42,
+            min_seconds=min_seconds,  # type: ignore[arg-type]
+        )
 
     manager.get_credential.assert_not_called()
     manager.refresh_character.assert_not_called()
@@ -329,9 +351,11 @@ def test_get_authorization_payload_requires_credential_selector(
 ) -> None:
     """Missing selectors fail before lookup or token refresh."""
     manager, _, _ = authorization_setup
-    with EveAuthManager(tmp_path / "auth.sqlite") as service:
-        with pytest.raises(ValueError, match="credential"):
-            service.get_authorization_payload(character_id=42)
+    with (
+        EveAuthManager(tmp_path / "auth.sqlite") as service,
+        pytest.raises(ValueError, match="credential"),
+    ):
+        service.get_authorization_payload(character_id=42)
     manager.get_credential.assert_not_called()
     manager.refresh_character.assert_not_called()
 
@@ -387,7 +411,9 @@ def test_get_character_attributes_fetches_authorized_esi_endpoint(
         "https://esi.evetech.net/characters/42/attributes/?datasource=tranquility"
     )
     assert call.kwargs["headers"]["Authorization"] == "Bearer access-token"
-    assert call.kwargs["headers"]["User-Agent"] == build_user_agent(host_identity)
+    assert call.kwargs["headers"]["User-Agent"] == build_user_agent(
+        [*host_identity, EVE_AUTH_IDENTITY]
+    )
 
 
 def test_add_credential_returns_identity(
@@ -440,9 +466,11 @@ def test_get_credential_requires_selector(
 ) -> None:
     """Credential retrieval rejects missing selectors before accessing storage."""
     manager, _, _ = authorization_setup
-    with EveAuthManager(tmp_path / "auth.sqlite") as service:
-        with pytest.raises(ValueError, match="credential"):
-            service.get_credential()
+    with (
+        EveAuthManager(tmp_path / "auth.sqlite") as service,
+        pytest.raises(ValueError, match="credential"),
+    ):
+        service.get_credential()
     manager.get_credential.assert_not_called()
 
 
