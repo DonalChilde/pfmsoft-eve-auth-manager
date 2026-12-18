@@ -69,10 +69,18 @@ class SqliteAuthManager(AuthManagerProtocol):
         """Initialize the auth manager with the SQLite database path.
 
         Args:
-            db_path: Path to the SQLite database file.
+            db_path: Path to the SQLite database file. The database stores
+                credentials and OAuth tokens as plaintext; the caller is
+                responsible for securing its parent directory and file
+                permissions.
             oauth_metadata_timeout: Timeout for OAuth metadata in seconds. default is
                 604,800 seconds (7 days).
             host_identity: Optional narrow-to-broad host identity chain.
+
+        Notes:
+            The manager does not encrypt the database or change permissions on
+            caller-owned directories or existing files. Database backups and
+            copies require equivalent protection.
         """
         self._db_path = Path(db_path)
         self._oauth_metadata_timeout = oauth_metadata_timeout

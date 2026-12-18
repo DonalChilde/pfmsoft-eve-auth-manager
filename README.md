@@ -1,4 +1,4 @@
-## Eve Auth Manager
+# Eve Auth Manager
 
 Eve Auth Manager is a CLI-first tool for acquiring, storing, retrieving,
 refreshing, and revoking EVE Online ESI OAuth tokens.
@@ -102,6 +102,35 @@ settings = get_settings()
 initialize_app(settings)
 ```
 
+### Security and token storage
+
+The SQLite auth database is an **unencrypted plaintext secret store**. It
+contains ESI application client credentials, OAuth access tokens, and OAuth
+refresh tokens. Eve Auth Manager deliberately does not encrypt the database or
+change permissions on caller-owned directories and existing files, so an
+embedding application remains in control of its deployment and filesystem
+policy.
+
+Create or configure the application directory so it is accessible only to the
+intended operating-system user or service account. For a private POSIX
+installation, a typical choice is:
+
+```bash
+chmod 700 /path/to/eve-auth
+chmod 600 /path/to/eve-auth/eve_auth_manager.sqlite
+```
+
+Apply equivalent owner or service-account ACLs on other platforms. Review
+permissions before first use and after moving, copying, or restoring the
+database. Processes that need to use the same database must run with matching
+filesystem access. Do not place the database in a shared public directory
+unless the directory and file are protected by an appropriate ACL.
+
+This guidance also applies to database backups, temporary copies, shell
+history, and command output. Detailed credential and character reports contain
+secrets and should not be redirected to shared or world-readable files. Eve
+Auth Manager does not securely erase deleted database pages or report files.
+
 Outbound OAuth, JWKS, and ESI requests always identify Eve Auth Manager. Hosts
 embedding the API can add their own runtime attribution without storing it in
 Eve Auth configuration. The application's `EVE_AUTH_IDENTITY` and default
@@ -193,7 +222,7 @@ tokens remotely; see the reset guidance below before doing so.
 
 ### 1. Create `credentials.json` from EVE Developers
 
-1. Go to https://developers.eveonline.com/applications and sign in.
+1. Go to <https://developers.eveonline.com/applications> and sign in.
 2. Create a new ESI application, or open an existing one.
 3. Copy the application JSON payload from the portal.
 4. Save it locally as `credentials.json`.
