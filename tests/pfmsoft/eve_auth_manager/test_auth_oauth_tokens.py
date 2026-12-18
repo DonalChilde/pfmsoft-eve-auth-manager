@@ -705,6 +705,48 @@ def test_validate_jwt_token_requires_jwks_uri_when_building_client() -> None:
         )
 
 
+def test_validate_jwt_token_wraps_malformed_header_errors() -> None:
+    """Malformed JWT headers should map to the established domain error."""
+    jwks_client = SimpleNamespace(
+        get_signing_key=lambda kid: SimpleNamespace(key="signing-key")
+    )
+
+    with pytest.raises(
+        oauth_tokens.DecodeTokenError, match="Invalid token or other error:"
+    ):
+        oauth_tokens.validate_jwt_token(
+            access_token="not-a-jwt",
+            jwks_client=jwks_client,  # type: ignore[arg-type]
+            audience="audience",
+            issuers=["https://issuer.example"],
+        )
+
+
+def test_validate_jwt_token_wraps_signing_key_lookup_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """JWKS signing-key lookup failures should map to the domain error."""
+    monkeypatch.setattr(
+        oauth_tokens,
+        "get_unverified_header",
+        lambda token: {"kid": "unknown-kid", "alg": "RS256"},
+    )
+
+    def get_signing_key(kid: str) -> SimpleNamespace:
+        raise RuntimeError("signing key unavailable")
+
+    with pytest.raises(
+        oauth_tokens.DecodeTokenError,
+        match="Invalid token or other error: signing key unavailable",
+    ):
+        oauth_tokens.validate_jwt_token(
+            access_token="jwt-token",
+            jwks_client=SimpleNamespace(get_signing_key=get_signing_key),  # type: ignore[arg-type]
+            audience="audience",
+            issuers=["https://issuer.example"],
+        )
+
+
 def test_validate_jwt_token_wraps_expired_signature(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -413,11 +413,12 @@ def validate_jwt_token(
                 "recommended to provide a User-Agent string when fetching JWKS keys."
             )
         jwks_client = PyJWKClient(jwks_uri, headers=headers)
-    unverified_header = get_unverified_header(access_token)
-    kid = unverified_header["kid"]
-    alg = unverified_header["alg"]
-    signing_key = jwks_client.get_signing_key(kid).key
     try:
+        unverified_header = get_unverified_header(access_token)
+        kid = unverified_header["kid"]
+        alg = unverified_header["alg"]
+        signing_key = jwks_client.get_signing_key(kid).key
+
         # Decode and validate the token
         valid_decoded_token = decode(
             jwt=access_token,
