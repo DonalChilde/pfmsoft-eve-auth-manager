@@ -11,7 +11,7 @@ import pfmsoft.eve_auth_manager.cli.util.maintenance as maintenance_cli
 from pfmsoft.eve_auth_manager.cli import main_typer
 
 
-def _disable_logging(*, log_dir: Path) -> None:
+def _disable_logging(*, log_dir: Path, log_level: str = "INFO") -> None:
     pass
 
 

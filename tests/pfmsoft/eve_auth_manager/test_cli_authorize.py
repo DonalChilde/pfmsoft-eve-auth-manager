@@ -22,6 +22,7 @@ from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.authorize import authorize
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.protocols import (
+    CharacterIdentityMismatchError,
     CharacterNotFoundError,
     CredentialNotFoundError,
 )
@@ -204,6 +205,10 @@ def test_authorize_does_not_convert_unexpected_errors(
     [
         (TokenRefreshError("private-token-marker"), "Token refresh failed"),
         (DecodeTokenError("private-token-marker"), "Token validation failed"),
+        (
+            CharacterIdentityMismatchError("private-token-marker"),
+            "Token validation failed",
+        ),
     ],
 )
 @pytest.mark.parametrize("quiet", [False, True])
@@ -355,7 +360,7 @@ def test_authorize_cli_uses_json_fields_and_default_lifetime(
             )
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
-    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
     result = CliRunner().invoke(
         main_typer.app,
         ["--application-directory", str(tmp_path), "authorize", "--from", "-"],

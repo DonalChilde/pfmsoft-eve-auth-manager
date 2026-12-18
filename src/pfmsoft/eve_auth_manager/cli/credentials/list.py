@@ -8,8 +8,6 @@ from uuid import UUID
 
 import typer
 from mdformat import text as mdformat_text  # type: ignore
-from pfmsoft.eve_snippets import save_text_file
-from pfmsoft.eve_snippets.markdown.markdown_table import MarkdownTable
 from rich.console import Console
 from rich.markdown import Markdown
 from whenever import Instant
@@ -21,6 +19,8 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
 )
 from pfmsoft.eve_auth_manager.models import AuthCredential
 from pfmsoft.eve_auth_manager.service import EveAuthManager
+from pfmsoft.eve_auth_manager.snippets.markdown_tables import MarkdownTable
+from pfmsoft.eve_auth_manager.snippets.save_text import save_text_file
 
 app = typer.Typer(no_args_is_help=True, help="List the currently stored credentials.")
 

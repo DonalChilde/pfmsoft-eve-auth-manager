@@ -3,12 +3,13 @@
 from types import SimpleNamespace
 from uuid import UUID
 
+import msgspec
 import pytest
 
 import pfmsoft.eve_auth_manager.models as models_module
 from pfmsoft.eve_auth_manager.models import (
     AuthorizedCharacter,
-    AuthorizedDictRoot,
+    AuthorizedDict,
     OAuthMetadataTimestamped,
     OauthToken,
     ValidatedToken,
@@ -129,33 +130,37 @@ def test_oauth_metadata_timestamped_properties_normalize_and_forward_values(
     assert list_wrapped.issuers == ["https://issuer.example", "https://alt"]
 
 
-def test_authorized_dict_root_validates_public_character_shape() -> None:
-    """Public authorized character payload should validate through the root model."""
-    payload = AuthorizedDictRoot.model_validate(
+def test_authorized_dict_validates_public_character_shape() -> None:
+    """Public authorized character payload should validate with msgspec."""
+    payload = msgspec.convert(
         {
             "credential_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
             "character_id": 7,
             "character_name": "Test Pilot",
             "expires_at": 1_250,
             "access_token": "access-token",
-        }
+        },
+        type=AuthorizedDict,
+        strict=True,
     )
 
-    assert payload.root["character_name"] == "Test Pilot"
-    assert payload.root["access_token"] == "access-token"
+    assert payload["character_name"] == "Test Pilot"
+    assert payload["access_token"] == "access-token"
 
 
 def test_authorized_dict_rejects_legacy_credential_id() -> None:
     """Authorization payloads require the canonical credential ID field."""
-    with pytest.raises(ValueError):
-        AuthorizedDictRoot.model_validate(
+    with pytest.raises(msgspec.ValidationError):
+        msgspec.convert(
             {
                 "cred_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
                 "character_id": 7,
                 "character_name": "Test Pilot",
                 "expires_at": 1250,
                 "access_token": "access-token",
-            }
+            },
+            type=AuthorizedDict,
+            strict=True,
         )
 
 

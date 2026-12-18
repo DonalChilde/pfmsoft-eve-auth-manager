@@ -18,6 +18,7 @@ from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
 from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.characters.refresh import refresh
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
+from pfmsoft.eve_auth_manager.protocols import CharacterIdentityMismatchError
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
 
@@ -62,6 +63,10 @@ def test_refresh_requires_credential_selector(tmp_path: Path) -> None:
     [
         (TokenRefreshError("private-token-marker"), "Token refresh failed"),
         (DecodeTokenError("private-token-marker"), "Token validation failed"),
+        (
+            CharacterIdentityMismatchError("private-token-marker"),
+            "Token validation failed",
+        ),
     ],
 )
 @pytest.mark.parametrize("single", [False, True])

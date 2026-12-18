@@ -15,7 +15,7 @@ from pfmsoft.eve_auth_manager.cli.util.maintenance import app as maintenance_app
 from pfmsoft.eve_auth_manager.cli.util.name_lookup import app as name_lookup_app
 from pfmsoft.eve_auth_manager.cli.util.reset import app as reset_app
 from pfmsoft.eve_auth_manager.logging_config import setup_logging
-from pfmsoft.eve_auth_manager.settings import initialize_app
+from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, initialize_app
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +31,12 @@ def initialize_standalone_util(ctx: typer.Context) -> None:
         return
     settings = get_auth_manager_settings_from_context(ctx)
     try:
-        initialize_app(settings)
-        setup_logging(log_dir=settings.logging_directory)
+        settings = initialize_app(settings)
+        setup_logging(
+            log_dir=settings.logging_directory,
+            log_level=settings.log_level,
+        )
+        ctx.obj[SETTINGS_KEY] = settings
     except (OSError, ValueError) as exc:
         raise typer.BadParameter(str(exc)) from exc
     logger.info(

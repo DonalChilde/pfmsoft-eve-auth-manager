@@ -49,8 +49,9 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
   The CLI reports HTTP and invalid-response errors on stderr.
 - `src/pfmsoft/eve_auth_manager/settings.py`: Side-effect-free environment and
   application-directory settings resolution, TOML helpers, config-only
-  initialization, app initialization, and config reset. The default config is
-  `<application-directory>/config.toml`, the database is
+  initialization, packaged default configuration, app initialization, and
+  config reset. The user config is `<application-directory>/config.toml`, with
+  `log_level` controlling the root logging threshold; the database is
   `<application-directory>/eve_auth_manager.sqlite`, and logs are in
   `<application-directory>/logs`.
 - `src/pfmsoft/eve_auth_manager/cli/main_typer.py`: Standalone `eve-auth`
@@ -72,13 +73,14 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 
 - Python 3.15 or newer.
 - Typer and Rich for the CLI.
-- Pydantic and pydantic-settings for input models and configuration.
+- `msgspec` for runtime validation, JSON handling, and strict OAuth/JWT models.
+- `python-dotenv` for application-directory environment and dotenv resolution.
 - `httpx2` for OAuth and ESI HTTP requests.
 - The User-Agent builder formats Eve Auth's identity and an optional runtime
   chain of `HostIdentity` dictionaries for host/dependency attribution.
 - PyJWT for access-token validation and PyJWK signing-key lookup.
 - `cryptography` for OAuth security operations.
-- `pfmsoft-eve-snippets` for shared HTTP and SQLite helpers.
+- Local HTTP, SQLite, JSON, file-output, and Markdown helpers.
 - `whenever` for timestamp and duration handling.
 - `uv` for environment and dependency management.
 - pytest and pytest-cov for tests; Ruff for linting and formatting.

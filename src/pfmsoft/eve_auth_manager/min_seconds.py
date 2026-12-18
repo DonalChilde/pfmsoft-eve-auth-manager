@@ -2,10 +2,9 @@
 
 from typing import Annotated
 
-from annotated_types import Ge, Le
-from pydantic import Strict
+import msgspec
 
-type MinSeconds = Annotated[int, Strict(), Ge(-1), Le(1200)]
+type MinSeconds = Annotated[int, msgspec.Meta(ge=-1, le=1200)]
 
 
 def validate_min_seconds(value: object) -> None:

@@ -11,13 +11,13 @@ from uuid import UUID, uuid5
 
 from httpx2 import Client
 from jwt.jwks_client import PyJWKClient
-from pfmsoft.eve_snippets.httpx2.http_session_factory import config_http_client
-from pfmsoft.eve_snippets.sqlite3.connection_helpers import (
-    create_read_write_connection,
-)
 from whenever import Instant
 
 from pfmsoft.eve_auth_manager.auth import token_tools
+from pfmsoft.eve_auth_manager.helpers.http_session import config_http_client
+from pfmsoft.eve_auth_manager.helpers.sqlite_connection import (
+    create_read_write_connection,
+)
 from pfmsoft.eve_auth_manager.min_seconds import MinSeconds, validate_min_seconds
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
@@ -27,6 +27,7 @@ from pfmsoft.eve_auth_manager.models import (
 )
 from pfmsoft.eve_auth_manager.protocols import (
     AuthManagerProtocol,
+    CharacterIdentityMismatchError,
     CharacterNotFoundError,
     CharactersNotFoundError,
     CredentialNotFoundError,
@@ -69,10 +70,22 @@ class SqliteAuthManager(AuthManagerProtocol):
         """Initialize the auth manager with the SQLite database path.
 
         Args:
-            db_path: Path to the SQLite database file.
+            db_path: Path to the SQLite database file. The database stores
+                credentials and OAuth tokens as plaintext; the caller is
+                responsible for securing its parent directory and file
+                permissions.
             oauth_metadata_timeout: Timeout for OAuth metadata in seconds. default is
                 604,800 seconds (7 days).
             host_identity: Optional narrow-to-broad host identity chain.
+
+        Notes:
+            The manager does not encrypt the database or change permissions on
+            caller-owned directories or existing files. Database backups and
+            copies require equivalent protection.
+            Token-refresh locks are process-local. SQLite protects the final
+            persisted update, but multiple processes can still submit the same
+            rotating refresh token concurrently; hosts must serialize such
+            operations externally.
         """
         self._db_path = Path(db_path)
         self._oauth_metadata_timeout = oauth_metadata_timeout
@@ -543,6 +556,8 @@ class SqliteAuthManager(AuthManagerProtocol):
         Raises:
             CredentialNotFoundError: If the credential with the given ID is not found.
             CharacterNotFoundError: If the character with the given ID is not found.
+            CharacterIdentityMismatchError: If the refreshed token identifies a
+                different character.
         """
         validate_min_seconds(min_seconds)
         with self._connection_check() as conn:
@@ -615,6 +630,11 @@ class SqliteAuthManager(AuthManagerProtocol):
             jwks_client=self._jwks_client_check(),
             oauth_metadata=oauth_metadata,
         )
+        if validated_token.character_id != character.character_id:
+            raise CharacterIdentityMismatchError(
+                f"Received token for character ID {validated_token.character_id}, "
+                f"but expected {character.character_id}."
+            )
         updated_character = token_tools.create_character_token(
             credential_id=credential_id,
             oauth_token=refreshed_token,
@@ -656,6 +676,8 @@ class SqliteAuthManager(AuthManagerProtocol):
             CredentialNotFoundError: If the credential with the given ID is not found.
             CharactersNotFoundError: If any requested character IDs are not
                 found.
+            CharacterIdentityMismatchError: If a refreshed token identifies a
+                different character.
         """
         validate_min_seconds(min_seconds)
         with self._connection_check() as conn:

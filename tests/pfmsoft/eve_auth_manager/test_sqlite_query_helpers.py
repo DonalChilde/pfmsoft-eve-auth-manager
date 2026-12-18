@@ -4,10 +4,9 @@ import sqlite3
 from pathlib import Path
 from uuid import UUID
 
-from pfmsoft.eve_snippets.sqlite3.connection_helpers import (
+from pfmsoft.eve_auth_manager.helpers.sqlite_connection import (
     create_read_write_connection,
 )
-
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
     AuthorizedCharacter,
@@ -238,6 +237,12 @@ def test_authorized_character_refresh_write_does_not_replace_newer_token(
     )
     connection = _open_db(tmp_path)
     try:
+        write_credentials(
+            connection,
+            credentials=_make_credential(
+                credential_id=credential_id, name="conditional-write"
+            ),
+        )
         write_authorized_character(connection, character=latest_character)
 
         assert not write_authorized_character_if_token_matches(

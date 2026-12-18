@@ -6,7 +6,12 @@ from typing import Any
 
 from httpx2 import AsyncClient, Client, HTTPError
 from jwt import ExpiredSignatureError, PyJWKClient, decode, get_unverified_header
+from msgspec import ValidationError
 
+from pfmsoft.eve_auth_manager.models import (
+    validate_oauth_token_data,
+    validate_validated_token_data,
+)
 from pfmsoft.eve_auth_manager.settings import USER_AGENT
 
 logger = logging.getLogger(__name__)
@@ -94,6 +99,12 @@ def request_token(
         response = session.post(token_endpoint, headers=headers, data=payload)
         response.raise_for_status()
         result = response.json()
+        result = validate_oauth_token_data(result)
+    except ValidationError:
+        logger.error("Token endpoint returned an invalid token response")
+        raise NewTokenRequestError(
+            "Token endpoint returned an invalid token response."
+        ) from None
     except HTTPError as e:
         logger.error(f"HTTP error during token request: {e}")
         raise NewTokenRequestError(f"HTTP error during token request: {e}") from e
@@ -142,6 +153,12 @@ def refresh_token(
         response = session.post(token_endpoint, headers=headers, data=payload)
         response.raise_for_status()
         result = response.json()
+        result = validate_oauth_token_data(result)
+    except ValidationError:
+        logger.error("Token endpoint returned an invalid token response")
+        raise TokenRefreshError(
+            "Token endpoint returned an invalid token response."
+        ) from None
     except HTTPError:
         logger.error("HTTP error during token refresh")
         raise TokenRefreshError("HTTP error during token refresh.") from None
@@ -248,7 +265,13 @@ async def async_request_token(
     try:
         response = await session.post(token_endpoint, headers=headers, data=payload)
         response.raise_for_status()
-        result = await response.json()
+        result = response.json()
+        result = validate_oauth_token_data(result)
+    except ValidationError:
+        logger.error("Token endpoint returned an invalid token response")
+        raise NewTokenRequestError(
+            "Token endpoint returned an invalid token response."
+        ) from None
     except HTTPError as e:
         logger.error(f"HTTP error during async token request: {e}")
         raise NewTokenRequestError(f"HTTP error during async token request: {e}") from e
@@ -301,7 +324,13 @@ async def async_refresh_token(
     try:
         response = await session.post(token_endpoint, headers=headers, data=payload)
         response.raise_for_status()
-        result = await response.json()
+        result = response.json()
+        result = validate_oauth_token_data(result)
+    except ValidationError:
+        logger.error("Token endpoint returned an invalid token response")
+        raise TokenRefreshError(
+            "Token endpoint returned an invalid token response."
+        ) from None
     except HTTPError as e:
         logger.error(f"HTTP error during async token refresh: {e}")
         raise TokenRefreshError(f"HTTP error during async token refresh: {e}") from e
@@ -413,11 +442,12 @@ def validate_jwt_token(
                 "recommended to provide a User-Agent string when fetching JWKS keys."
             )
         jwks_client = PyJWKClient(jwks_uri, headers=headers)
-    unverified_header = get_unverified_header(access_token)
-    kid = unverified_header["kid"]
-    alg = unverified_header["alg"]
-    signing_key = jwks_client.get_signing_key(kid).key
     try:
+        unverified_header = get_unverified_header(access_token)
+        kid = unverified_header["kid"]
+        alg = unverified_header["alg"]
+        signing_key = jwks_client.get_signing_key(kid).key
+
         # Decode and validate the token
         valid_decoded_token = decode(
             jwt=access_token,
@@ -428,7 +458,10 @@ def validate_jwt_token(
             options={"verify_aud": True, "verify_iss": True},
         )
 
-        return valid_decoded_token
+        return validate_validated_token_data(valid_decoded_token)
+    except ValidationError:
+        logger.error("Validated token contains invalid claims")
+        raise DecodeTokenError("Validated token contains invalid claims.") from None
     except ExpiredSignatureError as e:
         logger.error("Token has expired")
         raise DecodeTokenError(f"Token has expired. {e}") from e

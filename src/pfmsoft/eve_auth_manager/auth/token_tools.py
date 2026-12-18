@@ -6,8 +6,14 @@ from uuid import UUID
 
 from httpx2 import AsyncClient, Client
 from jwt.jwks_client import PyJWKClient
+from msgspec import ValidationError
 
 from pfmsoft.eve_auth_manager.auth import oauth_tokens as oauth_helpers
+from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
+    DecodeTokenError,
+    NewTokenRequestError,
+    TokenRefreshError,
+)
 from pfmsoft.eve_auth_manager.models import (
     AuthorizedCharacter,
     OAuthMetadataTimestamped,
@@ -17,6 +23,28 @@ from pfmsoft.eve_auth_manager.models import (
 from pfmsoft.eve_auth_manager.settings import AUDIENCE, USER_AGENT
 
 logger = logging.getLogger(__name__)
+
+
+def _build_oauth_token(
+    token_data: dict[str, Any],
+    *,
+    error_type: type[NewTokenRequestError | TokenRefreshError],
+) -> OauthToken:
+    """Build an OAuth token model and normalize malformed responses."""
+    try:
+        return OauthToken(token_data=token_data)
+    except ValidationError:
+        raise error_type("OAuth provider returned an invalid token response.") from None
+
+
+def _build_validated_token(token_data: dict[str, Any]) -> ValidatedToken:
+    """Build a validated-token model and normalize malformed claims."""
+    try:
+        return ValidatedToken(token_data=token_data)
+    except ValidationError:
+        raise DecodeTokenError(
+            "Validated token contains invalid token claims."
+        ) from None
 
 
 def request_new_token(
@@ -53,7 +81,7 @@ def request_new_token(
         session=session,
         user_agent=user_agent,
     )
-    return OauthToken(token_data=token_response)
+    return _build_oauth_token(token_response, error_type=NewTokenRequestError)
 
 
 async def async_request_new_token(
@@ -90,7 +118,7 @@ async def async_request_new_token(
         session=session,
         user_agent=user_agent,
     )
-    return OauthToken(token_data=token_response)
+    return _build_oauth_token(token_response, error_type=NewTokenRequestError)
 
 
 def refresh_existing_token(
@@ -121,7 +149,7 @@ def refresh_existing_token(
         session=session,
         user_agent=user_agent,
     )
-    return OauthToken(token_data=token_response)
+    return _build_oauth_token(token_response, error_type=TokenRefreshError)
 
 
 async def async_refresh_existing_token(
@@ -152,7 +180,7 @@ async def async_refresh_existing_token(
         session=session,
         user_agent=user_agent,
     )
-    return OauthToken(token_data=token_response)
+    return _build_oauth_token(token_response, error_type=TokenRefreshError)
 
 
 def revoke_refresh_token(
@@ -217,7 +245,7 @@ def validate_token(
         jwks_client=jwks_client,
         issuers=oauth_metadata.issuers,
     )
-    return ValidatedToken(token_data=validated_token_data)
+    return _build_validated_token(validated_token_data)
 
 
 def create_character_token(

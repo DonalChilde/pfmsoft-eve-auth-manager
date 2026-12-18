@@ -46,7 +46,7 @@ def test_example_prints_character_attributes(
         "memory": 21,
     }
     monkeypatch.setattr(example_module, "EveAuthManager", lambda path: manager)
-    monkeypatch.setattr(main_typer, "setup_logging", lambda log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
     args = [
         "--application-directory",
         str(tmp_path),
@@ -107,7 +107,7 @@ def test_example_reports_expected_errors(
     manager.__enter__.return_value = manager
     manager.get_character_attributes.side_effect = error
     monkeypatch.setattr(example_module, "EveAuthManager", lambda path: manager)
-    monkeypatch.setattr(main_typer, "setup_logging", lambda log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
     args = [
         "--application-directory",
         str(tmp_path),

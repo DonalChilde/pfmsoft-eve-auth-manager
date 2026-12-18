@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from pfmsoft.eve_auth_manager.protocols import (
         AuthManagerError,
         AuthManagerProtocol,
+        CharacterIdentityMismatchError,
         CharacterNotFoundError,
         CharactersNotFoundError,
         CredentialNotFoundError,
@@ -41,13 +42,11 @@ if TYPE_CHECKING:
         CharacterAttributesRequestError,
         CharacterAuthorizationResult,
         CharacterIdentity,
-        CharacterIdentityMismatchError,
         CredentialIdentity,
         EveAuthManager,
     )
     from pfmsoft.eve_auth_manager.settings import (
         EveAuthManagerSettings,
-        EveAuthManagerSettingsPydantic,
         get_settings,
     )
     from pfmsoft.eve_auth_manager.sqlite.maintenance import (
@@ -106,7 +105,6 @@ _EXPORT_MODULES: dict[str, tuple[str, ...]] = {
     ),
     "settings": (
         "EveAuthManagerSettings",
-        "EveAuthManagerSettingsPydantic",
         "get_config_path",
         "get_settings",
         "initialize_app",
@@ -140,7 +138,6 @@ __all__ = [
     "EsiAppCredential",
     "EveAuthManager",
     "EveAuthManagerSettings",
-    "EveAuthManagerSettingsPydantic",
     "HostIdentity",
     "MinSeconds",
     "NameLookupEntity",

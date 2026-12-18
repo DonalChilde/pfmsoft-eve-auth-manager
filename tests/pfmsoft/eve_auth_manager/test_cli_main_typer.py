@@ -19,6 +19,7 @@ import pfmsoft.eve_auth_manager.cli.credentials.add as credentials_add
 import pfmsoft.eve_auth_manager.cli.credentials.list as credentials_list
 import pfmsoft.eve_auth_manager.cli.credentials.remove as credentials_remove
 import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
+import pfmsoft.eve_auth_manager.cli.util as util_cli
 import pfmsoft.eve_auth_manager.cli.util.name_lookup as lookup_cli
 import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli import app as embedded_app
@@ -53,12 +54,15 @@ def test_default_options_initializes_context_and_logging(
     monkeypatch.setattr(
         main_typer, "get_settings", lambda application_directory, **kwargs: settings
     )
-    initialize = MagicMock()
+    initialize = MagicMock(return_value=settings)
     monkeypatch.setattr(main_typer, "initialize_app", initialize)
     monkeypatch.setattr(
         main_typer,
         "setup_logging",
-        lambda *, log_dir: calls.__setitem__("log_dir", log_dir),
+        lambda *, log_dir, log_level: (
+            calls.__setitem__("log_dir", log_dir),
+            calls.__setitem__("log_level", log_level),
+        ),
     )
     monkeypatch.setattr(
         main_typer.logger,
@@ -71,6 +75,7 @@ def test_default_options_initializes_context_and_logging(
     assert ctx.obj == {SETTINGS_KEY: settings, "_eve_auth_manager_standalone": True}
     initialize.assert_called_once_with(settings)
     assert calls["log_dir"] == settings.logging_directory
+    assert calls["log_level"] == "INFO"
     assert "Starting" in str(calls["message"])
     assert "with settings:" in str(calls["message"])
 
@@ -89,7 +94,7 @@ def test_main_app_help_lists_top_level_command_groups(
     monkeypatch.setattr(
         main_typer, "get_settings", lambda application_directory, **kwargs: settings
     )
-    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
     monkeypatch.setattr(main_typer.logger, "info", lambda message: None)
 
     result = runner.invoke(main_typer.app, ["--help"])
@@ -99,6 +104,37 @@ def test_main_app_help_lists_top_level_command_groups(
     assert "credentials" in result.stdout
     assert "characters" in result.stdout
     assert "util" in result.stdout
+
+
+def test_util_initialization_replaces_context_with_reloaded_settings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Utility commands should receive config-derived settings after initialization."""
+    original = EveAuthManagerSettings(
+        application_directory=tmp_path,
+        authorization_database_path=tmp_path / "auth.db",
+        logging_directory=tmp_path / "logs",
+    )
+    reloaded = EveAuthManagerSettings(
+        application_directory=tmp_path,
+        authorization_database_path=tmp_path / "auth.db",
+        logging_directory=tmp_path / "logs",
+        log_level="ERROR",
+    )
+    ctx = SimpleNamespace(
+        obj={
+            SETTINGS_KEY: original,
+            "_eve_auth_manager_standalone": True,
+        },
+        invoked_subcommand="check",
+    )
+    monkeypatch.setattr(util_cli, "initialize_app", MagicMock(return_value=reloaded))
+    monkeypatch.setattr(util_cli, "setup_logging", MagicMock())
+    monkeypatch.setattr(util_cli.logger, "info", MagicMock())
+
+    util_cli.initialize_standalone_util(ctx)  # type: ignore[arg-type]
+
+    assert ctx.obj[SETTINGS_KEY] is reloaded
 
 
 def test_version_command_resolves_settings_without_initializing_files(
@@ -117,11 +153,38 @@ def test_version_command_resolves_settings_without_initializing_files(
     setup_logging.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["--version"],
+        ["--application-directory", "/path/that/does/not/need/to/exist", "--version"],
+    ],
+)
+def test_version_flag_exits_before_settings_initialization(
+    monkeypatch: pytest.MonkeyPatch, arguments: list[str]
+) -> None:
+    """The eager version flag should not inspect or initialize application state."""
+    get_settings = MagicMock()
+    initialize_app = MagicMock()
+    setup_logging = MagicMock()
+    monkeypatch.setattr(main_typer, "get_settings", get_settings)
+    monkeypatch.setattr(main_typer, "initialize_app", initialize_app)
+    monkeypatch.setattr(main_typer, "setup_logging", setup_logging)
+
+    result = CliRunner().invoke(main_typer.app, arguments)
+
+    assert result.exit_code == 0
+    assert result.stdout == f"{main_typer.__app_name__} {main_typer.__version__}\n"
+    get_settings.assert_not_called()
+    initialize_app.assert_not_called()
+    setup_logging.assert_not_called()
+
+
 def test_operational_command_initializes_configuration(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Operational standalone commands explicitly initialize the app."""
-    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
     result = CliRunner().invoke(
         main_typer.app,
         [
@@ -143,7 +206,7 @@ def test_list_replaces_display_command(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, group: str
 ) -> None:
     """Only the canonical list command is registered."""
-    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
     runner = CliRunner()
     common = ["--application-directory", str(tmp_path), group]
     listing = runner.invoke(main_typer.app, [*common, "list", "--help"])
@@ -168,7 +231,7 @@ def test_credential_selectors_use_canonical_options(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, command: list[str]
 ) -> None:
     """All selector-bearing commands expose the same canonical option names."""
-    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
     runner = CliRunner()
     args = ["--application-directory", str(tmp_path), *command]
     result = runner.invoke(main_typer.app, [*args, "--help"], terminal_width=200)
@@ -1234,7 +1297,7 @@ def test_application_directory_option_overrides_environment_and_dotenv(
     (tmp_path / ".env").write_text(
         f"PFMSOFT_EVE_AUTH_MANAGER_APPLICATION_DIRECTORY={tmp_path / 'dotenv'}\n"
     )
-    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
     runner = CliRunner()
 
     result = runner.invoke(
@@ -1257,7 +1320,7 @@ def test_application_directory_environment_overrides_dotenv(
     (tmp_path / ".env").write_text(
         "PFMSOFT_EVE_AUTH_MANAGER_APPLICATION_DIRECTORY=dotenv\n"
     )
-    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
 
     result = CliRunner().invoke(main_typer.app, ["version"])
 
@@ -1276,7 +1339,7 @@ def test_application_directory_uses_dotenv_without_environment(
     (tmp_path / ".env").write_text(
         "PFMSOFT_EVE_AUTH_MANAGER_APPLICATION_DIRECTORY=dotenv\n"
     )
-    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
 
     result = CliRunner().invoke(main_typer.app, ["version"])
 
@@ -1297,7 +1360,7 @@ def test_application_directory_dotenv_dev_overrides_dotenv(
     (tmp_path / ".env.dev").write_text(
         "PFMSOFT_EVE_AUTH_MANAGER_APPLICATION_DIRECTORY=dotenv-dev\n"
     )
-    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
 
     result = CliRunner().invoke(main_typer.app, ["version"])
 
@@ -1312,7 +1375,7 @@ def test_application_directory_rejects_file(
     """A file cannot be used as the application directory."""
     path = tmp_path / "file"
     path.write_text("not a directory")
-    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
 
     result = CliRunner().invoke(
         main_typer.app, ["--application-directory", str(path), "version"]

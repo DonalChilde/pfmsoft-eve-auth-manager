@@ -21,7 +21,10 @@ from pfmsoft.eve_auth_manager.models import (
     AuthorizedDict,
     EsiAppCredential,
 )
-from pfmsoft.eve_auth_manager.protocols import AuthManagerError
+from pfmsoft.eve_auth_manager.protocols import (
+    AuthManagerError,
+    CharacterIdentityMismatchError,
+)
 from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY
 from pfmsoft.eve_auth_manager.snippets.user_agent import (
     HostIdentity,
@@ -32,10 +35,6 @@ from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
 
 class AuthorizationCodeNotReceivedError(AuthManagerError):
     """Raised when an authorization callback returns no code."""
-
-
-class CharacterIdentityMismatchError(AuthManagerError):
-    """Raised when the validated token belongs to a different character."""
 
 
 class AuthorizationCallbackError(AuthManagerError):
@@ -84,8 +83,18 @@ class EveAuthManager:
         """Create a service for the given SQLite database path.
 
         Args:
-            database_path: Path to the SQLite auth database.
+            database_path: Path to the SQLite auth database. The database is an
+                unencrypted plaintext secret store; the caller is responsible
+                for securing its parent directory and file permissions.
             host_identity: Optional narrow-to-broad host identity chain.
+
+        Notes:
+            Eve Auth Manager does not encrypt the database or change permissions
+            on caller-owned directories or existing files. This preserves the
+            host application's filesystem policy, especially when embedded.
+            Refresh operations are coordinated only within one Python process.
+            A host must externally serialize overlapping refreshes from
+            multiple processes that share this database.
         """
         if host_identity is not None and not host_identity:
             raise ValueError(
@@ -312,6 +321,8 @@ class EveAuthManager:
 
         Raises:
             ValueError: If no credential selector is provided.
+            CharacterIdentityMismatchError: If the refreshed token identifies a
+                different character.
         """
         validate_min_seconds(min_seconds)
         credential = self.get_credential(
@@ -354,6 +365,8 @@ class EveAuthManager:
             CharacterAttributesRequestError: If ESI rejects or returns invalid data.
             TokenRefreshError: If the access token cannot be refreshed.
             DecodeTokenError: If the refreshed token cannot be validated.
+            CharacterIdentityMismatchError: If the refreshed token identifies a
+                different character.
         """
         validate_min_seconds(min_seconds)
         credential = self.get_credential(

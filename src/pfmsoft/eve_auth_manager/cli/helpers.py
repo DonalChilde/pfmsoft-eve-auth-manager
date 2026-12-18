@@ -1,5 +1,6 @@
 """Shared CLI helpers for settings, input, and output validation."""
 
+import re
 import sys
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -7,7 +8,7 @@ from pathlib import Path
 from typing import cast
 from uuid import UUID
 
-from pydantic import ValidationError
+import msgspec
 from typer import BadParameter, Context, Exit, echo
 
 from pfmsoft.eve_auth_manager.auth.oauth_tokens import TokenRevocationError
@@ -57,30 +58,35 @@ def report_revocation_errors(
 
 
 def format_input_validation_error(
-    error: ValidationError, *, fields: frozenset[str]
+    error: msgspec.DecodeError, *, fields: frozenset[str]
 ) -> str:
     """Summarize input validation errors without exposing supplied values."""
-    messages = {
-        "missing": "Field required",
-        "string_type": "Expected a string",
-        "int_type": "Expected an integer",
-        "int_parsing": "Expected an integer",
-        "list_type": "Expected a list",
-        "uuid_type": "Expected a UUID",
-        "uuid_parsing": "Expected a UUID",
-        "json_invalid": "Invalid JSON",
-        "dict_type": "Expected a JSON object",
-        "dataclass_type": "Expected a JSON object",
-    }
-    details: list[str] = []
-    for item in error.errors(
-        include_input=False, include_context=False, include_url=False
-    ):
-        location = item["loc"]
-        field = location[0] if location and location[0] in fields else "input"
-        message = messages.get(item["type"], "Invalid value")
-        details.append(f"{field}: {message}")
-    return "; ".join(details)
+    error_text = str(error)
+    if "JSON is malformed" in error_text or "Input data was truncated" in error_text:
+        return "input: Invalid JSON"
+
+    field_match = re.search(r"at `\$\.(\w+)", error_text)
+    if field_match is None:
+        field_match = re.search(r"field `(\w+)`", error_text)
+    field = field_match.group(1) if field_match else "input"
+    if field not in fields:
+        field = "input"
+
+    if "missing required field" in error_text:
+        message = "Field required"
+    elif "Expected `str`" in error_text:
+        message = "Expected a string"
+    elif "Expected `int`" in error_text:
+        message = "Expected an integer"
+    elif "Expected `array`" in error_text:
+        message = "Expected a list"
+    elif "Expected `uuid`" in error_text or "Invalid UUID" in error_text:
+        message = "Expected a UUID"
+    elif "Expected `object`" in error_text:
+        message = "Expected a JSON object"
+    else:
+        message = "Invalid value"
+    return f"{field}: {message}"
 
 
 def validate_output_path(path: Path | None, *, overwrite: bool) -> Path | None:

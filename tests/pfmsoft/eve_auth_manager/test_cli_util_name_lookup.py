@@ -16,7 +16,7 @@ from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.name_lookup import NameLookupResult
 
 
-def _disable_logging(*, log_dir: Path) -> None:
+def _disable_logging(*, log_dir: Path, log_level: str = "INFO") -> None:
     pass
 
 

@@ -4,6 +4,7 @@ import tomllib
 from pathlib import Path
 from typing import BinaryIO, TextIO
 
+import msgspec
 import pytest
 
 import pfmsoft.eve_auth_manager.settings as settings_module
@@ -22,16 +23,6 @@ def test_user_agent_constants_identify_eve_auth_manager() -> None:
     assert settings_module.USER_AGENT == (f"{__app_name__}/{__version__} ({__url__})")
 
 
-def test_pydantic_settings_uses_provided_application_directory() -> None:
-    """Pydantic settings should preserve an explicitly provided app directory."""
-    settings = settings_module.EveAuthManagerSettingsPydantic(
-        application_directory=Path("/tmp/eve-auth"),
-        _env_file=None,
-    )
-
-    assert settings.application_directory == Path("/tmp/eve-auth")
-
-
 def test_settings_precedence_keeps_env_and_dev_dotenv_before_defaults(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -48,30 +39,25 @@ def test_settings_precedence_keeps_env_and_dev_dotenv_before_defaults(
         encoding="utf-8",
     )
 
-    dotenv_settings = settings_module.EveAuthManagerSettingsPydantic()
-    assert dotenv_settings.application_directory == tmp_path / "from-dev-file"
+    assert settings_module._get_application_directory() == (tmp_path / "from-dev-file")
 
     monkeypatch.setenv(env_name, str(tmp_path / "from-environment"))
-    env_settings = settings_module.EveAuthManagerSettingsPydantic()
-    assert env_settings.application_directory == tmp_path / "from-environment"
+    assert settings_module._get_application_directory() == (
+        tmp_path / "from-environment"
+    )
 
     explicit_settings = settings_module.get_settings(tmp_path / "from-explicit")
     assert explicit_settings.application_directory == tmp_path / "from-explicit"
 
 
-def test_get_settings_builds_normalized_settings_from_default_pydantic(
+def test_get_settings_builds_normalized_settings_from_environment_defaults(
     monkeypatch, tmp_path: Path
 ) -> None:
     """get_settings should resolve defaults without filesystem side effects."""
-
-    class FakePydanticSettings:
-        def __init__(self) -> None:
-            self.application_directory = tmp_path / "eve-auth"
-
     monkeypatch.setattr(
         settings_module,
-        "EveAuthManagerSettingsPydantic",
-        FakePydanticSettings,
+        "_get_application_directory",
+        lambda: tmp_path / "eve-auth",
     )
 
     result = settings_module.get_settings()
@@ -124,6 +110,26 @@ def test_merge_config_settings_returns_a_new_unchanged_settings_object(
     assert settings_module.get_config_path(settings) == tmp_path / "config.toml"
 
 
+def test_get_settings_validates_and_applies_log_level(tmp_path: Path) -> None:
+    """A valid configured log level should be reflected in runtime settings."""
+    (tmp_path / "config.toml").write_text('log_level = "ERROR"\n', encoding="utf-8")
+
+    settings = settings_module.get_settings(tmp_path)
+
+    assert settings.log_level == "ERROR"
+
+
+@pytest.mark.parametrize("log_level", ["debug", "TRACE", ""])
+def test_get_settings_rejects_invalid_log_level(tmp_path: Path, log_level: str) -> None:
+    """Only the declared uppercase logging levels are accepted."""
+    (tmp_path / "config.toml").write_text(
+        f'log_level = "{log_level}"\n', encoding="utf-8"
+    )
+
+    with pytest.raises(msgspec.ValidationError):
+        settings_module.get_settings(tmp_path)
+
+
 def test_initialize_config_creates_default_and_preserves_existing_file(
     tmp_path: Path,
 ) -> None:
@@ -133,7 +139,7 @@ def test_initialize_config_creates_default_and_preserves_existing_file(
     config_path = settings_module.get_config_path(settings)
     original_content = config_path.read_text(encoding="utf-8")
 
-    assert original_content == "# Eve Auth Manager configuration.\n"
+    assert original_content == settings_module._load_default_config()[0]
     assert settings_module.get_settings(tmp_path) == settings
     assert not settings.logging_directory.exists()
     assert not settings.authorization_database_path.exists()
@@ -166,6 +172,21 @@ def test_initialize_app_creates_directories_and_config(tmp_path: Path) -> None:
     assert application_directory.is_dir()
     assert settings.logging_directory.is_dir()
     assert settings_module.get_config_path(settings).is_file()
+
+
+def test_initialize_app_reloads_effective_config(tmp_path: Path) -> None:
+    """Initialization should return settings loaded from existing config."""
+    application_directory = tmp_path / "app"
+    application_directory.mkdir()
+    (application_directory / "config.toml").write_text(
+        'log_level = "ERROR"\n', encoding="utf-8"
+    )
+    settings = settings_module.get_settings(application_directory, load_config=False)
+
+    initialized = settings_module.initialize_app(settings)
+
+    assert initialized.log_level == "ERROR"
+    assert initialized.logging_directory.is_dir()
 
 
 def test_initialize_config_does_not_replace_a_concurrently_created_file(
@@ -224,8 +245,9 @@ def test_reset_config_backs_up_malformed_toml_and_changes_no_database(
     backups = list(tmp_path.glob("config.*.toml.bak"))
     assert len(backups) == 1
     assert backups[0].read_bytes() == malformed_content
-    assert config_path.read_text(encoding="utf-8") == (
-        "# Eve Auth Manager configuration.\n"
+    assert (
+        config_path.read_text(encoding="utf-8")
+        == (settings_module._load_default_config()[0])
     )
     assert database_path.read_bytes() == b"database"
     assert not settings.logging_directory.exists()
@@ -238,8 +260,9 @@ def test_reset_config_creates_defaults_when_config_is_absent(tmp_path: Path) -> 
 
     settings_module.reset_config(settings)
 
-    assert settings_module.get_config_path(settings).read_text(encoding="utf-8") == (
-        "# Eve Auth Manager configuration.\n"
+    assert (
+        settings_module.get_config_path(settings).read_text(encoding="utf-8")
+        == (settings_module._load_default_config()[0])
     )
     assert not settings.logging_directory.exists()
     assert not settings.authorization_database_path.exists()

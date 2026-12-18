@@ -54,6 +54,10 @@ class CharacterNotFoundError(AuthManagerError):
         )
 
 
+class CharacterIdentityMismatchError(AuthManagerError):
+    """Raised when a validated token belongs to a different character."""
+
+
 class CharactersNotFoundError(AuthManagerError):
     """Raised when characters are not found for a given credential ID.
 
@@ -187,6 +191,8 @@ class AuthManagerProtocol(Protocol):
         Raises:
             CredentialNotFoundError: If the credential with the given ID is not found.
             CharacterNotFoundError: If the character with the given ID is not found.
+            CharacterIdentityMismatchError: If the refreshed token identifies a
+                different character.
         """
         ...
 
@@ -209,6 +215,8 @@ class AuthManagerProtocol(Protocol):
 
         Raises:
             CredentialNotFoundError: If the credential with the given ID is not found.
+            CharacterIdentityMismatchError: If a refreshed token identifies a
+                different character.
         """
         ...
 

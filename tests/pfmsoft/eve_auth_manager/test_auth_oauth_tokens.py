@@ -4,6 +4,7 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
+from httpx2 import Request, Response
 
 from pfmsoft.eve_auth_manager.auth import oauth_tokens
 from pfmsoft.eve_auth_manager.settings import USER_AGENT
@@ -66,7 +67,7 @@ class FakeAsyncResponse:
         if self._error is not None:
             raise self._error
 
-    async def json(self):
+    def json(self):
         """Return the configured response payload."""
         return self._payload
 
@@ -74,14 +75,14 @@ class FakeAsyncResponse:
 class FakeAsyncSession:
     """Asynchronous session double that records post calls."""
 
-    def __init__(self, response: FakeAsyncResponse):
+    def __init__(self, response: FakeAsyncResponse | Response):
         """Initialize the session with a response."""
         self.response = response
         self.calls: list[dict[str, object]] = []
 
     async def post(
         self, url: str, *, headers: dict[str, str], data: dict[str, str]
-    ) -> FakeAsyncResponse:
+    ) -> FakeAsyncResponse | Response:
         """Record and return the configured response."""
         self.calls.append({"url": url, "headers": headers, "data": data})
         return self.response
@@ -99,7 +100,13 @@ def test_oauth_token_exceptions_preserve_message() -> None:
 def test_request_token_posts_expected_payload(monkeypatch: pytest.MonkeyPatch) -> None:
     """Token request should submit the authorization-code form payload."""
     monkeypatch.setattr(oauth_tokens, "HTTPError", FakeHTTPError)
-    response = FakeResponse({"access_token": "token"})
+    token_response = {
+        "access_token": "token",
+        "refresh_token": "refresh",
+        "expires_in": 1_200,
+        "token_type": "Bearer",
+    }
+    response = FakeResponse(token_response)
     session = FakeSession(response)
 
     result = oauth_tokens.request_token(
@@ -110,7 +117,7 @@ def test_request_token_posts_expected_payload(monkeypatch: pytest.MonkeyPatch) -
         session=session,  # type: ignore[arg-type]
     )
 
-    assert result == {"access_token": "token"}
+    assert result == token_response
     assert session.calls == [
         {
             "url": "https://issuer.example/token",
@@ -126,6 +133,37 @@ def test_request_token_posts_expected_payload(monkeypatch: pytest.MonkeyPatch) -
             },
         }
     ]
+
+
+@pytest.mark.parametrize("operation", ["request", "refresh"])
+def test_sync_token_request_rejects_invalid_successful_response(
+    monkeypatch: pytest.MonkeyPatch, operation: str
+) -> None:
+    """HTTP 200 token responses must contain the required typed fields."""
+    monkeypatch.setattr(oauth_tokens, "HTTPError", FakeHTTPError)
+    session = FakeSession(FakeResponse({"access_token": "token"}))
+    error_type = (
+        oauth_tokens.NewTokenRequestError
+        if operation == "request"
+        else oauth_tokens.TokenRefreshError
+    )
+
+    with pytest.raises(error_type, match="invalid token response"):
+        if operation == "request":
+            oauth_tokens.request_token(
+                client_id="client-id",
+                authorization_code="auth-code",
+                code_verifier="verifier",
+                token_endpoint="https://issuer.example/token",
+                session=session,  # type: ignore[arg-type]
+            )
+        else:
+            oauth_tokens.refresh_token(
+                refresh_token="refresh-token",
+                client_id="client-id",
+                token_endpoint="https://issuer.example/token",
+                session=session,  # type: ignore[arg-type]
+            )
 
 
 def test_oauth_helpers_use_supplied_user_agent(
@@ -163,7 +201,17 @@ def test_oauth_helpers_use_supplied_user_agent(
     ]
 
     for operation, arguments in calls:
-        session = FakeSession(FakeResponse({"ok": True}))
+        response = (
+            {
+                "access_token": "token",
+                "refresh_token": "refresh",
+                "expires_in": 1_200,
+                "token_type": "Bearer",
+            }
+            if operation is not oauth_tokens.revoke_refresh_token
+            else {"ok": True}
+        )
+        session = FakeSession(FakeResponse(response))
         operation(
             **arguments,
             session=session,
@@ -206,7 +254,17 @@ def test_async_oauth_helpers_use_supplied_user_agent() -> None:
     async def run_operations() -> list[str]:
         agents: list[str] = []
         for operation, arguments in operations:
-            session = FakeAsyncSession(FakeAsyncResponse({"ok": True}))
+            response = (
+                {
+                    "access_token": "token",
+                    "refresh_token": "refresh",
+                    "expires_in": 1_200,
+                    "token_type": "Bearer",
+                }
+                if operation is not oauth_tokens.async_revoke_refresh_token
+                else {"ok": True}
+            )
+            session = FakeAsyncSession(FakeAsyncResponse(response))
             await operation(
                 **arguments,
                 session=session,
@@ -246,7 +304,13 @@ def test_request_token_wraps_errors(
 def test_refresh_token_posts_expected_payload(monkeypatch: pytest.MonkeyPatch) -> None:
     """Token refresh should submit the refresh-token form payload."""
     monkeypatch.setattr(oauth_tokens, "HTTPError", FakeHTTPError)
-    response = FakeResponse({"access_token": "token"})
+    token_response = {
+        "access_token": "token",
+        "refresh_token": "refresh",
+        "expires_in": 1_200,
+        "token_type": "Bearer",
+    }
+    response = FakeResponse(token_response)
     session = FakeSession(response)
 
     result = oauth_tokens.refresh_token(
@@ -256,7 +320,7 @@ def test_refresh_token_posts_expected_payload(monkeypatch: pytest.MonkeyPatch) -
         session=session,  # type: ignore[arg-type]
     )
 
-    assert result == {"access_token": "token"}
+    assert result == token_response
     assert session.calls[0]["data"] == {
         "client_id": "client-id",
         "grant_type": "refresh_token",
@@ -369,7 +433,18 @@ def test_async_request_token_posts_expected_payload(
 ) -> None:
     """Async token request should submit the authorization-code payload."""
     monkeypatch.setattr(oauth_tokens, "HTTPError", FakeHTTPError)
-    session = FakeAsyncSession(FakeAsyncResponse({"access_token": "token"}))
+    session = FakeAsyncSession(
+        Response(
+            200,
+            request=Request("POST", "https://issuer.example/token"),
+            json={
+                "access_token": "token",
+                "refresh_token": "refresh",
+                "expires_in": 1_200,
+                "token_type": "Bearer",
+            },
+        )
+    )
 
     result = asyncio.run(
         oauth_tokens.async_request_token(
@@ -381,7 +456,12 @@ def test_async_request_token_posts_expected_payload(
         )
     )
 
-    assert result == {"access_token": "token"}
+    assert result == {
+        "access_token": "token",
+        "refresh_token": "refresh",
+        "expires_in": 1_200,
+        "token_type": "Bearer",
+    }
     assert session.calls[0]["data"] == {
         "grant_type": "authorization_code",
         "code": "auth-code",
@@ -392,6 +472,41 @@ def test_async_request_token_posts_expected_payload(
         "Content-Type": "application/x-www-form-urlencoded",
         "User-Agent": USER_AGENT,
     }
+
+
+@pytest.mark.parametrize("operation", ["request", "refresh"])
+def test_async_token_request_rejects_invalid_successful_response(
+    monkeypatch: pytest.MonkeyPatch, operation: str
+) -> None:
+    """Async HTTP 200 token responses must contain required typed fields."""
+    monkeypatch.setattr(oauth_tokens, "HTTPError", FakeHTTPError)
+    session = FakeAsyncSession(FakeAsyncResponse({"access_token": "token"}))
+    error_type = (
+        oauth_tokens.NewTokenRequestError
+        if operation == "request"
+        else oauth_tokens.TokenRefreshError
+    )
+
+    with pytest.raises(error_type, match="invalid token response"):
+        if operation == "request":
+            asyncio.run(
+                oauth_tokens.async_request_token(
+                    client_id="client-id",
+                    authorization_code="auth-code",
+                    code_verifier="verifier",
+                    token_endpoint="https://issuer.example/token",
+                    session=session,  # type: ignore[arg-type]
+                )
+            )
+        else:
+            asyncio.run(
+                oauth_tokens.async_refresh_token(
+                    refresh_token="refresh-token",
+                    client_id="client-id",
+                    token_endpoint="https://issuer.example/token",
+                    session=session,  # type: ignore[arg-type]
+                )
+            )
 
 
 @pytest.mark.parametrize(
@@ -438,7 +553,18 @@ def test_async_refresh_token_posts_expected_payload(
 ) -> None:
     """Async refresh should submit the refresh-token payload."""
     monkeypatch.setattr(oauth_tokens, "HTTPError", FakeHTTPError)
-    session = FakeAsyncSession(FakeAsyncResponse({"access_token": "token"}))
+    session = FakeAsyncSession(
+        Response(
+            200,
+            request=Request("POST", "https://issuer.example/token"),
+            json={
+                "access_token": "token",
+                "refresh_token": "refresh",
+                "expires_in": 1_200,
+                "token_type": "Bearer",
+            },
+        )
+    )
 
     result = asyncio.run(
         oauth_tokens.async_refresh_token(
@@ -449,7 +575,12 @@ def test_async_refresh_token_posts_expected_payload(
         )
     )
 
-    assert result == {"access_token": "token"}
+    assert result == {
+        "access_token": "token",
+        "refresh_token": "refresh",
+        "expires_in": 1_200,
+        "token_type": "Bearer",
+    }
     assert session.calls[0]["data"] == {
         "client_id": "client-id",
         "grant_type": "refresh_token",
@@ -570,7 +701,12 @@ def test_validate_jwt_token_uses_existing_jwks_client(
 
     def fake_decode(**kwargs):
         calls["decode"] = kwargs
-        return {"sub": "CHARACTER:EVE:7"}
+        return {
+            "sub": "CHARACTER:EVE:7",
+            "name": "Pilot 7",
+            "iat": 100,
+            "exp": 200,
+        }
 
     jwks_client = SimpleNamespace(get_signing_key=get_signing_key)
     monkeypatch.setattr(
@@ -587,7 +723,12 @@ def test_validate_jwt_token_uses_existing_jwks_client(
         issuers=["https://issuer.example"],
     )
 
-    assert result == {"sub": "CHARACTER:EVE:7"}
+    assert result == {
+        "sub": "CHARACTER:EVE:7",
+        "name": "Pilot 7",
+        "iat": 100,
+        "exp": 200,
+    }
     assert calls["kid"] == "kid-1"
     assert calls["decode"] == {
         "jwt": "jwt-token",
@@ -625,7 +766,14 @@ def test_validate_jwt_token_builds_jwks_client_and_warns_without_user_agent(
         oauth_tokens.logger, "warning", lambda message: warnings.append(message)
     )
     monkeypatch.setattr(
-        oauth_tokens, "decode", lambda **kwargs: {"sub": "CHARACTER:EVE:8"}
+        oauth_tokens,
+        "decode",
+        lambda **kwargs: {
+            "sub": "CHARACTER:EVE:8",
+            "name": "Pilot 8",
+            "iat": 100,
+            "exp": 200,
+        },
     )
 
     result = oauth_tokens.validate_jwt_token(
@@ -636,7 +784,12 @@ def test_validate_jwt_token_builds_jwks_client_and_warns_without_user_agent(
         jwks_uri="https://issuer.example/jwks",
     )
 
-    assert result == {"sub": "CHARACTER:EVE:8"}
+    assert result == {
+        "sub": "CHARACTER:EVE:8",
+        "name": "Pilot 8",
+        "iat": 100,
+        "exp": 200,
+    }
     assert created == {
         "url": "https://issuer.example/jwks",
         "headers": {"User-Agent": "Token validation without User-Agent"},
@@ -673,7 +826,14 @@ def test_validate_jwt_token_builds_jwks_client_with_user_agent_without_warning(
         oauth_tokens.logger, "warning", lambda message: warnings.append(message)
     )
     monkeypatch.setattr(
-        oauth_tokens, "decode", lambda **kwargs: {"sub": "CHARACTER:EVE:9"}
+        oauth_tokens,
+        "decode",
+        lambda **kwargs: {
+            "sub": "CHARACTER:EVE:9",
+            "name": "Pilot 9",
+            "iat": 100,
+            "exp": 200,
+        },
     )
 
     result = oauth_tokens.validate_jwt_token(
@@ -685,7 +845,12 @@ def test_validate_jwt_token_builds_jwks_client_with_user_agent_without_warning(
         jwks_uri="https://issuer.example/jwks",
     )
 
-    assert result == {"sub": "CHARACTER:EVE:9"}
+    assert result == {
+        "sub": "CHARACTER:EVE:9",
+        "name": "Pilot 9",
+        "iat": 100,
+        "exp": 200,
+    }
     assert created == {
         "url": "https://issuer.example/jwks",
         "headers": {"User-Agent": "custom-agent"},
@@ -700,6 +865,48 @@ def test_validate_jwt_token_requires_jwks_uri_when_building_client() -> None:
         oauth_tokens.validate_jwt_token(
             access_token="jwt-token",
             jwks_client=None,
+            audience="audience",
+            issuers=["https://issuer.example"],
+        )
+
+
+def test_validate_jwt_token_wraps_malformed_header_errors() -> None:
+    """Malformed JWT headers should map to the established domain error."""
+    jwks_client = SimpleNamespace(
+        get_signing_key=lambda kid: SimpleNamespace(key="signing-key")
+    )
+
+    with pytest.raises(
+        oauth_tokens.DecodeTokenError, match="Invalid token or other error:"
+    ):
+        oauth_tokens.validate_jwt_token(
+            access_token="not-a-jwt",
+            jwks_client=jwks_client,  # type: ignore[arg-type]
+            audience="audience",
+            issuers=["https://issuer.example"],
+        )
+
+
+def test_validate_jwt_token_wraps_signing_key_lookup_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """JWKS signing-key lookup failures should map to the domain error."""
+    monkeypatch.setattr(
+        oauth_tokens,
+        "get_unverified_header",
+        lambda token: {"kid": "unknown-kid", "alg": "RS256"},
+    )
+
+    def get_signing_key(kid: str) -> SimpleNamespace:
+        raise RuntimeError("signing key unavailable")
+
+    with pytest.raises(
+        oauth_tokens.DecodeTokenError,
+        match="Invalid token or other error: signing key unavailable",
+    ):
+        oauth_tokens.validate_jwt_token(
+            access_token="jwt-token",
+            jwks_client=SimpleNamespace(get_signing_key=get_signing_key),  # type: ignore[arg-type]
             audience="audience",
             issuers=["https://issuer.example"],
         )

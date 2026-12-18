@@ -15,6 +15,7 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     report_missing_entities,
     require_credential_selector,
 )
+from pfmsoft.eve_auth_manager.protocols import CharacterIdentityMismatchError
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 
 app = typer.Typer(no_args_is_help=True)
@@ -116,7 +117,7 @@ def refresh(
             typer.echo("# Processed characters:\n")
             for character in updated:
                 typer.echo(f"- {character.character_id}: {character.character_name}")
-    except (TokenRefreshError, DecodeTokenError) as exc:
+    except (TokenRefreshError, DecodeTokenError, CharacterIdentityMismatchError) as exc:
         if isinstance(exc, TokenRefreshError):
             typer.echo("Token refresh failed.", err=True)
         else:

@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 logger.addHandler(logging.NullHandler())
 
 
-def setup_logging(log_dir: Path) -> None:
+def setup_logging(*, log_dir: Path, log_level: str = "INFO") -> None:
     """Configure application logging handlers and formatters.
 
     Creates the target log directory when needed, then installs the default
@@ -26,13 +26,21 @@ def setup_logging(log_dir: Path) -> None:
 
     Args:
         log_dir: Directory where log files should be created.
+        log_level: Root logger threshold for configured application logging.
 
     Notes:
-        The configured root logger writes DEBUG-and-above messages to the info
-        rotating file, WARNING-and-above messages to the warning rotating
-        file, and CRITICAL-and-above messages to the console handler.
+        The root logger applies `log_level` before handler thresholds. The info
+        and warning files then accept INFO and WARNING respectively, while the
+        console accepts CRITICAL.
     """
     log_dir.mkdir(parents=True, exist_ok=True)
+
+    root_logger = logging.getLogger()
+    deferred_handlers = [
+        handler
+        for handler in root_logger.handlers
+        if isinstance(handler, DeferredHandler)
+    ]
 
     log_config: dict[str, Any] = {
         "version": 1,
@@ -111,8 +119,63 @@ def setup_logging(log_dir: Path) -> None:
         "loggers": {
             "": {
                 "handlers": ["rot_file_info", "rot_file_warn", "console"],
-                "level": "DEBUG",
+                "level": log_level,
             },
         },
     }
     logging.config.dictConfig(log_config)
+
+    for deferred in deferred_handlers:
+        if deferred not in root_logger.handlers:
+            root_logger.addHandler(deferred)
+
+
+class DeferredHandler(logging.Handler):
+    """Buffer log records until real handlers are configured."""
+
+    def __init__(self, level: int = logging.NOTSET) -> None:
+        """Initialize an in-memory log record buffer."""
+        super().__init__(level)
+        self.buffer: list[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """Store a record for later replay."""
+        self.buffer.append(record)
+
+    def flush_to(self, handlers: list[logging.Handler]) -> None:
+        """Replay buffered records through compatible handlers, then clear."""
+        for record in self.buffer:
+            for handler in handlers:
+                if record.levelno >= handler.level:
+                    handler.handle(record)
+        self.buffer.clear()
+
+
+def init_deferred_handler() -> None:
+    """Capture logging before the application configures real handlers."""
+    root_logger = logging.getLogger()
+    if any(isinstance(handler, DeferredHandler) for handler in root_logger.handlers):
+        return
+    root_logger.setLevel(logging.DEBUG)
+    root_logger.addHandler(DeferredHandler())
+
+
+def flush_deferred_handler() -> None:
+    """Replay buffered records to configured handlers and remove the buffer."""
+    root_logger = logging.getLogger()
+    deferred_handlers = [
+        handler
+        for handler in root_logger.handlers
+        if isinstance(handler, DeferredHandler)
+    ]
+    if not deferred_handlers:
+        return
+
+    real_handlers = [
+        handler
+        for handler in root_logger.handlers
+        if not isinstance(handler, DeferredHandler)
+    ]
+    for deferred in deferred_handlers:
+        deferred.flush_to(real_handlers)
+        root_logger.removeHandler(deferred)

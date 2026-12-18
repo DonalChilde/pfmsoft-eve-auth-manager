@@ -1,11 +1,45 @@
 """Domain models for Eve Auth Manager credentials, tokens, characters, and OAuth metadata."""
 
 from dataclasses import dataclass, field
-from typing import TypedDict
+from typing import Annotated, Any, TypedDict, cast
 from uuid import UUID
 
-from pydantic import RootModel
+import msgspec
 from whenever import Instant
+
+
+class _OauthTokenPayload(msgspec.Struct, forbid_unknown_fields=False):
+    """Required fields in an OAuth token endpoint response."""
+
+    access_token: Annotated[str, msgspec.Meta(min_length=1)]
+    refresh_token: Annotated[str, msgspec.Meta(min_length=1)]
+    expires_in: Annotated[int, msgspec.Meta(gt=0)]
+    token_type: Annotated[str, msgspec.Meta(min_length=1)]
+
+
+class _ValidatedTokenPayload(msgspec.Struct, forbid_unknown_fields=False):
+    """Required claims in an EVE OAuth access token."""
+
+    sub: Annotated[str, msgspec.Meta(pattern=r"^CHARACTER:EVE:[0-9]+$", min_length=1)]
+    name: Annotated[str, msgspec.Meta(min_length=1)]
+    iat: int
+    exp: int
+
+
+def validate_oauth_token_data(token_data: object) -> dict[str, Any]:
+    """Validate and copy OAuth token response data with msgspec."""
+    msgspec.convert(token_data, _OauthTokenPayload)
+    if not isinstance(token_data, dict):
+        raise msgspec.ValidationError("Expected an OAuth token object.")
+    return dict(token_data)
+
+
+def validate_validated_token_data(token_data: object) -> dict[str, Any]:
+    """Validate and copy decoded JWT claims with msgspec."""
+    msgspec.convert(token_data, _ValidatedTokenPayload)
+    if not isinstance(token_data, dict):
+        raise msgspec.ValidationError("Expected a decoded JWT object.")
+    return dict(token_data)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -43,35 +77,33 @@ class OauthToken:
     returned by the EVE SSO.
     """
 
-    token_data: dict[str, str | int]
+    token_data: dict[str, Any]
+
+    def __post_init__(self) -> None:
+        """Validate the required OAuth response fields."""
+        object.__setattr__(
+            self, "token_data", validate_oauth_token_data(self.token_data)
+        )
 
     @property
     def access_token(self) -> str:
         """Return the access token string."""
-        value = self.token_data["access_token"]
-        assert isinstance(value, str)
-        return value
+        return cast(str, self.token_data["access_token"])
 
     @property
     def refresh_token(self) -> str:
         """Return the refresh token string."""
-        value = self.token_data["refresh_token"]
-        assert isinstance(value, str)
-        return value
+        return cast(str, self.token_data["refresh_token"])
 
     @property
     def expires_in(self) -> int:
         """Return the number of seconds until the token expires."""
-        value = self.token_data["expires_in"]
-        assert isinstance(value, int)
-        return value
+        return cast(int, self.token_data["expires_in"])
 
     @property
     def token_type(self) -> str:
         """Return the token type."""
-        value = self.token_data["token_type"]
-        assert isinstance(value, str)
-        return value
+        return cast(str, self.token_data["token_type"])
 
 
 @dataclass(slots=True, frozen=True)
@@ -82,38 +114,36 @@ class ValidatedToken:
     claims used by the application.
     """
 
-    token_data: dict[str, str | int | list[str]]
+    token_data: dict[str, Any]
+
+    def __post_init__(self) -> None:
+        """Validate the required decoded JWT claims."""
+        object.__setattr__(
+            self, "token_data", validate_validated_token_data(self.token_data)
+        )
 
     @property
     def character_id(self) -> int:
         """Return the EVE character ID parsed from the JWT sub claim."""
-        sub = self.token_data["sub"]
-        assert isinstance(sub, str)
+        sub = cast(str, self.token_data["sub"])
         prefix = "CHARACTER:EVE:"
-        assert sub.startswith(prefix)
         character_id_str = sub[len(prefix) :]
         return int(character_id_str)
 
     @property
     def character_name(self) -> str:
         """Return the character name."""
-        value = self.token_data["name"]
-        assert isinstance(value, str)
-        return value
+        return cast(str, self.token_data["name"])
 
     @property
     def issued_at(self) -> int:
         """Return the token issuance time as a UNIX timestamp."""
-        value = self.token_data["iat"]
-        assert isinstance(value, int)
-        return value
+        return cast(int, self.token_data["iat"])
 
     @property
     def expires_at(self) -> int:
         """Return the token expiration time as a UNIX timestamp."""
-        value = self.token_data["exp"]
-        assert isinstance(value, int)
-        return value
+        return cast(int, self.token_data["exp"])
 
 
 @dataclass(slots=True, frozen=True)
@@ -226,7 +256,3 @@ class AuthorizedDict(TypedDict):
     character_name: str
     expires_at: int
     access_token: str
-
-
-EsiAppCredentialRoot = RootModel[EsiAppCredential]
-AuthorizedDictRoot = RootModel[AuthorizedDict]
