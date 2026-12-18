@@ -6,9 +6,6 @@ requires-python = ">=3.15"
 exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
 exclude-newer-span = "P1W"
 
-[options.exclude-newer-package]
-pfmsoft-eve-snippets = false
-
 [[package]]
 name = "annotated-doc"
 version = "0.0.7"
@@ -348,7 +345,6 @@ dependencies = [
     { name = "mdformat" },
     { name = "mdformat-gfm" },
     { name = "msgspec" },
-    { name = "pfmsoft-eve-snippets" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pyjwt" },
@@ -372,7 +368,6 @@ requires-dist = [
     { name = "mdformat", specifier = ">=1.0.0" },
     { name = "mdformat-gfm", specifier = ">=1.0.0" },
     { name = "msgspec", specifier = ">=0.23.0" },
-    { name = "pfmsoft-eve-snippets", specifier = ">=0.1.8" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
     { name = "pyjwt", specifier = ">=2.15.1" },
@@ -387,22 +382,6 @@ dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "ruff", specifier = ">=0.17.6" },
-]
-
-[[package]]
-name = "pfmsoft-eve-snippets"
-version = "0.1.8"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "httpx2" },
-    { name = "pydantic" },
-    { name = "pyyaml" },
-    { name = "typer" },
-    { name = "whenever" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/24/c0/afb1569e7b883c97328a97d34887a782e47a92b8cd6d86ae49de07dc9c8a/pfmsoft_eve_snippets-0.1.8.tar.gz", hash = "sha256:4b5f460ed783c92388c5289530adf53ed1012837f91074916c728bd203b1ec15", size = 11902, upload-time = "2026-08-10T21:50:39.764Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/08/f4/fe10197155745f84d0680d06dd43018e36e0c675b6205c4332d0dc0d58d2/pfmsoft_eve_snippets-0.1.8-py3-none-any.whl", hash = "sha256:41a00769a02c97e2fc68a269d11246574a393a6c836d74dd9b48496b928c86cd", size = 18413, upload-time = "2026-08-10T21:50:38.685Z" },
 ]
 
 [[package]]

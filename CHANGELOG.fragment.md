@@ -18,6 +18,9 @@ _Overview of the changes_
 
 ### Removed
 
+- Remove the `pfmsoft-eve-snippets` dependency in favor of local HTTP,
+  SQLite, JSON, file-output, and Markdown helpers.
+
 ### Fixed
 
 - Validate OAuth token responses and decoded JWT claims with `msgspec`, mapping

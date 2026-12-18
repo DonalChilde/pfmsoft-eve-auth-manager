@@ -5,7 +5,6 @@ from typing import Annotated, NotRequired, TypedDict
 from uuid import UUID
 
 import typer
-from pfmsoft.eve_snippets import save_text_file
 from pydantic import RootModel, ValidationError
 from rich.console import Console
 
@@ -28,6 +27,7 @@ from pfmsoft.eve_auth_manager.protocols import (
     CredentialNotFoundError,
 )
 from pfmsoft.eve_auth_manager.service import EveAuthManager
+from pfmsoft.eve_auth_manager.snippets.save_text import save_text_file
 
 app = typer.Typer(no_args_is_help=True)
 

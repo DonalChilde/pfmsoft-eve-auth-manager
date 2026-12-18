@@ -11,13 +11,13 @@ from uuid import UUID, uuid5
 
 from httpx2 import Client
 from jwt.jwks_client import PyJWKClient
-from pfmsoft.eve_snippets.httpx2.http_session_factory import config_http_client
-from pfmsoft.eve_snippets.sqlite3.connection_helpers import (
-    create_read_write_connection,
-)
 from whenever import Instant
 
 from pfmsoft.eve_auth_manager.auth import token_tools
+from pfmsoft.eve_auth_manager.helpers.http_session import config_http_client
+from pfmsoft.eve_auth_manager.helpers.sqlite_connection import (
+    create_read_write_connection,
+)
 from pfmsoft.eve_auth_manager.min_seconds import MinSeconds, validate_min_seconds
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,

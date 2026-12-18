@@ -80,7 +80,7 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
   chain of `HostIdentity` dictionaries for host/dependency attribution.
 - PyJWT for access-token validation and PyJWK signing-key lookup.
 - `cryptography` for OAuth security operations.
-- `pfmsoft-eve-snippets` for shared HTTP and SQLite helpers.
+- Local HTTP, SQLite, JSON, file-output, and Markdown helpers.
 - `whenever` for timestamp and duration handling.
 - `uv` for environment and dependency management.
 - pytest and pytest-cov for tests; Ruff for linting and formatting.

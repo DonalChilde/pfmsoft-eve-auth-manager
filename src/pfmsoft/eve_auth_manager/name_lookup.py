@@ -3,9 +3,9 @@
 from collections.abc import Sequence
 from typing import TypedDict
 
-from pfmsoft.eve_snippets.httpx2.http_session_factory import client_manager
 from pydantic import TypeAdapter
 
+from pfmsoft.eve_auth_manager.helpers.http_session import client_manager
 from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY
 from pfmsoft.eve_auth_manager.snippets.user_agent import (
     HostIdentity,

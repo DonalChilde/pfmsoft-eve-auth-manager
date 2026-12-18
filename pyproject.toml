@@ -10,7 +10,6 @@ dependencies = [
     "mdformat>=1.0.0",
     "mdformat-gfm>=1.0.0",
     "msgspec>=0.23.0",
-    "pfmsoft-eve-snippets>=0.1.8",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
     "pyjwt>=2.15.1",
@@ -40,9 +39,6 @@ Source = "https://github.com/DonalChilde/pfmsoft-eve-auth-manager"
 
 [tool.uv]
 exclude-newer = "1 week"
-
-[tool.uv.exclude-newer-package]
-pfmsoft-eve-snippets = false
 
 [dependency-groups]
 dev = ["pytest>=9.2.0", "pytest-cov>=7.1.0", "ruff>=0.17.6"]

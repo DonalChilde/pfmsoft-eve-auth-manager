@@ -6,12 +6,12 @@ from typing import Annotated
 
 import typer
 from httpx2 import HTTPError
-from pfmsoft.eve_snippets import save_text_file
 from pydantic import ValidationError
 from rich.console import Console
 
 from pfmsoft.eve_auth_manager.cli.helpers import validate_output_path
 from pfmsoft.eve_auth_manager.name_lookup import lookup_names
+from pfmsoft.eve_auth_manager.snippets.save_text import save_text_file
 
 app = typer.Typer(no_args_is_help=True, help="Search EVE Online entity IDs by name.")
 

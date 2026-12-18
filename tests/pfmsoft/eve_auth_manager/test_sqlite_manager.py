@@ -9,12 +9,12 @@ from types import SimpleNamespace
 from uuid import UUID, uuid5
 
 import pytest
-from pfmsoft.eve_snippets.sqlite3.connection_helpers import (
-    create_read_write_connection,
-)
 from whenever import Instant
 
 import pfmsoft.eve_auth_manager.sqlite.manager as manager_module
+from pfmsoft.eve_auth_manager.helpers.sqlite_connection import (
+    create_read_write_connection,
+)
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
     AuthorizedCharacter,
