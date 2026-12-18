@@ -24,6 +24,8 @@ _Overview of the changes_
 - Remove the `pfmsoft-eve-snippets` dependency in favor of local HTTP,
   SQLite, JSON, file-output, and Markdown helpers.
 - Remove direct dependencies on `pydantic` and `pydantic-settings`.
+- Remove the obsolete environment settings wrapper and unused `pyyaml`
+  dependency.
 - Remove the obsolete `EveAuthManagerSettingsPydantic` compatibility name.
 
 ### Fixed

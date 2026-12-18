@@ -23,16 +23,6 @@ def test_user_agent_constants_identify_eve_auth_manager() -> None:
     assert settings_module.USER_AGENT == (f"{__app_name__}/{__version__} ({__url__})")
 
 
-def test_environment_settings_use_provided_application_directory() -> None:
-    """Environment settings should preserve an explicitly provided app directory."""
-    settings = settings_module.EveAuthManagerEnvironmentSettings(
-        application_directory=Path("/tmp/eve-auth"),
-        _env_file=None,
-    )
-
-    assert settings.application_directory == Path("/tmp/eve-auth")
-
-
 def test_settings_precedence_keeps_env_and_dev_dotenv_before_defaults(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -49,12 +39,12 @@ def test_settings_precedence_keeps_env_and_dev_dotenv_before_defaults(
         encoding="utf-8",
     )
 
-    dotenv_settings = settings_module.EveAuthManagerEnvironmentSettings()
-    assert dotenv_settings.application_directory == tmp_path / "from-dev-file"
+    assert settings_module._get_application_directory() == (tmp_path / "from-dev-file")
 
     monkeypatch.setenv(env_name, str(tmp_path / "from-environment"))
-    env_settings = settings_module.EveAuthManagerEnvironmentSettings()
-    assert env_settings.application_directory == tmp_path / "from-environment"
+    assert settings_module._get_application_directory() == (
+        tmp_path / "from-environment"
+    )
 
     explicit_settings = settings_module.get_settings(tmp_path / "from-explicit")
     assert explicit_settings.application_directory == tmp_path / "from-explicit"
@@ -64,15 +54,10 @@ def test_get_settings_builds_normalized_settings_from_environment_defaults(
     monkeypatch, tmp_path: Path
 ) -> None:
     """get_settings should resolve defaults without filesystem side effects."""
-
-    class FakeEnvironmentSettings:
-        def __init__(self) -> None:
-            self.application_directory = tmp_path / "eve-auth"
-
     monkeypatch.setattr(
         settings_module,
-        "EveAuthManagerEnvironmentSettings",
-        FakeEnvironmentSettings,
+        "_get_application_directory",
+        lambda: tmp_path / "eve-auth",
     )
 
     result = settings_module.get_settings()

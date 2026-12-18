@@ -46,7 +46,6 @@ if TYPE_CHECKING:
         EveAuthManager,
     )
     from pfmsoft.eve_auth_manager.settings import (
-        EveAuthManagerEnvironmentSettings,
         EveAuthManagerSettings,
         get_settings,
     )
@@ -105,7 +104,6 @@ _EXPORT_MODULES: dict[str, tuple[str, ...]] = {
         "EveAuthManager",
     ),
     "settings": (
-        "EveAuthManagerEnvironmentSettings",
         "EveAuthManagerSettings",
         "get_config_path",
         "get_settings",
@@ -139,7 +137,6 @@ __all__ = [
     "DecodeTokenError",
     "EsiAppCredential",
     "EveAuthManager",
-    "EveAuthManagerEnvironmentSettings",
     "EveAuthManagerSettings",
     "HostIdentity",
     "MinSeconds",

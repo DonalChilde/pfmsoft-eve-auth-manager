@@ -68,27 +68,6 @@ class EveAuthManagerSettings:
     log_level: LogLevel = "INFO"
 
 
-class EveAuthManagerEnvironmentSettings:
-    """Resolve the application directory from the environment and dotenv files.
-
-    Process environment values take precedence over `.env.dev`, `.env`, and the
-    platform default.
-    """
-
-    def __init__(
-        self,
-        application_directory: Path | str | None = None,
-        **_: object,
-    ) -> None:
-        """Initialize the compatibility environment settings loader."""
-        selected = (
-            Path(application_directory)
-            if application_directory is not None
-            else _get_application_directory()
-        )
-        self.application_directory = selected
-
-
 def _get_application_directory() -> Path:
     """Resolve the application directory from the process or dotenv files."""
     environment_value = os.environ.get(APPLICATION_DIRECTORY_ENV)
@@ -130,10 +109,7 @@ def get_settings(
         tomllib.TOMLDecodeError: If the TOML file is malformed.
     """
     if application_directory is None:
-        # This compatibility loader resolves process environment and dotenv files.
-        application_directory = (
-            EveAuthManagerEnvironmentSettings().application_directory
-        )
+        application_directory = _get_application_directory()
     application_directory = application_directory.expanduser().resolve()
     if application_directory.exists() and not application_directory.is_dir():
         raise ValueError(
