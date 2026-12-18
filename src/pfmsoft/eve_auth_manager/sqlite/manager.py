@@ -82,6 +82,10 @@ class SqliteAuthManager(AuthManagerProtocol):
             The manager does not encrypt the database or change permissions on
             caller-owned directories or existing files. Database backups and
             copies require equivalent protection.
+            Token-refresh locks are process-local. SQLite protects the final
+            persisted update, but multiple processes can still submit the same
+            rotating refresh token concurrently; hosts must serialize such
+            operations externally.
         """
         self._db_path = Path(db_path)
         self._oauth_metadata_timeout = oauth_metadata_timeout

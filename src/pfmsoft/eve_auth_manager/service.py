@@ -92,6 +92,9 @@ class EveAuthManager:
             Eve Auth Manager does not encrypt the database or change permissions
             on caller-owned directories or existing files. This preserves the
             host application's filesystem policy, especially when embedded.
+            Refresh operations are coordinated only within one Python process.
+            A host must externally serialize overlapping refreshes from
+            multiple processes that share this database.
         """
         if host_identity is not None and not host_identity:
             raise ValueError(

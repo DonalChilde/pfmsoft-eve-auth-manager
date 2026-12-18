@@ -131,6 +131,29 @@ history, and command output. Detailed credential and character reports contain
 secrets and should not be redirected to shared or world-readable files. Eve
 Auth Manager does not securely erase deleted database pages or report files.
 
+### Process and concurrency model
+
+Eve Auth Manager currently supports token-refresh coordination within a
+**single Python process**. Overlapping threads in that process share per-
+character locks, so concurrent callers targeting the same database, credential,
+and character do not submit duplicate refresh requests.
+
+Multiple processes must not concurrently refresh the same character's token.
+The SQLite database safely coordinates persisted writes, but its
+compare-and-update protection only runs after an OAuth refresh request reaches
+the provider. It cannot prevent two processes from submitting the same
+rotating refresh token before either process has stored the replacement.
+Depending on provider behavior, this can cause a refresh to fail or leave one
+process observing a token rotated by another process.
+
+This limitation applies to the standalone CLI and to applications embedding
+`EveAuthManager` or `SqliteAuthManager`. Hosts that share one database must
+serialize token-refresh operations externally, including bulk refreshes,
+forced refreshes, authorization payload generation, and any other operation
+that may refresh a token. Different application instances running in the same
+OS process can still share the built-in coordination. Cross-process
+coordination is planned for future multi-process support.
+
 Outbound OAuth, JWKS, and ESI requests always identify Eve Auth Manager. Hosts
 embedding the API can add their own runtime attribution without storing it in
 Eve Auth configuration. The application's `EVE_AUTH_IDENTITY` and default
