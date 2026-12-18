@@ -4,6 +4,7 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
+from httpx2 import Request, Response
 
 from pfmsoft.eve_auth_manager.auth import oauth_tokens
 from pfmsoft.eve_auth_manager.settings import USER_AGENT
@@ -66,7 +67,7 @@ class FakeAsyncResponse:
         if self._error is not None:
             raise self._error
 
-    async def json(self):
+    def json(self):
         """Return the configured response payload."""
         return self._payload
 
@@ -74,14 +75,14 @@ class FakeAsyncResponse:
 class FakeAsyncSession:
     """Asynchronous session double that records post calls."""
 
-    def __init__(self, response: FakeAsyncResponse):
+    def __init__(self, response: FakeAsyncResponse | Response):
         """Initialize the session with a response."""
         self.response = response
         self.calls: list[dict[str, object]] = []
 
     async def post(
         self, url: str, *, headers: dict[str, str], data: dict[str, str]
-    ) -> FakeAsyncResponse:
+    ) -> FakeAsyncResponse | Response:
         """Record and return the configured response."""
         self.calls.append({"url": url, "headers": headers, "data": data})
         return self.response
@@ -369,7 +370,13 @@ def test_async_request_token_posts_expected_payload(
 ) -> None:
     """Async token request should submit the authorization-code payload."""
     monkeypatch.setattr(oauth_tokens, "HTTPError", FakeHTTPError)
-    session = FakeAsyncSession(FakeAsyncResponse({"access_token": "token"}))
+    session = FakeAsyncSession(
+        Response(
+            200,
+            request=Request("POST", "https://issuer.example/token"),
+            json={"access_token": "token"},
+        )
+    )
 
     result = asyncio.run(
         oauth_tokens.async_request_token(
@@ -438,7 +445,13 @@ def test_async_refresh_token_posts_expected_payload(
 ) -> None:
     """Async refresh should submit the refresh-token payload."""
     monkeypatch.setattr(oauth_tokens, "HTTPError", FakeHTTPError)
-    session = FakeAsyncSession(FakeAsyncResponse({"access_token": "token"}))
+    session = FakeAsyncSession(
+        Response(
+            200,
+            request=Request("POST", "https://issuer.example/token"),
+            json={"access_token": "token"},
+        )
+    )
 
     result = asyncio.run(
         oauth_tokens.async_refresh_token(

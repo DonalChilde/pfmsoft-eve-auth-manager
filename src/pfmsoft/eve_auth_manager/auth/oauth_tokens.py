@@ -248,7 +248,7 @@ async def async_request_token(
     try:
         response = await session.post(token_endpoint, headers=headers, data=payload)
         response.raise_for_status()
-        result = await response.json()
+        result = response.json()
     except HTTPError as e:
         logger.error(f"HTTP error during async token request: {e}")
         raise NewTokenRequestError(f"HTTP error during async token request: {e}") from e
@@ -301,7 +301,7 @@ async def async_refresh_token(
     try:
         response = await session.post(token_endpoint, headers=headers, data=payload)
         response.raise_for_status()
-        result = await response.json()
+        result = response.json()
     except HTTPError as e:
         logger.error(f"HTTP error during async token refresh: {e}")
         raise TokenRefreshError(f"HTTP error during async token refresh: {e}") from e
