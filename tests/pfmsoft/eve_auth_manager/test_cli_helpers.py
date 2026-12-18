@@ -6,7 +6,7 @@ from uuid import UUID
 
 import pytest
 import typer
-from pydantic import ValidationError
+from msgspec import ValidationError
 
 import pfmsoft.eve_auth_manager.cli.helpers as cli_helpers
 from pfmsoft.eve_auth_manager.cli.helpers import (
@@ -130,19 +130,9 @@ def test_validate_output_path_handles_stdout_and_existing_files(
 
 def test_format_input_validation_error_omits_untrusted_details() -> None:
     """Unrecognized locations and custom messages cannot leak input values."""
-    error = ValidationError.from_exception_data(
-        "Input",
-        [
-            {
-                "type": "value_error",
-                "loc": ("private-marker",),
-                "input": "private-marker",
-                "ctx": {"error": ValueError("private-marker")},
-            }
-        ],
-    )
+    error = ValidationError("Expected `str`, got `int` - at `$.private-marker`")
     result = cli_helpers.format_input_validation_error(
         error, fields=frozenset({"name"})
     )
-    assert result == "input: Invalid value"
+    assert result == "input: Expected a string"
     assert "private-marker" not in result

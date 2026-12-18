@@ -1,0 +1,5 @@
+# Eve Auth Manager configuration.
+#
+# Minimum root logging level, in uppercase:
+# DEBUG, INFO, WARNING, ERROR, or CRITICAL. Default: INFO.
+log_level = "INFO"

@@ -360,7 +360,7 @@ def test_authorize_cli_uses_json_fields_and_default_lifetime(
             )
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
-    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
     result = CliRunner().invoke(
         main_typer.app,
         ["--application-directory", str(tmp_path), "authorize", "--from", "-"],

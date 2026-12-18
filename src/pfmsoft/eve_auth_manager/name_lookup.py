@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import TypedDict
 
-from pydantic import TypeAdapter
+import msgspec
 
 from pfmsoft.eve_auth_manager.helpers.http_session import client_manager
 from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY
@@ -26,8 +26,6 @@ class NameLookupEntity(TypedDict):
 NameLookupResult = dict[str, list[NameLookupEntity]]
 """Entity records grouped by the category names returned by ESI."""
 
-_result_adapter = TypeAdapter(NameLookupResult)
-
 
 def lookup_names(
     names: list[str],
@@ -49,7 +47,7 @@ def lookup_names(
     Raises:
         ValueError: If no names are supplied.
         httpx2.HTTPError: If the request fails.
-        pydantic.ValidationError: If the response has an invalid shape.
+        msgspec.ValidationError: If the response has an invalid shape.
     """
     if not names:
         raise ValueError("Provide at least one name to look up.")
@@ -59,4 +57,4 @@ def lookup_names(
     with client_manager(user_agent=user_agent) as session:
         response = session.post(url=SEARCH_ENDPOINT, json=names)
         response.raise_for_status()
-        return _result_adapter.validate_python(response.json())
+        return msgspec.convert(response.json(), type=NameLookupResult, strict=True)

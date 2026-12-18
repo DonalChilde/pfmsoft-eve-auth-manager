@@ -82,10 +82,12 @@ uv run eve-auth --application-directory /tmp/eve-auth version
 ```
 
 The option overrides the environment variable, which overrides `.env.dev`,
-`.env`, TOML values, and then the platform default. The project currently has
-no TOML-configurable settings. The config file is
-`<application-directory>/config.toml`; malformed files and unsupported keys are
-reported rather than silently ignored.
+`.env`, and then the platform default. The user config is
+`<application-directory>/config.toml`; it accepts `log_level` with one of
+`DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`. Malformed files and
+unsupported keys are reported rather than silently ignored. The configured
+level is the root logging threshold; individual file and console handlers keep
+their own output thresholds.
 
 Settings resolution with `get_settings()` expands and resolves paths but does
 not create files or directories. Standalone operational commands initialize
@@ -99,7 +101,7 @@ created its parent directory:
 from pfmsoft.eve_auth_manager import get_settings, initialize_app
 
 settings = get_settings()
-initialize_app(settings)
+settings = initialize_app(settings)
 ```
 
 ### Security and token storage
@@ -169,7 +171,7 @@ from pfmsoft.eve_auth_manager import (
 )
 
 settings = get_settings()
-initialize_app(settings)
+settings = initialize_app(settings)
 identities: list[HostIdentity] = [
     {
         "product_name": "MyGameBot",
@@ -246,9 +248,9 @@ tokens remotely; see the reset guidance below before doing so.
 ### 1. Create `credentials.json` from EVE Developers
 
 1. Go to <https://developers.eveonline.com/applications> and sign in.
-2. Create a new ESI application, or open an existing one.
-3. Copy the application JSON payload from the portal.
-4. Save it locally as `credentials.json`.
+1. Create a new ESI application, or open an existing one.
+1. Copy the application JSON payload from the portal.
+1. Save it locally as `credentials.json`.
 
 Expected JSON shape:
 
@@ -588,7 +590,7 @@ def receive_code(url: str, callback_url: str, expected_state: str) -> str:
 
 
 settings = get_settings()
-initialize_app(settings)
+settings = initialize_app(settings)
 with EveAuthManager(settings.authorization_database_path) as manager:
     result = manager.authorize_character(
         credential_name="my-app",
@@ -604,7 +606,7 @@ For an already-authorized character, retrieve an access-token payload directly:
 from pfmsoft.eve_auth_manager import EveAuthManager, get_settings, initialize_app
 
 settings = get_settings()
-initialize_app(settings)
+settings = initialize_app(settings)
 with EveAuthManager(settings.authorization_database_path) as manager:
     payload = manager.get_authorization_payload(
         credential_name="my-app", character_id=123456789, min_seconds=300
@@ -622,7 +624,7 @@ The service also supports credential management:
 from pfmsoft.eve_auth_manager import EveAuthManager, get_settings, initialize_app
 
 settings = get_settings()
-initialize_app(settings)
+settings = initialize_app(settings)
 with EveAuthManager(settings.authorization_database_path) as manager:
     credentials = manager.list_credentials()
     credential = manager.get_credential(credential_name="my-app")
@@ -638,7 +640,7 @@ For character management, resolve a credential and use the service methods:
 
 ```python
 settings = get_settings()
-initialize_app(settings)
+settings = initialize_app(settings)
 with EveAuthManager(settings.authorization_database_path) as manager:
     credential = manager.get_credential(credential_name="my-app")
     identities = manager.list_character_identities(
@@ -670,7 +672,7 @@ from pfmsoft.eve_auth_manager import (
 )
 
 settings = get_settings()
-initialize_app(settings)
+settings = initialize_app(settings)
 db_path = settings.authorization_database_path
 
 with SqliteAuthManager(db_path) as auth_manager:

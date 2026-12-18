@@ -46,8 +46,8 @@ if TYPE_CHECKING:
         EveAuthManager,
     )
     from pfmsoft.eve_auth_manager.settings import (
+        EveAuthManagerEnvironmentSettings,
         EveAuthManagerSettings,
-        EveAuthManagerSettingsPydantic,
         get_settings,
     )
     from pfmsoft.eve_auth_manager.sqlite.maintenance import (
@@ -105,8 +105,8 @@ _EXPORT_MODULES: dict[str, tuple[str, ...]] = {
         "EveAuthManager",
     ),
     "settings": (
+        "EveAuthManagerEnvironmentSettings",
         "EveAuthManagerSettings",
-        "EveAuthManagerSettingsPydantic",
         "get_config_path",
         "get_settings",
         "initialize_app",
@@ -139,8 +139,8 @@ __all__ = [
     "DecodeTokenError",
     "EsiAppCredential",
     "EveAuthManager",
+    "EveAuthManagerEnvironmentSettings",
     "EveAuthManagerSettings",
-    "EveAuthManagerSettingsPydantic",
     "HostIdentity",
     "MinSeconds",
     "NameLookupEntity",

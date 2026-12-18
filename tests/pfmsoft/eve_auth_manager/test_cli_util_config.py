@@ -4,6 +4,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
+import pfmsoft.eve_auth_manager.settings as settings_module
 from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.settings import get_config_path, get_settings
 
@@ -12,7 +13,7 @@ def test_config_reset_can_replace_malformed_toml_without_touching_other_state(
     monkeypatch, tmp_path: Path
 ) -> None:
     """Forced reset backs up malformed TOML without initializing logs or DB."""
-    monkeypatch.setattr(main_typer, "setup_logging", lambda *, log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
     settings = get_settings(tmp_path, load_config=False)
     config_path = get_config_path(settings)
     config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -36,8 +37,9 @@ def test_config_reset_can_replace_malformed_toml_without_touching_other_state(
     backups = list(tmp_path.glob("config.*.toml.bak"))
     assert len(backups) == 1
     assert backups[0].read_text(encoding="utf-8") == "invalid = ["
-    assert config_path.read_text(encoding="utf-8") == (
-        "# Eve Auth Manager configuration.\n"
+    assert (
+        config_path.read_text(encoding="utf-8")
+        == (settings_module._load_default_config()[0])
     )
     assert database_path.read_bytes() == b"database"
     assert not settings.logging_directory.exists()

@@ -1,11 +1,16 @@
 """Configuration models and OAuth-related constants for Eve Auth Manager."""
 
+import os
+import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from importlib.resources import files
 from pathlib import Path
+from typing import Any, Literal
 from uuid import NAMESPACE_DNS, uuid5
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+import msgspec
+from dotenv import dotenv_values
 from typer import get_app_dir
 
 from pfmsoft.eve_auth_manager import __app_name__, __url__, __version__
@@ -20,6 +25,8 @@ APP_DOMAIN = f"{__app_name__}"
 APP_NAMESPACE = uuid5(NAMESPACE_DNS, __app_name__)
 ENV_PREFIX = __app_name__.replace(".", "_").replace("-", "_").upper() + "_"
 SETTINGS_KEY = ENV_PREFIX + "SETTINGS"
+APPLICATION_DIRECTORY_ENV = ENV_PREFIX + "APPLICATION_DIRECTORY"
+DEFAULT_CONFIG_RESOURCE = "default_config.toml"
 
 # OAuth-related constants
 AUDIENCE = "EVE Online"
@@ -36,32 +43,69 @@ EVE_AUTH_IDENTITY: HostIdentity = {
 """Identity used for Eve Auth Manager in outbound User-Agent headers."""
 USER_AGENT = build_user_agent([EVE_AUTH_IDENTITY])
 """Default User-Agent header value for standalone outbound requests."""
-_DEFAULT_CONFIG_CONTENT = "# Eve Auth Manager configuration.\n"
+
+type LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 
-@dataclass(slots=True, kw_only=True)
+class EveAuthManagerConfig(
+    msgspec.Struct,
+    frozen=True,
+    kw_only=True,
+    forbid_unknown_fields=True,
+):
+    """User-editable application configuration loaded from `config.toml`."""
+
+    log_level: LogLevel = "INFO"
+
+
+@dataclass(slots=True, frozen=True, kw_only=True)
 class EveAuthManagerSettings:
     """Normalized runtime settings used by the application."""
 
     application_directory: Path
     authorization_database_path: Path
     logging_directory: Path
+    log_level: LogLevel = "INFO"
 
 
-class EveAuthManagerSettingsPydantic(BaseSettings):
-    """Settings for the application loaded from environment variables and optional `.env` files.
+class EveAuthManagerEnvironmentSettings:
+    """Resolve the application directory from the environment and dotenv files.
 
-    Values are read from environment variables prefixed with the application name,
-    altered to uppercase and with non-alphanumeric characters replaced by underscores.
-    Values are also read from `.env` or `.env.dev` when present.
+    Process environment values take precedence over `.env.dev`, `.env`, and the
+    platform default.
     """
 
-    model_config = SettingsConfigDict(
-        env_prefix=ENV_PREFIX,
-        env_file=(".env", ".env.dev"),
-        env_file_encoding="utf-8",
-    )
-    application_directory: Path = Path(get_app_dir(__app_name__)).resolve()
+    def __init__(
+        self,
+        application_directory: Path | str | None = None,
+        **_: object,
+    ) -> None:
+        """Initialize the compatibility environment settings loader."""
+        selected = (
+            Path(application_directory)
+            if application_directory is not None
+            else _get_application_directory()
+        )
+        self.application_directory = selected
+
+
+def _get_application_directory() -> Path:
+    """Resolve the application directory from the process or dotenv files."""
+    environment_value = os.environ.get(APPLICATION_DIRECTORY_ENV)
+    if environment_value is not None:
+        return Path(environment_value)
+
+    dotenv_configuration: dict[str, str | None] = {}
+    for dotenv_path in (Path(".env"), Path(".env.dev")):
+        if dotenv_path.is_file():
+            dotenv_configuration.update(
+                dotenv_values(dotenv_path=dotenv_path, encoding="utf-8")
+            )
+
+    dotenv_value = dotenv_configuration.get(APPLICATION_DIRECTORY_ENV)
+    if dotenv_value is not None:
+        return Path(dotenv_value)
+    return Path(get_app_dir(__app_name__))
 
 
 def get_settings(
@@ -86,28 +130,34 @@ def get_settings(
         tomllib.TOMLDecodeError: If the TOML file is malformed.
     """
     if application_directory is None:
-        # If the application directory is not provided, use the value from the Pydantic
-        # settings model. This allows for environment variable overrides and .env file loading.
-        application_directory = EveAuthManagerSettingsPydantic().application_directory
+        # This compatibility loader resolves process environment and dotenv files.
+        application_directory = (
+            EveAuthManagerEnvironmentSettings().application_directory
+        )
     application_directory = application_directory.expanduser().resolve()
     if application_directory.exists() and not application_directory.is_dir():
         raise ValueError(
             f"Application directory '{application_directory}' exists but is not a directory."
         )
-    settings = _resolve_settings(application_directory)
     if load_config:
-        settings = merge_config_settings(
-            settings, read_config_file(get_config_path(settings))
-        )
-    return settings
+        config = _load_application_config(application_directory / "config.toml")
+    else:
+        _, config = _load_default_config()
+    return _resolve_settings(application_directory, config=config)
 
 
-def _resolve_settings(application_directory: Path) -> EveAuthManagerSettings:
+def _resolve_settings(
+    application_directory: Path,
+    *,
+    config: EveAuthManagerConfig | None = None,
+) -> EveAuthManagerSettings:
     """Build normalized runtime settings without filesystem side effects."""
+    config = config or EveAuthManagerConfig()
     return EveAuthManagerSettings(
         application_directory=application_directory,
         authorization_database_path=application_directory / "eve_auth_manager.sqlite",
         logging_directory=application_directory / "logs",
+        log_level=config.log_level,
     )
 
 
@@ -131,15 +181,11 @@ def read_config_file(path: Path) -> dict[str, object]:
 def merge_config_settings(
     settings: EveAuthManagerSettings, values: Mapping[str, object]
 ) -> EveAuthManagerSettings:
-    """Return a validated settings copy with declared TOML values merged.
-
-    Eve Auth currently declares no TOML-configurable settings. Unknown keys
-    fail explicitly rather than being silently accepted.
-    """
-    if values:
-        unknown_keys = ", ".join(sorted(values))
-        raise ValueError(f"Unknown TOML configuration key(s): {unknown_keys}.")
-    return replace(settings)
+    """Return a validated settings copy with TOML values merged."""
+    if not values:
+        return replace(settings)
+    config = _validate_config(dict(values))
+    return replace(settings, log_level=config.log_level)
 
 
 def initialize_config(settings: EveAuthManagerSettings) -> None:
@@ -150,18 +196,23 @@ def initialize_config(settings: EveAuthManagerSettings) -> None:
     config file. The application directory must already exist.
     """
     config_path = get_config_path(settings)
-    toml_config.initialize_config(config_path, _DEFAULT_CONFIG_CONTENT)
+    default_content, _ = _load_default_config()
+    toml_config.initialize_config(config_path, default_content)
     toml_config.load_config(
         config_path,
         lambda values: merge_config_settings(settings, values),
     )
 
 
-def initialize_app(settings: EveAuthManagerSettings) -> None:
-    """Create application directories and initialize the default config."""
+def initialize_app(
+    settings: EveAuthManagerSettings,
+) -> EveAuthManagerSettings:
+    """Create application resources and return reloaded runtime settings."""
     settings.application_directory.mkdir(parents=True, exist_ok=True)
-    settings.logging_directory.mkdir(parents=True, exist_ok=True)
     initialize_config(settings)
+    initialized_settings = get_settings(settings.application_directory)
+    initialized_settings.logging_directory.mkdir(parents=True, exist_ok=True)
+    return initialized_settings
 
 
 def reset_config(settings: EveAuthManagerSettings) -> None:
@@ -173,4 +224,28 @@ def reset_config(settings: EveAuthManagerSettings) -> None:
     """
     config_path = get_config_path(settings)
     config_path.parent.mkdir(parents=True, exist_ok=True)
-    toml_config.reset_config(config_path, _DEFAULT_CONFIG_CONTENT)
+    default_content, _ = _load_default_config()
+    toml_config.reset_config(config_path, default_content)
+
+
+def _load_application_config(config_path: Path) -> EveAuthManagerConfig:
+    """Load existing TOML configuration or the packaged default."""
+    if not config_path.exists():
+        _, config = _load_default_config()
+        return config
+    return toml_config.load_config(config_path, _validate_config)
+
+
+def _load_default_config() -> tuple[str, EveAuthManagerConfig]:
+    """Read and validate the packaged default configuration."""
+    content = (
+        files("pfmsoft.eve_auth_manager")
+        .joinpath(DEFAULT_CONFIG_RESOURCE)
+        .read_text(encoding="utf-8")
+    )
+    return content, _validate_config(tomllib.loads(content))
+
+
+def _validate_config(raw_config: Mapping[str, Any]) -> EveAuthManagerConfig:
+    """Validate parsed TOML against the application configuration schema."""
+    return msgspec.convert(raw_config, type=EveAuthManagerConfig, strict=True)

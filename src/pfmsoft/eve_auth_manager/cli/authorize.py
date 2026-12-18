@@ -4,8 +4,8 @@ from pathlib import Path
 from typing import Annotated, NotRequired, TypedDict
 from uuid import UUID
 
+import msgspec
 import typer
-from pydantic import RootModel, ValidationError
 from rich.console import Console
 
 from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
@@ -20,7 +20,7 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     validate_output_path,
 )
 from pfmsoft.eve_auth_manager.min_seconds import MinSeconds
-from pfmsoft.eve_auth_manager.models import AuthorizedDictRoot
+from pfmsoft.eve_auth_manager.models import AuthorizedDict
 from pfmsoft.eve_auth_manager.protocols import (
     CharacterIdentityMismatchError,
     CharacterNotFoundError,
@@ -39,8 +39,6 @@ class _Arguments(TypedDict):
     min_seconds: MinSeconds
 
 
-ArgumentsRoot = RootModel[_Arguments]
-JsonObjectRoot = RootModel[dict[str, object]]
 _ARGUMENT_FIELDS = frozenset(
     {"credential_id", "credential_name", "character_id", "min_seconds"}
 )
@@ -170,8 +168,8 @@ def authorize(
     if json_args is not None:
         json_text = read_input_text(json_args)
         try:
-            json_object = JsonObjectRoot.model_validate_json(json_text).root
-        except ValidationError as exc:
+            json_object = msgspec.json.decode(json_text, type=dict[str, object])
+        except msgspec.DecodeError as exc:
             raise typer.BadParameter(
                 format_input_validation_error(exc, fields=_ARGUMENT_FIELDS),
                 param_hint="--from",
@@ -195,8 +193,8 @@ def authorize(
     if min_seconds is not None:
         combined["min_seconds"] = min_seconds
     try:
-        arguments = ArgumentsRoot.model_validate(combined, extra="ignore").root
-    except ValidationError as exc:
+        arguments = msgspec.convert(combined, type=_Arguments, strict=True)
+    except msgspec.ValidationError as exc:
         raise typer.BadParameter(
             format_input_validation_error(exc, fields=_ARGUMENT_FIELDS)
         ) from exc
@@ -223,12 +221,16 @@ def authorize(
     except (DecodeTokenError, CharacterIdentityMismatchError) as exc:
         typer.echo("Authorization failed: Token validation failed.", err=True)
         raise typer.Exit(1) from exc
-    authorized_root = AuthorizedDictRoot.model_validate(authorized_dict)
+    authorized_root = msgspec.convert(authorized_dict, type=AuthorizedDict, strict=True)
+    output_bytes = msgspec.json.encode(authorized_root)
+    if indent is not None:
+        output_bytes = msgspec.json.format(output_bytes, indent=indent)
+    output_json = output_bytes.decode("utf-8")
     if output_path is None:
-        print(authorized_root.model_dump_json(indent=indent))
+        print(output_json)
     else:
         out_path = save_text_file(
-            text=authorized_root.model_dump_json(indent=indent),
+            text=output_json,
             directory=output_path.parent,
             filename=output_path.name,
             overwrite=overwrite,

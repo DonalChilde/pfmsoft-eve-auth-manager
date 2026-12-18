@@ -4,7 +4,7 @@ from typing import Self
 from unittest.mock import MagicMock
 
 import pytest
-from pydantic import ValidationError
+from msgspec import ValidationError
 
 from pfmsoft.eve_auth_manager import name_lookup
 from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY

@@ -13,6 +13,9 @@ _Overview of the changes_
 ### Changed
 
 - Add `msgspec` as the foundation for validation and serialization migration.
+- Use `msgspec` and `python-dotenv` for configuration, CLI input/output, and
+  API response validation instead of direct Pydantic usage.
+- Add a packaged `default_config.toml` and configurable root `log_level`.
 
 ### Deprecated
 
@@ -20,6 +23,8 @@ _Overview of the changes_
 
 - Remove the `pfmsoft-eve-snippets` dependency in favor of local HTTP,
   SQLite, JSON, file-output, and Markdown helpers.
+- Remove direct dependencies on `pydantic` and `pydantic-settings`.
+- Remove the obsolete `EveAuthManagerSettingsPydantic` compatibility name.
 
 ### Fixed
 

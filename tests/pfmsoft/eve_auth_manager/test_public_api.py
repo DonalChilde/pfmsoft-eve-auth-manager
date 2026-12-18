@@ -15,8 +15,8 @@ import pfmsoft.eve_auth_manager as package
         (
             "settings",
             [
+                "EveAuthManagerEnvironmentSettings",
                 "EveAuthManagerSettings",
-                "EveAuthManagerSettingsPydantic",
                 "get_config_path",
                 "get_settings",
                 "initialize_app",

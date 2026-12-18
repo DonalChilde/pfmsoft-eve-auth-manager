@@ -42,7 +42,7 @@ def test_add_credentials_reports_sqlite_failure(
     error = sqlite3.OperationalError("private-database-marker")
     manager.add_credential.side_effect = error
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: manager)
-    monkeypatch.setattr(main_typer, "setup_logging", lambda log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
     monkeypatch.setattr(
         cli_helpers,
         "get_stdin",
@@ -86,7 +86,7 @@ def test_add_credentials_preserves_unexpected_failures(
     error = RuntimeError("unexpected failure")
     manager.add_credential.side_effect = error
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: manager)
-    monkeypatch.setattr(main_typer, "setup_logging", lambda log_dir: None)
+    monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
     monkeypatch.setattr(
         cli_helpers,
         "get_stdin",

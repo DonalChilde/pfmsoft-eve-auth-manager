@@ -33,6 +33,13 @@ from .version import app as version_app
 logger = logging.getLogger(__name__)
 
 
+def _show_version(value: bool) -> None:
+    """Print the installed version and exit before application initialization."""
+    if value:
+        typer.echo(f"{__app_name__} {__version__}")
+        raise typer.Exit()
+
+
 def default_options(
     ctx: typer.Context,
     application_directory: Annotated[
@@ -42,6 +49,15 @@ def default_options(
             help="Application directory for configuration, database, and logs.",
         ),
     ] = None,
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            callback=_show_version,
+            is_eager=True,
+            help="Show the version and exit.",
+        ),
+    ] = False,
 ) -> None:
     """Initialize settings and logging for standalone CLI execution.
 
@@ -49,6 +65,7 @@ def default_options(
         ctx: Typer command context used to store shared application settings
             for downstream subcommands.
         application_directory: Override the configured application directory.
+        version: Whether to print the installed version and exit.
 
     Notes:
         The resolved EveAuthManagerSettings object is stored in ctx.obj under
@@ -62,8 +79,11 @@ def default_options(
             load_config=not is_utility_group,
         )
         if invoked_subcommand not in (None, "version", "util"):
-            initialize_app(settings)
-            setup_logging(log_dir=settings.logging_directory)
+            settings = initialize_app(settings)
+            setup_logging(
+                log_dir=settings.logging_directory,
+                log_level=settings.log_level,
+            )
             logger.info(
                 f"Starting {__app_name__} v{__version__} with settings: "
                 f"{asdict(settings)!r}"

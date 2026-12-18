@@ -5,7 +5,6 @@ from typing import Annotated, Any, TypedDict, cast
 from uuid import UUID
 
 import msgspec
-from pydantic import RootModel
 from whenever import Instant
 
 
@@ -257,7 +256,3 @@ class AuthorizedDict(TypedDict):
     character_name: str
     expires_at: int
     access_token: str
-
-
-EsiAppCredentialRoot = RootModel[EsiAppCredential]
-AuthorizedDictRoot = RootModel[AuthorizedDict]

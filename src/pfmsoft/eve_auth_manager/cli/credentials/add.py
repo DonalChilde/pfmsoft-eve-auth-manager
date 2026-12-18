@@ -4,8 +4,8 @@ import sqlite3
 from pathlib import Path
 from typing import Annotated
 
+import msgspec
 import typer
-from pydantic import ValidationError
 from rich.console import Console
 
 from pfmsoft.eve_auth_manager.cli.helpers import (
@@ -13,7 +13,7 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
     read_input_text,
 )
-from pfmsoft.eve_auth_manager.models import EsiAppCredentialRoot
+from pfmsoft.eve_auth_manager.models import EsiAppCredential
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 
 app = typer.Typer(no_args_is_help=True)
@@ -78,8 +78,8 @@ def add_credentials(
         messenger.print(f"Loading credentials from {credentials_file}...")
     creds_text = read_input_text(credentials_file)
     try:
-        credentials = EsiAppCredentialRoot.model_validate_json(creds_text).root
-    except ValidationError as exc:
+        credentials = msgspec.json.decode(creds_text, type=EsiAppCredential)
+    except msgspec.DecodeError as exc:
         raise typer.BadParameter(
             format_input_validation_error(
                 exc,
