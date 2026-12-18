@@ -27,6 +27,7 @@ from pfmsoft.eve_auth_manager.models import (
 )
 from pfmsoft.eve_auth_manager.protocols import (
     AuthManagerProtocol,
+    CharacterIdentityMismatchError,
     CharacterNotFoundError,
     CharactersNotFoundError,
     CredentialNotFoundError,
@@ -551,6 +552,8 @@ class SqliteAuthManager(AuthManagerProtocol):
         Raises:
             CredentialNotFoundError: If the credential with the given ID is not found.
             CharacterNotFoundError: If the character with the given ID is not found.
+            CharacterIdentityMismatchError: If the refreshed token identifies a
+                different character.
         """
         validate_min_seconds(min_seconds)
         with self._connection_check() as conn:
@@ -623,6 +626,11 @@ class SqliteAuthManager(AuthManagerProtocol):
             jwks_client=self._jwks_client_check(),
             oauth_metadata=oauth_metadata,
         )
+        if validated_token.character_id != character.character_id:
+            raise CharacterIdentityMismatchError(
+                f"Received token for character ID {validated_token.character_id}, "
+                f"but expected {character.character_id}."
+            )
         updated_character = token_tools.create_character_token(
             credential_id=credential_id,
             oauth_token=refreshed_token,
@@ -664,6 +672,8 @@ class SqliteAuthManager(AuthManagerProtocol):
             CredentialNotFoundError: If the credential with the given ID is not found.
             CharactersNotFoundError: If any requested character IDs are not
                 found.
+            CharacterIdentityMismatchError: If a refreshed token identifies a
+                different character.
         """
         validate_min_seconds(min_seconds)
         with self._connection_check() as conn:

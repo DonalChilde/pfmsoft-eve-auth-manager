@@ -23,6 +23,7 @@ from pfmsoft.eve_auth_manager.models import (
     OauthToken,
 )
 from pfmsoft.eve_auth_manager.protocols import (
+    CharacterIdentityMismatchError,
     CharacterNotFoundError,
     CharactersNotFoundError,
     CredentialNotFoundError,
@@ -879,6 +880,73 @@ def test_manager_refresh_operations_update_only_needed_characters(
 
         with pytest.raises(CharactersNotFoundError):
             manager.refresh_characters(credential_id, {999}, min_seconds=300)
+    finally:
+        manager.__exit__(None, None, None)
+
+
+def test_manager_refresh_rejects_token_for_different_character(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A refreshed token must belong to the stored character."""
+    credential_id = UUID("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
+    manager, _events = _enter_manager(tmp_path, monkeypatch)
+    try:
+        app_credential = _make_app_credential("identity-app")
+        credential = AuthCredential(
+            credential_id=credential_id,
+            name=app_credential.name,
+            description=app_credential.description,
+            clientId=app_credential.clientId,
+            clientSecret=app_credential.clientSecret,
+            callbackUrl=app_credential.callbackUrl,
+            scopes=app_credential.scopes,
+            created_at=1_234,
+        )
+        stored = AuthorizedCharacter(
+            character_id=7,
+            credential_id=credential_id,
+            character_name="Stored Character",
+            expires_at=Instant.now().timestamp() - 1,
+            oauth_token=OauthToken(
+                token_data={
+                    "access_token": "old-access-token",
+                    "refresh_token": "old-refresh-token",
+                    "expires_in": 3_600,
+                    "token_type": "Bearer",
+                }
+            ),
+        )
+        refreshed_token = OauthToken(
+            token_data={
+                "access_token": "new-access-token",
+                "refresh_token": "new-refresh-token",
+                "expires_in": 3_600,
+                "token_type": "Bearer",
+            }
+        )
+        manager_module.query.write_credentials(
+            manager._connection_check(), credentials=credential
+        )
+        manager_module.query.write_authorized_character(
+            manager._connection_check(), character=stored
+        )
+        monkeypatch.setattr(
+            manager_module.token_tools,
+            "refresh_existing_token",
+            lambda **kwargs: refreshed_token,
+        )
+        monkeypatch.setattr(
+            manager_module.token_tools,
+            "validate_token",
+            lambda **kwargs: SimpleNamespace(
+                character_id=99, character_name="Other Character"
+            ),
+        )
+
+        with pytest.raises(CharacterIdentityMismatchError, match="99.*7"):
+            manager.refresh_character(credential_id, 7, min_seconds=300)
+
+        assert manager.get_character(credential_id, 7) == stored
     finally:
         manager.__exit__(None, None, None)
 

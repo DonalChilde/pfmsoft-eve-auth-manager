@@ -21,7 +21,10 @@ from pfmsoft.eve_auth_manager.models import (
     AuthorizedDict,
     EsiAppCredential,
 )
-from pfmsoft.eve_auth_manager.protocols import AuthManagerError
+from pfmsoft.eve_auth_manager.protocols import (
+    AuthManagerError,
+    CharacterIdentityMismatchError,
+)
 from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY
 from pfmsoft.eve_auth_manager.snippets.user_agent import (
     HostIdentity,
@@ -32,10 +35,6 @@ from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
 
 class AuthorizationCodeNotReceivedError(AuthManagerError):
     """Raised when an authorization callback returns no code."""
-
-
-class CharacterIdentityMismatchError(AuthManagerError):
-    """Raised when the validated token belongs to a different character."""
 
 
 class AuthorizationCallbackError(AuthManagerError):
@@ -319,6 +318,8 @@ class EveAuthManager:
 
         Raises:
             ValueError: If no credential selector is provided.
+            CharacterIdentityMismatchError: If the refreshed token identifies a
+                different character.
         """
         validate_min_seconds(min_seconds)
         credential = self.get_credential(
@@ -361,6 +362,8 @@ class EveAuthManager:
             CharacterAttributesRequestError: If ESI rejects or returns invalid data.
             TokenRefreshError: If the access token cannot be refreshed.
             DecodeTokenError: If the refreshed token cannot be validated.
+            CharacterIdentityMismatchError: If the refreshed token identifies a
+                different character.
         """
         validate_min_seconds(min_seconds)
         credential = self.get_credential(

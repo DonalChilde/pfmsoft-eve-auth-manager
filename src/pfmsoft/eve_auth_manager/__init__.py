@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from pfmsoft.eve_auth_manager.protocols import (
         AuthManagerError,
         AuthManagerProtocol,
+        CharacterIdentityMismatchError,
         CharacterNotFoundError,
         CharactersNotFoundError,
         CredentialNotFoundError,
@@ -41,7 +42,6 @@ if TYPE_CHECKING:
         CharacterAttributesRequestError,
         CharacterAuthorizationResult,
         CharacterIdentity,
-        CharacterIdentityMismatchError,
         CredentialIdentity,
         EveAuthManager,
     )

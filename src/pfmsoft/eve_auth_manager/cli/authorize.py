@@ -23,6 +23,7 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
 from pfmsoft.eve_auth_manager.min_seconds import MinSeconds
 from pfmsoft.eve_auth_manager.models import AuthorizedDictRoot
 from pfmsoft.eve_auth_manager.protocols import (
+    CharacterIdentityMismatchError,
     CharacterNotFoundError,
     CredentialNotFoundError,
 )
@@ -219,7 +220,7 @@ def authorize(
     except TokenRefreshError as exc:
         typer.echo("Authorization failed: Token refresh failed.", err=True)
         raise typer.Exit(1) from exc
-    except DecodeTokenError as exc:
+    except (DecodeTokenError, CharacterIdentityMismatchError) as exc:
         typer.echo("Authorization failed: Token validation failed.", err=True)
         raise typer.Exit(1) from exc
     authorized_root = AuthorizedDictRoot.model_validate(authorized_dict)
