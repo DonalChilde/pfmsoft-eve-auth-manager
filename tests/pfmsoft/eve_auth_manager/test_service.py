@@ -105,6 +105,7 @@ def authorization_setup(
             token_data={
                 "sub": "CHARACTER:EVE:42",
                 "name": "Jane Capsuleer",
+                "iat": 900,
                 "exp": 1000,
             }
         )
@@ -181,7 +182,12 @@ def test_authorize_character_rejects_wrong_character(
     """A token for a different character must never be stored."""
     manager, _, validate = authorization_setup
     validate.return_value = ValidatedToken(
-        token_data={"sub": "CHARACTER:EVE:99", "name": "Other", "exp": 1000}
+        token_data={
+            "sub": "CHARACTER:EVE:99",
+            "name": "Other",
+            "iat": 900,
+            "exp": 1000,
+        }
     )
 
     with (

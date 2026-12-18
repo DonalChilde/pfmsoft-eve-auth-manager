@@ -73,6 +73,8 @@ https://github.com/DonalChilde/pfmsoft-eve-auth-manager
 - Python 3.15 or newer.
 - Typer and Rich for the CLI.
 - Pydantic and pydantic-settings for input models and configuration.
+- `msgspec` for strict OAuth token response and JWT claim validation during the
+  migration away from assertion-based token shape checks.
 - `httpx2` for OAuth and ESI HTTP requests.
 - The User-Agent builder formats Eve Auth's identity and an optional runtime
   chain of `HostIdentity` dictionaries for host/dependency attribution.
