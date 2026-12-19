@@ -10,9 +10,27 @@
 
 <!-- changelog-begin -->
 
-## [Unreleased](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/compare/0.0.0...dev) _RELEASE_DATE_ISO_
+## [Unreleased](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/compare/v0.5.0...dev) _RELEASE_DATE_ISO_
 
 ### Whats Changed in UNRELEASED
+
+_Overview of the changes_
+
+### Added
+
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [v0.5.0](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/compare/v0.4.6...v0.5.0) 2026-12-19
+
+### Whats Changed in v0.5.0
 
 Modernizes the public Python and CLI APIs, standardizes credential and character
 selectors and command names, adds explicit SQLite maintenance and configuration
@@ -54,6 +72,10 @@ and supports coordinated forced token refreshes.
 
 ### Changed
 
+- Add `msgspec` as the foundation for validation and serialization migration.
+- Use `msgspec` and `python-dotenv` for configuration, CLI input/output, and
+  API response validation instead of direct Pydantic usage.
+- Add a packaged `default_config.toml` and configurable root `log_level`.
 - Move the application-specific `EVE_AUTH_IDENTITY` and `USER_AGENT` constants
   to `pfmsoft.eve_auth_manager.settings`.
 - Use the reusable User-Agent snippet for formatting and validation, including
@@ -84,12 +106,20 @@ and supports coordinated forced token refreshes.
 
 ### Removed
 
+- Remove the `pfmsoft-eve-snippets` dependency in favor of local HTTP,
+  SQLite, JSON, file-output, and Markdown helpers.
+- Remove direct dependencies on `pydantic` and `pydantic-settings`.
+- Remove the obsolete environment settings wrapper and unused `pyyaml`
+  dependency.
+- Remove the obsolete `EveAuthManagerSettingsPydantic` compatibility name.
 - Remove the `pfmsoft.eve_auth_manager.user_agent` module. Import
   `HostIdentity` and `build_user_agent` from the package or reusable snippet,
   and `EVE_AUTH_IDENTITY` and `USER_AGENT` from settings.
 
 ### Fixed
 
+- Validate OAuth token responses and decoded JWT claims with `msgspec`, mapping
+  malformed successful responses to the existing domain exceptions.
 - Preserve `authorize` JSON values when corresponding CLI options are omitted,
   and apply explicit CLI overrides before validating their JSON fields.
 - Keep authorization URLs and timeout errors visible when `characters add` uses
