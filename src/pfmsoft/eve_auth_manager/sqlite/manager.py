@@ -1,21 +1,24 @@
 """SQLite-backed auth manager for credentials, characters, and OAuth metadata."""
 
 import sqlite3
+from collections.abc import Sequence
+from contextlib import ExitStack
 from pathlib import Path
+from threading import Lock
 from types import TracebackType
-from typing import Annotated
+from typing import Self
 from uuid import UUID, uuid5
 
-from annotated_types import Ge, Le
 from httpx2 import Client
 from jwt.jwks_client import PyJWKClient
-from pfmsoft.eve_snippets.httpx2.http_session_factory import config_http_client
-from pfmsoft.eve_snippets.sqlite3.connection_helpers import (
-    create_read_write_connection,
-)
 from whenever import Instant
 
 from pfmsoft.eve_auth_manager.auth import token_tools
+from pfmsoft.eve_auth_manager.helpers.http_session import config_http_client
+from pfmsoft.eve_auth_manager.helpers.sqlite_connection import (
+    create_read_write_connection,
+)
+from pfmsoft.eve_auth_manager.min_seconds import MinSeconds, validate_min_seconds
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
     AuthorizedCharacter,
@@ -24,6 +27,7 @@ from pfmsoft.eve_auth_manager.models import (
 )
 from pfmsoft.eve_auth_manager.protocols import (
     AuthManagerProtocol,
+    CharacterIdentityMismatchError,
     CharacterNotFoundError,
     CharactersNotFoundError,
     CredentialNotFoundError,
@@ -31,33 +35,71 @@ from pfmsoft.eve_auth_manager.protocols import (
 from pfmsoft.eve_auth_manager.settings import (
     APP_NAMESPACE,
     AUDIENCE,
+    EVE_AUTH_IDENTITY,
     OAUTH_METADATA_URL,
-    USER_AGENT,
+)
+from pfmsoft.eve_auth_manager.snippets.user_agent import (
+    HostIdentity,
+    build_user_agent,
 )
 from pfmsoft.eve_auth_manager.sqlite import query_helpers as query
+
+_refresh_locks_guard = Lock()
+_refresh_locks: dict[tuple[Path, UUID, int], Lock] = {}
+
+
+def _get_refresh_lock(db_path: Path, credential_id: UUID, character_id: int) -> Lock:
+    """Return the shared in-process lock for one stored character."""
+    key = (db_path.resolve(), credential_id, character_id)
+    with _refresh_locks_guard:
+        if key not in _refresh_locks:
+            _refresh_locks[key] = Lock()
+        return _refresh_locks[key]
 
 
 class SqliteAuthManager(AuthManagerProtocol):
     """SQLite-backed implementation of the auth manager protocol."""
 
     def __init__(
-        self, db_path: str | Path, oauth_metadata_timeout: int = 604_800
+        self,
+        db_path: str | Path,
+        oauth_metadata_timeout: int = 604_800,
+        *,
+        host_identity: Sequence[HostIdentity] | None = None,
     ) -> None:
         """Initialize the auth manager with the SQLite database path.
 
         Args:
-            db_path: Path to the SQLite database file.
+            db_path: Path to the SQLite database file. The database stores
+                credentials and OAuth tokens as plaintext; the caller is
+                responsible for securing its parent directory and file
+                permissions.
             oauth_metadata_timeout: Timeout for OAuth metadata in seconds. default is
                 604,800 seconds (7 days).
+            host_identity: Optional narrow-to-broad host identity chain.
+
+        Notes:
+            The manager does not encrypt the database or change permissions on
+            caller-owned directories or existing files. Database backups and
+            copies require equivalent protection.
+            Token-refresh locks are process-local. SQLite protects the final
+            persisted update, but multiple processes can still submit the same
+            rotating refresh token concurrently; hosts must serialize such
+            operations externally.
         """
         self._db_path = Path(db_path)
         self._oauth_metadata_timeout = oauth_metadata_timeout
+        if host_identity is not None and not host_identity:
+            raise ValueError(
+                "The host identity chain must include a primary application."
+            )
+        self._user_agent = build_user_agent([*(host_identity or ()), EVE_AUTH_IDENTITY])
         self._sqlite_connection: sqlite3.Connection | None = None
         self._session: Client | None = None
         self._oauth_metadata: OAuthMetadataTimestamped | None = None
         self._jwks_client: PyJWKClient | None = None
 
-    def __enter__(self) -> SqliteAuthManager:
+    def __enter__(self) -> Self:
         """Enter the context manager.
 
         Opens a read/write SQLite connection, configures the HTTP client used
@@ -67,11 +109,15 @@ class SqliteAuthManager(AuthManagerProtocol):
         Returns:
             The initialized manager instance.
         """
-        self._sqlite_connection = create_read_write_connection(
-            self._db_path, init_sql=query.load_table_definitions()
-        )
-        self._session = config_http_client()
-        self._ensure_oauth_metadata()
+        with ExitStack() as stack:
+            self._sqlite_connection = create_read_write_connection(
+                self._db_path, init_sql=query.load_table_definitions()
+            )
+            stack.callback(self._sqlite_connection.close)
+            self._session = config_http_client(user_agent=self._user_agent)
+            stack.callback(self._session.close)
+            self._ensure_oauth_metadata()
+            stack.pop_all()
         return self
 
     def __exit__(
@@ -110,7 +156,9 @@ class SqliteAuthManager(AuthManagerProtocol):
                 "HTTP client session is not initialized. Use the context manager."
             )
         session = self._session_check()
-        response = session.get(OAUTH_METADATA_URL, headers={"User-Agent": USER_AGENT})
+        response = session.get(
+            OAUTH_METADATA_URL, headers={"User-Agent": self._user_agent}
+        )
         response.raise_for_status()
         metadata = response.json()
         return OAuthMetadataTimestamped(
@@ -138,7 +186,7 @@ class SqliteAuthManager(AuthManagerProtocol):
         if self._oauth_metadata is None:
             raise RuntimeError("Failed to load OAuth metadata.")
         self._jwks_client = PyJWKClient(
-            self._oauth_metadata.jwks_uri, headers={"User-Agent": USER_AGENT}
+            self._oauth_metadata.jwks_uri, headers={"User-Agent": self._user_agent}
         )
 
     def _connection_check(self) -> sqlite3.Connection:
@@ -182,16 +230,16 @@ class SqliteAuthManager(AuthManagerProtocol):
         return self._jwks_client
 
     def get_credential(
-        self, *, cred_id: UUID | None = None, cred_name: str | None = None
+        self, *, credential_id: UUID | None = None, credential_name: str | None = None
     ) -> AuthCredential:
         """Get the credential for the given ID or name.
 
-        Either `cred_id` or `cred_name` must be provided, but not both. If both are
-        provided, `cred_id` takes precedence.
+        Either `credential_id` or `credential_name` must be provided. If both are
+        provided, `credential_id` takes precedence.
 
         Args:
-            cred_id: The ID of the credential to retrieve.
-            cred_name: The name of the credential to retrieve.
+            credential_id: The ID of the credential to retrieve.
+            credential_name: The name of the credential to retrieve.
 
         Returns:
             The AuthCredential object if found.
@@ -201,18 +249,22 @@ class SqliteAuthManager(AuthManagerProtocol):
                 not found.
         """
         with self._connection_check() as conn:
-            if cred_id is not None:
-                credential = query.query_credential(conn, cred_id=cred_id)
+            if credential_id is not None:
+                credential = query.query_credential(conn, credential_id=credential_id)
                 if credential is None:
-                    raise CredentialNotFoundError(cred_id=cred_id)
+                    raise CredentialNotFoundError(credential_id=credential_id)
                 return credential
-            elif cred_name is not None:
-                credential = query.query_credential_by_name(conn, cred_name=cred_name)
+            elif credential_name is not None:
+                credential = query.query_credential_by_name(
+                    conn, credential_name=credential_name
+                )
                 if credential is None:
-                    raise CredentialNotFoundError(cred_name=cred_name)
+                    raise CredentialNotFoundError(credential_name=credential_name)
                 return credential
             else:
-                raise ValueError("Either cred_id or cred_name must be provided.")
+                raise ValueError(
+                    "Either credential_id or credential_name must be provided."
+                )
 
     def get_all_credentials(self) -> list[AuthCredential]:
         """Get all stored credentials.
@@ -232,10 +284,10 @@ class SqliteAuthManager(AuthManagerProtocol):
         Returns:
             A dictionary mapping the UUID to the name of the saved credential.
         """
-        cred_id = uuid5(namespace=APP_NAMESPACE, name=str(credential.clientId))
+        credential_id = uuid5(namespace=APP_NAMESPACE, name=str(credential.clientId))
         with self._connection_check() as conn:
             auth_credential = AuthCredential(
-                cred_id=cred_id,
+                credential_id=credential_id,
                 name=credential.name,
                 description=credential.description,
                 clientId=credential.clientId,
@@ -245,18 +297,18 @@ class SqliteAuthManager(AuthManagerProtocol):
                 created_at=Instant.now().timestamp(),
             )
             query.write_credentials(conn, credentials=auth_credential)
-            return {auth_credential.cred_id: auth_credential.name}
+            return {auth_credential.credential_id: auth_credential.name}
 
     def remove_credential(
         self,
-        cred_id: UUID,
+        credential_id: UUID,
     ) -> dict[UUID, str]:
         """Remove the credential for the given ID.
 
         Also revokes all associated character tokens.
 
         Args:
-            cred_id: The ID of the credential to remove.
+            credential_id: The ID of the credential to remove.
 
         Returns:
             A dictionary mapping the removed credential ID to its name.
@@ -266,23 +318,27 @@ class SqliteAuthManager(AuthManagerProtocol):
                 not found.
         """
         with self._connection_check() as conn:
-            credential = query.query_credential(conn, cred_id=cred_id)
+            credential = query.query_credential(conn, credential_id=credential_id)
             if credential is None:
-                raise CredentialNotFoundError(cred_id=cred_id)
-            characters = query.query_authorized_characters(conn, cred_id=cred_id)
+                raise CredentialNotFoundError(credential_id=credential_id)
+            characters = query.query_authorized_characters(
+                conn, credential_id=credential_id
+            )
             character_ids = [char.character_id for char in characters]
             if character_ids:
                 self.revoke_characters(
-                    cred_id=cred_id, character_ids=set(character_ids)
+                    credential_id=credential_id, character_ids=set(character_ids)
                 )
-            query.delete_credentials(conn, cred_id=cred_id)
-            return {credential.cred_id: credential.name}
+            query.delete_credentials(conn, credential_id=credential_id)
+            return {credential.credential_id: credential.name}
 
-    def get_character(self, cred_id: UUID, character_id: int) -> AuthorizedCharacter:
+    def get_character(
+        self, credential_id: UUID, character_id: int
+    ) -> AuthorizedCharacter:
         """Get the authorized character for the given character ID.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
             character_id: The ID of the character to retrieve.
 
         Returns:
@@ -295,23 +351,25 @@ class SqliteAuthManager(AuthManagerProtocol):
                 not found.
         """
         with self._connection_check() as conn:
-            credential = query.query_credential(conn, cred_id=cred_id)
+            credential = query.query_credential(conn, credential_id=credential_id)
             if credential is None:
-                raise CredentialNotFoundError(cred_id=cred_id)
+                raise CredentialNotFoundError(credential_id=credential_id)
             character = query.query_authorized_character(
-                conn, cred_id=cred_id, character_id=character_id
+                conn, credential_id=credential_id, character_id=character_id
             )
             if character is None:
-                raise CharacterNotFoundError(cred_id=cred_id, character_id=character_id)
+                raise CharacterNotFoundError(
+                    credential_id=credential_id, character_id=character_id
+                )
             return character
 
     def add_character(
-        self, cred_id: UUID, character: AuthorizedCharacter
+        self, credential_id: UUID, character: AuthorizedCharacter
     ) -> dict[int, str]:
         """Add an authorized character.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
             character: The AuthorizedCharacter object to add.
 
         Returns:
@@ -322,19 +380,21 @@ class SqliteAuthManager(AuthManagerProtocol):
                 not found.
         """
         with self._connection_check() as conn:
-            credential = query.query_credential(conn, cred_id=cred_id)
+            credential = query.query_credential(conn, credential_id=credential_id)
             if credential is None:
-                raise CredentialNotFoundError(cred_id=cred_id)
+                raise CredentialNotFoundError(credential_id=credential_id)
             query.write_authorized_character(conn, character=character)
             return {character.character_id: character.character_name}
 
-    def revoke_character(self, cred_id: UUID, character_id: int) -> dict[int, str]:
+    def revoke_character(
+        self, credential_id: UUID, character_id: int
+    ) -> dict[int, str]:
         """Revoke the authorized character for the given character ID.
 
         Also removes the character from the database.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
             character_id: The ID of the character to revoke.
 
         Returns:
@@ -347,14 +407,16 @@ class SqliteAuthManager(AuthManagerProtocol):
                 found.
         """
         with self._connection_check() as conn:
-            credential = query.query_credential(conn, cred_id=cred_id)
+            credential = query.query_credential(conn, credential_id=credential_id)
             if credential is None:
-                raise CredentialNotFoundError(cred_id=cred_id)
+                raise CredentialNotFoundError(credential_id=credential_id)
             character = query.query_authorized_character(
-                conn, cred_id=cred_id, character_id=character_id
+                conn, credential_id=credential_id, character_id=character_id
             )
             if character is None:
-                raise CharacterNotFoundError(cred_id=cred_id, character_id=character_id)
+                raise CharacterNotFoundError(
+                    credential_id=credential_id, character_id=character_id
+                )
             session = self._session_check()
             oauth_metadata = self._oauth_metadata_check()
             token_tools.revoke_refresh_token(
@@ -362,14 +424,15 @@ class SqliteAuthManager(AuthManagerProtocol):
                 refresh_token=character.oauth_token.refresh_token,
                 client_id=credential.clientId,
                 oauth_metadata=oauth_metadata,
+                user_agent=self._user_agent,
             )
             query.delete_authorized_character(
-                conn, cred_id=cred_id, character_id=character_id
+                conn, credential_id=credential_id, character_id=character_id
             )
             return {character.character_id: character.character_name}
 
     def revoke_characters(
-        self, cred_id: UUID, character_ids: set[int] | None = None
+        self, credential_id: UUID, character_ids: set[int] | None = None
     ) -> dict[int, str]:
         """Revoke authorized characters for the given credential.
 
@@ -378,7 +441,7 @@ class SqliteAuthManager(AuthManagerProtocol):
         credential.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
             character_ids: The IDs of the characters to revoke. If None,
                 revoke all characters for the credential.
 
@@ -391,10 +454,12 @@ class SqliteAuthManager(AuthManagerProtocol):
                 found.
         """
         with self._connection_check() as conn:
-            credential = query.query_credential(conn, cred_id=cred_id)
+            credential = query.query_credential(conn, credential_id=credential_id)
             if credential is None:
-                raise CredentialNotFoundError(cred_id=cred_id)
-            characters = query.query_authorized_characters(conn, cred_id=cred_id)
+                raise CredentialNotFoundError(credential_id=credential_id)
+            characters = query.query_authorized_characters(
+                conn, credential_id=credential_id
+            )
             # If character_ids is provided, filter the characters to only those specified.
             if character_ids is not None:
                 available_character_ids = {char.character_id for char in characters}
@@ -402,7 +467,7 @@ class SqliteAuthManager(AuthManagerProtocol):
                 # If any of the specified character IDs are not found, raise an error.
                 if missing_character_ids:
                     raise CharactersNotFoundError(
-                        cred_id=cred_id, character_ids=missing_character_ids
+                        credential_id=credential_id, character_ids=missing_character_ids
                     )
                 characters = [
                     char for char in characters if char.character_id in character_ids
@@ -416,18 +481,21 @@ class SqliteAuthManager(AuthManagerProtocol):
                     refresh_token=character.oauth_token.refresh_token,
                     client_id=credential.clientId,
                     oauth_metadata=oauth_metadata,
+                    user_agent=self._user_agent,
                 )
                 query.delete_authorized_character(
-                    conn, cred_id=cred_id, character_id=character.character_id
+                    conn,
+                    credential_id=credential_id,
+                    character_id=character.character_id,
                 )
                 revoked_characters[character.character_id] = character.character_name
             return revoked_characters
 
-    def get_all_characters(self, cred_id: UUID) -> list[AuthorizedCharacter]:
+    def get_all_characters(self, credential_id: UUID) -> list[AuthorizedCharacter]:
         """Get all authorized characters for the given credential ID.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
 
         Returns:
             A list of all AuthorizedCharacter objects.
@@ -437,16 +505,16 @@ class SqliteAuthManager(AuthManagerProtocol):
                 not found.
         """
         with self._connection_check() as conn:
-            credential = query.query_credential(conn, cred_id=cred_id)
+            credential = query.query_credential(conn, credential_id=credential_id)
             if credential is None:
-                raise CredentialNotFoundError(cred_id=cred_id)
-            return query.query_authorized_characters(conn, cred_id=cred_id)
+                raise CredentialNotFoundError(credential_id=credential_id)
+            return query.query_authorized_characters(conn, credential_id=credential_id)
 
-    def get_all_character_ids(self, cred_id: UUID) -> dict[int, str]:
+    def get_all_character_ids(self, credential_id: UUID) -> dict[int, str]:
         """Get all authorized character IDs for the given credential ID.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
 
         Returns:
             A dictionary mapping the character_id to the name of all characters.
@@ -456,18 +524,20 @@ class SqliteAuthManager(AuthManagerProtocol):
                 not found.
         """
         with self._connection_check() as conn:
-            credential = query.query_credential(conn, cred_id=cred_id)
+            credential = query.query_credential(conn, credential_id=credential_id)
             if credential is None:
-                raise CredentialNotFoundError(cred_id=cred_id)
-            characters = query.query_authorized_characters(conn, cred_id=cred_id)
+                raise CredentialNotFoundError(credential_id=credential_id)
+            characters = query.query_authorized_characters(
+                conn, credential_id=credential_id
+            )
             return {char.character_id: char.character_name for char in characters}
 
     def refresh_character(
         self,
-        cred_id: UUID,
+        credential_id: UUID,
         character_id: int,
         *,
-        min_seconds: Annotated[int, Ge(0), Le(1200)] = 300,
+        min_seconds: MinSeconds = 300,
     ) -> AuthorizedCharacter:
         """Refresh the authorized character for the given character ID.
 
@@ -475,10 +545,10 @@ class SqliteAuthManager(AuthManagerProtocol):
         AuthorizedCharacter is returned unchanged.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
             character_id: The ID of the character to refresh.
             min_seconds: The minimum number of seconds until expiration before
-                refreshing.
+                refreshing. Use -1 to force a refresh.
 
         Returns:
             The refreshed AuthorizedCharacter object.
@@ -486,48 +556,104 @@ class SqliteAuthManager(AuthManagerProtocol):
         Raises:
             CredentialNotFoundError: If the credential with the given ID is not found.
             CharacterNotFoundError: If the character with the given ID is not found.
+            CharacterIdentityMismatchError: If the refreshed token identifies a
+                different character.
         """
+        validate_min_seconds(min_seconds)
         with self._connection_check() as conn:
-            credential = query.query_credential(conn, cred_id=cred_id)
-            if credential is None:
-                raise CredentialNotFoundError(cred_id=cred_id)
-            character = query.query_authorized_character(
-                conn, cred_id=cred_id, character_id=character_id
+            if query.query_credential(conn, credential_id=credential_id) is None:
+                raise CredentialNotFoundError(credential_id=credential_id)
+            observed_character = self._get_refresh_character(
+                conn, credential_id=credential_id, character_id=character_id
             )
-            if character is None:
-                raise CharacterNotFoundError(cred_id=cred_id, character_id=character_id)
-            # Check if the token needs to be refreshed based on min_seconds.
-            if character.expires_in < min_seconds:
-                session = self._session_check()
-                oauth_metadata = self._oauth_metadata_check()
-                refreshed_token = token_tools.refresh_existing_token(
-                    session=session,
-                    refresh_token=character.oauth_token.refresh_token,
-                    client_id=credential.clientId,
-                    oauth_metadata=oauth_metadata,
-                )
-                validated_token = token_tools.validate_token(
-                    access_token=refreshed_token.access_token,
-                    audience=AUDIENCE,
-                    jwks_client=self._jwks_client_check(),
-                    oauth_metadata=oauth_metadata,
-                )
-                updated_character = token_tools.create_character_token(
-                    cred_id=cred_id,
-                    oauth_token=refreshed_token,
-                    validated_token=validated_token,
-                )
-                query.write_authorized_character(conn, character=updated_character)
-                return updated_character
-            else:
-                return character
+        with (
+            _get_refresh_lock(self._db_path, credential_id, character_id),
+            self._connection_check() as conn,
+        ):
+            credential = query.query_credential(conn, credential_id=credential_id)
+            if credential is None:
+                raise CredentialNotFoundError(credential_id=credential_id)
+            return self._refresh_character_locked(
+                conn,
+                credential=credential,
+                credential_id=credential_id,
+                character_id=character_id,
+                min_seconds=min_seconds,
+                observed_character=observed_character,
+            )
+
+    @staticmethod
+    def _get_refresh_character(
+        conn: sqlite3.Connection, *, credential_id: UUID, character_id: int
+    ) -> AuthorizedCharacter:
+        """Return a stored character or raise its domain-specific not-found error."""
+        character = query.query_authorized_character(
+            conn, credential_id=credential_id, character_id=character_id
+        )
+        if character is None:
+            raise CharacterNotFoundError(
+                credential_id=credential_id, character_id=character_id
+            )
+        return character
+
+    def _refresh_character_locked(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        credential: AuthCredential,
+        credential_id: UUID,
+        character_id: int,
+        min_seconds: MinSeconds,
+        observed_character: AuthorizedCharacter,
+    ) -> AuthorizedCharacter:
+        """Refresh from the latest stored state while holding its refresh lock."""
+        character = self._get_refresh_character(
+            conn, credential_id=credential_id, character_id=character_id
+        )
+        if character.oauth_token != observed_character.oauth_token:
+            return character
+        if min_seconds != -1 and character.expires_in >= min_seconds:
+            return character
+
+        session = self._session_check()
+        oauth_metadata = self._oauth_metadata_check()
+        refreshed_token = token_tools.refresh_existing_token(
+            session=session,
+            refresh_token=character.oauth_token.refresh_token,
+            client_id=credential.clientId,
+            oauth_metadata=oauth_metadata,
+            user_agent=self._user_agent,
+        )
+        validated_token = token_tools.validate_token(
+            access_token=refreshed_token.access_token,
+            audience=AUDIENCE,
+            jwks_client=self._jwks_client_check(),
+            oauth_metadata=oauth_metadata,
+        )
+        if validated_token.character_id != character.character_id:
+            raise CharacterIdentityMismatchError(
+                f"Received token for character ID {validated_token.character_id}, "
+                f"but expected {character.character_id}."
+            )
+        updated_character = token_tools.create_character_token(
+            credential_id=credential_id,
+            oauth_token=refreshed_token,
+            validated_token=validated_token,
+        )
+        if query.write_authorized_character_if_token_matches(
+            conn, character=updated_character, expected_character=character
+        ):
+            return updated_character
+        return self._get_refresh_character(
+            conn, credential_id=credential_id, character_id=character_id
+        )
 
     def refresh_characters(
         self,
-        cred_id: UUID,
+        credential_id: UUID,
         character_ids: set[int] | None = None,
         *,
-        min_seconds: Annotated[int, Ge(0), Le(1200)] = 300,
+        min_seconds: MinSeconds = 300,
     ) -> list[AuthorizedCharacter]:
         """Refresh authorized characters for the given credential ID.
 
@@ -536,11 +662,11 @@ class SqliteAuthManager(AuthManagerProtocol):
         to expiration are returned unchanged.
 
         Args:
-            cred_id: The ID of the credential.
+            credential_id: The ID of the credential.
             character_ids: The IDs of the characters to refresh. If None,
                 refresh all characters.
             min_seconds: The minimum number of seconds until expiration before
-                refreshing.
+                refreshing. Use -1 to force a refresh.
 
         Returns:
             A list of AuthorizedCharacter objects reflecting refreshed or
@@ -550,12 +676,16 @@ class SqliteAuthManager(AuthManagerProtocol):
             CredentialNotFoundError: If the credential with the given ID is not found.
             CharactersNotFoundError: If any requested character IDs are not
                 found.
+            CharacterIdentityMismatchError: If a refreshed token identifies a
+                different character.
         """
+        validate_min_seconds(min_seconds)
         with self._connection_check() as conn:
-            credential = query.query_credential(conn, cred_id=cred_id)
-            if credential is None:
-                raise CredentialNotFoundError(cred_id=cred_id)
-            characters = query.query_authorized_characters(conn, cred_id=cred_id)
+            if query.query_credential(conn, credential_id=credential_id) is None:
+                raise CredentialNotFoundError(credential_id=credential_id)
+            characters = query.query_authorized_characters(
+                conn, credential_id=credential_id
+            )
             # If character_ids is provided, filter the characters to only those specified.
             if character_ids is not None:
                 available_character_ids = {char.character_id for char in characters}
@@ -563,38 +693,34 @@ class SqliteAuthManager(AuthManagerProtocol):
                 # If any of the specified character IDs are not found, raise an error.
                 if missing_character_ids:
                     raise CharactersNotFoundError(
-                        cred_id=cred_id, character_ids=missing_character_ids
+                        credential_id=credential_id, character_ids=missing_character_ids
                     )
                 characters = [
                     char for char in characters if char.character_id in character_ids
                 ]
-            session = self._session_check()
-            oauth_metadata = self._oauth_metadata_check()
             refreshed_characters: list[AuthorizedCharacter] = []
-            for character in characters:
-                if character.expires_in < min_seconds:
-                    refreshed_token = token_tools.refresh_existing_token(
-                        session=session,
-                        refresh_token=character.oauth_token.refresh_token,
-                        client_id=credential.clientId,
-                        oauth_metadata=oauth_metadata,
+            observed_characters = {char.character_id: char for char in characters}
+        for observed_character in observed_characters.values():
+            with (
+                _get_refresh_lock(
+                    self._db_path, credential_id, observed_character.character_id
+                ),
+                self._connection_check() as conn,
+            ):
+                credential = query.query_credential(conn, credential_id=credential_id)
+                if credential is None:
+                    raise CredentialNotFoundError(credential_id=credential_id)
+                refreshed_characters.append(
+                    self._refresh_character_locked(
+                        conn,
+                        credential=credential,
+                        credential_id=credential_id,
+                        character_id=observed_character.character_id,
+                        min_seconds=min_seconds,
+                        observed_character=observed_character,
                     )
-                    validated_token = token_tools.validate_token(
-                        access_token=refreshed_token.access_token,
-                        audience=AUDIENCE,
-                        jwks_client=self._jwks_client_check(),
-                        oauth_metadata=oauth_metadata,
-                    )
-                    updated_character = token_tools.create_character_token(
-                        cred_id=cred_id,
-                        oauth_token=refreshed_token,
-                        validated_token=validated_token,
-                    )
-                    query.write_authorized_character(conn, character=updated_character)
-                    refreshed_characters.append(updated_character)
-                else:
-                    refreshed_characters.append(character)
-            return refreshed_characters
+                )
+        return refreshed_characters
 
     @property
     def session(self) -> Client:

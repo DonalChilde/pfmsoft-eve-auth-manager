@@ -5,7 +5,12 @@ from uuid import UUID
 
 import pytest
 
-import pfmsoft.eve_auth_manager.auth.token_tools as token_tools
+from pfmsoft.eve_auth_manager.auth import token_tools
+from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
+    DecodeTokenError,
+    NewTokenRequestError,
+    TokenRefreshError,
+)
 from pfmsoft.eve_auth_manager.models import (
     OAuthMetadataTimestamped,
     OauthToken,
@@ -96,18 +101,21 @@ def test_token_tool_request_refresh_revoke_validate_and_create_wrappers(
         authorization_code="auth-code",
         code_verifier="verifier",
         oauth_metadata=metadata,
+        user_agent="host-agent",
     )
     refreshed = token_tools.refresh_existing_token(
         session,
         refresh_token="refresh-me",
         client_id="client-id",
         oauth_metadata=metadata,
+        user_agent="host-agent",
     )
     revoked = token_tools.revoke_refresh_token(
         session,
         refresh_token="refresh-me",
         client_id="client-id",
         oauth_metadata=metadata,
+        user_agent="host-agent",
     )
     validated = token_tools.validate_token(
         "jwt-token",
@@ -135,18 +143,21 @@ def test_token_tool_request_refresh_revoke_validate_and_create_wrappers(
         "code_verifier": "verifier",
         "token_endpoint": metadata.token_endpoint,
         "session": session,
+        "user_agent": "host-agent",
     }
     assert events["refresh"] == {
         "refresh_token": "refresh-me",
         "client_id": "client-id",
         "token_endpoint": metadata.token_endpoint,
         "session": session,
+        "user_agent": "host-agent",
     }
     assert events["revoke"] == {
         "refresh_token": "refresh-me",
         "revocation_endpoint": metadata.revocation_endpoint,
         "client_id": "client-id",
         "session": session,
+        "user_agent": "host-agent",
     }
     assert events["validate"] == {
         "access_token": "jwt-token",
@@ -196,6 +207,7 @@ def test_async_token_tool_wrappers_delegate_to_async_oauth_helpers(
             authorization_code="auth-code",
             code_verifier="verifier",
             oauth_metadata=metadata,
+            user_agent="async-host-agent",
         )
     )
     refreshed = asyncio.run(
@@ -204,6 +216,7 @@ def test_async_token_tool_wrappers_delegate_to_async_oauth_helpers(
             refresh_token="refresh-me",
             client_id="client-id",
             oauth_metadata=metadata,
+            user_agent="async-host-agent",
         )
     )
 
@@ -211,3 +224,118 @@ def test_async_token_tool_wrappers_delegate_to_async_oauth_helpers(
     assert refreshed.refresh_token == "fresh-refresh"
     assert events["request"]["token_endpoint"] == metadata.token_endpoint
     assert events["refresh"]["token_endpoint"] == metadata.token_endpoint
+    assert events["request"]["user_agent"] == "async-host-agent"
+    assert events["refresh"]["user_agent"] == "async-host-agent"
+
+
+@pytest.mark.parametrize(
+    ("operation", "error_type"),
+    [
+        ("request", NewTokenRequestError),
+        ("refresh", TokenRefreshError),
+    ],
+)
+def test_sync_token_wrappers_reject_invalid_provider_responses(
+    monkeypatch: pytest.MonkeyPatch,
+    operation: str,
+    error_type: type[Exception],
+) -> None:
+    """Malformed successful provider responses should become domain errors."""
+    metadata = _oauth_metadata()
+    invalid_response = {"access_token": "access"}
+    monkeypatch.setattr(
+        token_tools.oauth_helpers,
+        "request_token",
+        lambda **kwargs: invalid_response,
+    )
+    monkeypatch.setattr(
+        token_tools.oauth_helpers,
+        "refresh_token",
+        lambda **kwargs: invalid_response,
+    )
+
+    with pytest.raises(error_type, match="invalid token response"):
+        if operation == "request":
+            token_tools.request_new_token(
+                object(),  # type: ignore[arg-type]
+                client_id="client-id",
+                authorization_code="auth-code",
+                code_verifier="verifier",
+                oauth_metadata=metadata,
+            )
+        else:
+            token_tools.refresh_existing_token(
+                object(),  # type: ignore[arg-type]
+                refresh_token="refresh",
+                client_id="client-id",
+                oauth_metadata=metadata,
+            )
+
+
+@pytest.mark.parametrize(
+    ("operation", "error_type"),
+    [
+        ("request", NewTokenRequestError),
+        ("refresh", TokenRefreshError),
+    ],
+)
+def test_async_token_wrappers_reject_invalid_provider_responses(
+    monkeypatch: pytest.MonkeyPatch,
+    operation: str,
+    error_type: type[Exception],
+) -> None:
+    """Malformed successful async provider responses should become domain errors."""
+    metadata = _oauth_metadata()
+
+    async def invalid_response(**kwargs: object) -> dict[str, str]:
+        return {"access_token": "access"}
+
+    monkeypatch.setattr(
+        token_tools.oauth_helpers,
+        "async_request_token",
+        invalid_response,
+    )
+    monkeypatch.setattr(
+        token_tools.oauth_helpers,
+        "async_refresh_token",
+        invalid_response,
+    )
+
+    with pytest.raises(error_type, match="invalid token response"):
+        if operation == "request":
+            asyncio.run(
+                token_tools.async_request_new_token(
+                    object(),  # type: ignore[arg-type]
+                    client_id="client-id",
+                    authorization_code="auth-code",
+                    code_verifier="verifier",
+                    oauth_metadata=metadata,
+                )
+            )
+        else:
+            asyncio.run(
+                token_tools.async_refresh_existing_token(
+                    object(),  # type: ignore[arg-type]
+                    refresh_token="refresh",
+                    client_id="client-id",
+                    oauth_metadata=metadata,
+                )
+            )
+
+
+def test_validate_token_rejects_invalid_decoded_claims(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Malformed decoded JWT claims should become a token decode error."""
+    monkeypatch.setattr(
+        token_tools.oauth_helpers,
+        "validate_jwt_token",
+        lambda **kwargs: {"sub": "not-an-eve-character", "name": "Pilot"},
+    )
+
+    with pytest.raises(DecodeTokenError, match="invalid token claims"):
+        token_tools.validate_token(
+            "access-token",
+            jwks_client=object(),  # type: ignore[arg-type]
+            oauth_metadata=_oauth_metadata(),
+        )

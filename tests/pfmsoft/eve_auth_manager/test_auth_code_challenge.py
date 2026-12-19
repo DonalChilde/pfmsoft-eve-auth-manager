@@ -27,8 +27,7 @@ def test_generate_code_challenge_and_verifier_returns_valid_pkce_pair(
     result = generate_code_challenge_and_verifier()
 
     expected_challenge = (
-        base64
-        .urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest())
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest())
         .decode("ascii")
         .rstrip("=")
     )

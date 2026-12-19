@@ -8,8 +8,10 @@ from rich.console import Console
 
 from pfmsoft.eve_auth_manager.cli.helpers import (
     get_auth_manager_settings_from_context,
+    report_missing_entities,
+    report_revocation_errors,
 )
-from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager.service import EveAuthManager
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -17,7 +19,7 @@ app = typer.Typer(no_args_is_help=True)
 @app.command(name="remove")
 def remove_credential(
     ctx: typer.Context,
-    cred_id: Annotated[UUID, typer.Argument(help="Credential ID to remove.")],
+    credential_id: Annotated[UUID, typer.Argument(help="Credential ID to remove.")],
     quiet: Annotated[
         bool,
         typer.Option(
@@ -28,22 +30,26 @@ def remove_credential(
 ) -> None:
     """Remove one stored credential by ID.
 
-    Deletes the credential identified by cred_id from the auth database and
+    Deletes the credential identified by credential_id from the auth database and
     prints a confirmation message unless quiet mode is enabled.
 
     Notes:
         1. The command expects a valid credential UUID.
-        2. If the credential does not exist, the underlying manager raises an
-           error.
+        2. Missing credentials or characters are reported on stderr with a
+           nonzero exit.
     """
     if quiet:
         messenger = Console(stderr=True, quiet=True)
     else:
         messenger = Console(stderr=True)
     settings = get_auth_manager_settings_from_context(ctx)
-    with SqliteAuthManager(settings.authorization_database_path) as auth_manager:
-        removed = auth_manager.remove_credential(cred_id)
-        removed_cred_id = next(iter(removed))
+    with (
+        report_revocation_errors(multiple=True, removing_credential=True),
+        report_missing_entities(),
+        EveAuthManager(settings.authorization_database_path) as auth_manager,
+    ):
+        removed = auth_manager.remove_credential(credential_id=credential_id)
     messenger.print(
-        f"Credential with ID {removed_cred_id} - {removed[removed_cred_id]} has been removed."
+        f"Credential with ID {removed.credential_id} - "
+        f"{removed.credential_name} has been removed."
     )

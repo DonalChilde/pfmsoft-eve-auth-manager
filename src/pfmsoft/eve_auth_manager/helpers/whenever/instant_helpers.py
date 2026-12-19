@@ -10,7 +10,7 @@ def timestamp() -> int:
 
 def timestamp_nanos() -> int:
     """Return the current Unix timestamp in nanoseconds."""
-    return Instant.now().timestamp_nanos()
+    return Instant.now().timestamp(unit="nanosecond")
 
 
 def from_now(timestamp: int) -> int:
@@ -37,5 +37,5 @@ def from_now_nanos(timestamp_nanos: int) -> int:
         Signed number of nanoseconds between now and the target timestamp.
         Negative values indicate the target time is already in the past.
     """
-    now_nanos = Instant.now().timestamp_nanos()
+    now_nanos = Instant.now().timestamp(unit="nanosecond")
     return timestamp_nanos - now_nanos

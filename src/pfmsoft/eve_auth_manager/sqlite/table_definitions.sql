@@ -6,7 +6,7 @@
 -- Stores EVE SSO client credentials managed by the application.
 CREATE TABLE IF NOT EXISTS credentials (
     row_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    cred_id TEXT NOT NULL UNIQUE, -- Application credential identifier.
+    credential_id TEXT NOT NULL UNIQUE, -- Application credential identifier.
     name TEXT NOT NULL UNIQUE, -- Human-readable name associated with the credential.
     description TEXT, -- Brief description of the credential.
     client_id TEXT NOT NULL, -- EVE Online SSO client ID.
@@ -19,14 +19,14 @@ CREATE TABLE IF NOT EXISTS credentials (
 -- Stores per-character authorization state linked to a credential.
 CREATE TABLE IF NOT EXISTS authorized_characters (
     row_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    cred_id TEXT NOT NULL, -- Application credential identifier.
+    credential_id TEXT NOT NULL, -- Application credential identifier.
     character_id INTEGER NOT NULL, -- EVE character identifier.
     character_name TEXT NOT NULL, -- EVE character name.
     expires_at INTEGER NOT NULL, -- Authorization expiration as a Unix epoch timestamp.
     oauth_token TEXT NOT NULL, -- OAuth token payload serialized as a JSON string.
-    FOREIGN KEY (cred_id) REFERENCES credentials (cred_id) ON DELETE CASCADE,
+    FOREIGN KEY (credential_id) REFERENCES credentials (credential_id) ON DELETE CASCADE,
     -- Enforce at most one row per credential/character pair.
-    UNIQUE (cred_id, character_id)
+    UNIQUE (credential_id, character_id)
 );
 
 -- Stores a singleton cache of OAuth metadata fetched from the provider.

@@ -6,37 +6,54 @@ from typing import Any
 
 from httpx2 import AsyncClient, Client, HTTPError
 from jwt import ExpiredSignatureError, PyJWKClient, decode, get_unverified_header
+from msgspec import ValidationError
+
+from pfmsoft.eve_auth_manager.models import (
+    validate_oauth_token_data,
+    validate_validated_token_data,
+)
+from pfmsoft.eve_auth_manager.settings import USER_AGENT
 
 logger = logging.getLogger(__name__)
 
 
 class TokenValidationError(Exception):
+    """Raised when token validation cannot be completed."""
+
     def __init__(self, *args: object) -> None:
-        """Raised when token validation cannot be completed successfully."""
+        """Initialize a token validation error."""
         super().__init__(*args)
 
 
 class NewTokenRequestError(Exception):
+    """Raised when an authorization-code token request fails."""
+
     def __init__(self, *args: object) -> None:
-        """Raised when exchanging an authorization code for token data fails."""
+        """Initialize a token request error."""
         super().__init__(*args)
 
 
 class TokenRefreshError(Exception):
+    """Raised when refreshing an OAuth token fails."""
+
     def __init__(self, *args: object) -> None:
-        """Raised when refreshing an OAuth token fails."""
+        """Initialize a token refresh error."""
         super().__init__(*args)
 
 
 class TokenRevocationError(Exception):
+    """Raised when token revocation fails."""
+
     def __init__(self, *args: object) -> None:
-        """Raised when submitting a token revocation request fails."""
+        """Initialize a token revocation error."""
         super().__init__(*args)
 
 
 class DecodeTokenError(Exception):
+    """Raised when a JWT cannot be decoded and validated."""
+
     def __init__(self, *args: object) -> None:
-        """Raised when a JWT cannot be decoded and validated."""
+        """Initialize a token decode error."""
         super().__init__(*args)
 
 
@@ -46,6 +63,8 @@ def request_token(
     code_verifier: str,
     token_endpoint: str,
     session: Client,
+    *,
+    user_agent: str = USER_AGENT,
 ) -> dict[str, Any]:
     """Exchange an authorization code and PKCE verifier for OAuth token data.
 
@@ -56,6 +75,7 @@ def request_token(
             request.
         token_endpoint: Token endpoint URI used for code exchange.
         session: Configured HTTP client used to perform the request.
+        user_agent: User-Agent header value for this request.
 
     Returns:
         Parsed token response from the SSO, including access token metadata and
@@ -67,6 +87,7 @@ def request_token(
     """
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": user_agent,
     }
     payload: dict[str, str] = {
         "grant_type": "authorization_code",
@@ -78,6 +99,12 @@ def request_token(
         response = session.post(token_endpoint, headers=headers, data=payload)
         response.raise_for_status()
         result = response.json()
+        result = validate_oauth_token_data(result)
+    except ValidationError:
+        logger.error("Token endpoint returned an invalid token response")
+        raise NewTokenRequestError(
+            "Token endpoint returned an invalid token response."
+        ) from None
     except HTTPError as e:
         logger.error(f"HTTP error during token request: {e}")
         raise NewTokenRequestError(f"HTTP error during token request: {e}") from e
@@ -93,6 +120,8 @@ def refresh_token(
     client_id: str,
     token_endpoint: str,
     session: Client,
+    *,
+    user_agent: str = USER_AGENT,
 ) -> dict[str, Any]:
     """Exchange a refresh token for a new OAuth token response.
 
@@ -101,6 +130,7 @@ def refresh_token(
         client_id: OAuth client identifier for the EVE application.
         token_endpoint: Token endpoint URI used for token refresh.
         session: Configured HTTP client used to perform the request.
+        user_agent: User-Agent header value for this request.
 
     Returns:
         Parsed token response from the SSO, including a replacement access
@@ -112,6 +142,7 @@ def refresh_token(
     """
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": user_agent,
     }
     payload: dict[str, str] = {
         "client_id": client_id,
@@ -122,12 +153,18 @@ def refresh_token(
         response = session.post(token_endpoint, headers=headers, data=payload)
         response.raise_for_status()
         result = response.json()
-    except HTTPError as e:
-        logger.error(f"HTTP error during token refresh: {e}")
-        raise TokenRefreshError(f"HTTP error during token refresh: {e}") from e
-    except Exception as e:
-        logger.error(f"Unexpected error during token refresh: {e}")
-        raise TokenRefreshError(f"Unexpected error during token refresh: {e}") from e
+        result = validate_oauth_token_data(result)
+    except ValidationError:
+        logger.error("Token endpoint returned an invalid token response")
+        raise TokenRefreshError(
+            "Token endpoint returned an invalid token response."
+        ) from None
+    except HTTPError:
+        logger.error("HTTP error during token refresh")
+        raise TokenRefreshError("HTTP error during token refresh.") from None
+    except Exception:  # noqa: BLE001
+        logger.error("Unexpected error during token refresh")
+        raise TokenRefreshError("Unexpected error during token refresh.") from None
     return result
 
 
@@ -136,6 +173,8 @@ def revoke_refresh_token(
     revocation_endpoint: str,
     client_id: str,
     session: Client,
+    *,
+    user_agent: str = USER_AGENT,
 ) -> Any:
     """Request revocation of a refresh token.
 
@@ -150,6 +189,7 @@ def revoke_refresh_token(
         revocation_endpoint: Revocation endpoint URI.
         client_id: OAuth client identifier for the EVE application.
         session: Configured HTTP client used to perform the request.
+        user_agent: User-Agent header value for this request.
 
     Returns:
         Parsed response body returned by the revocation endpoint.
@@ -160,6 +200,7 @@ def revoke_refresh_token(
     """
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": user_agent,
     }
     payload: dict[str, str] = {
         "token": refresh_token,
@@ -186,6 +227,8 @@ async def async_request_token(
     code_verifier: str,
     token_endpoint: str,
     session: AsyncClient,
+    *,
+    user_agent: str = USER_AGENT,
 ) -> dict[str, Any]:
     """Exchange an authorization code and PKCE verifier for OAuth token data.
 
@@ -196,6 +239,7 @@ async def async_request_token(
             request.
         token_endpoint: Token endpoint URI used for code exchange.
         session: Configured async HTTP client used to perform the request.
+        user_agent: User-Agent header value for this request.
 
     Returns:
         Parsed token response from the SSO, including access token metadata and
@@ -210,6 +254,7 @@ async def async_request_token(
         raise ValueError("session must be initialized to request token.")
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": user_agent,
     }
     payload: dict[str, str] = {
         "grant_type": "authorization_code",
@@ -220,7 +265,13 @@ async def async_request_token(
     try:
         response = await session.post(token_endpoint, headers=headers, data=payload)
         response.raise_for_status()
-        result = await response.json()
+        result = response.json()
+        result = validate_oauth_token_data(result)
+    except ValidationError:
+        logger.error("Token endpoint returned an invalid token response")
+        raise NewTokenRequestError(
+            "Token endpoint returned an invalid token response."
+        ) from None
     except HTTPError as e:
         logger.error(f"HTTP error during async token request: {e}")
         raise NewTokenRequestError(f"HTTP error during async token request: {e}") from e
@@ -238,6 +289,8 @@ async def async_refresh_token(
     client_id: str,
     token_endpoint: str,
     session: AsyncClient,
+    *,
+    user_agent: str = USER_AGENT,
 ) -> dict[str, Any]:
     """Exchange a refresh token for a new OAuth token response.
 
@@ -246,6 +299,7 @@ async def async_refresh_token(
         client_id: OAuth client identifier for the EVE application.
         token_endpoint: Token endpoint URI used for token refresh.
         session: Configured async HTTP client used to perform the request.
+        user_agent: User-Agent header value for this request.
 
     Returns:
         Parsed token response from the SSO, including a replacement access
@@ -260,6 +314,7 @@ async def async_refresh_token(
         raise ValueError("session must be initialized to refresh token.")
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": user_agent,
     }
     payload: dict[str, str] = {
         "client_id": client_id,
@@ -269,7 +324,13 @@ async def async_refresh_token(
     try:
         response = await session.post(token_endpoint, headers=headers, data=payload)
         response.raise_for_status()
-        result = await response.json()
+        result = response.json()
+        result = validate_oauth_token_data(result)
+    except ValidationError:
+        logger.error("Token endpoint returned an invalid token response")
+        raise TokenRefreshError(
+            "Token endpoint returned an invalid token response."
+        ) from None
     except HTTPError as e:
         logger.error(f"HTTP error during async token refresh: {e}")
         raise TokenRefreshError(f"HTTP error during async token refresh: {e}") from e
@@ -286,6 +347,8 @@ async def async_revoke_refresh_token(
     revocation_endpoint: str,
     client_id: str,
     session: AsyncClient,
+    *,
+    user_agent: str = USER_AGENT,
 ) -> Any:
     """Request revocation of a refresh token.
 
@@ -300,6 +363,7 @@ async def async_revoke_refresh_token(
         revocation_endpoint: Revocation endpoint URI.
         client_id: OAuth client identifier for the EVE application.
         session: Configured async HTTP client used to perform the request.
+        user_agent: User-Agent header value for this request.
 
     Returns:
         None. Success is indicated by the request completing without raising.
@@ -310,6 +374,7 @@ async def async_revoke_refresh_token(
     """
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": user_agent,
     }
     payload: dict[str, str] = {
         "token": refresh_token,
@@ -377,11 +442,12 @@ def validate_jwt_token(
                 "recommended to provide a User-Agent string when fetching JWKS keys."
             )
         jwks_client = PyJWKClient(jwks_uri, headers=headers)
-    unverified_header = get_unverified_header(access_token)
-    kid = unverified_header["kid"]
-    alg = unverified_header["alg"]
-    signing_key = jwks_client.get_signing_key(kid).key
     try:
+        unverified_header = get_unverified_header(access_token)
+        kid = unverified_header["kid"]
+        alg = unverified_header["alg"]
+        signing_key = jwks_client.get_signing_key(kid).key
+
         # Decode and validate the token
         valid_decoded_token = decode(
             jwt=access_token,
@@ -392,7 +458,10 @@ def validate_jwt_token(
             options={"verify_aud": True, "verify_iss": True},
         )
 
-        return valid_decoded_token
+        return validate_validated_token_data(valid_decoded_token)
+    except ValidationError:
+        logger.error("Validated token contains invalid claims")
+        raise DecodeTokenError("Validated token contains invalid claims.") from None
     except ExpiredSignatureError as e:
         logger.error("Token has expired")
         raise DecodeTokenError(f"Token has expired. {e}") from e

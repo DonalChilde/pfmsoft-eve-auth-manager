@@ -1,13 +1,20 @@
 """CLI command for revoking one or more authorized characters."""
 
+import sys
+from contextlib import redirect_stdout
 from typing import Annotated
 from uuid import UUID
 
 import typer
 from rich.console import Console
 
-from pfmsoft.eve_auth_manager.cli.helpers import get_auth_manager_settings_from_context
-from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
+from pfmsoft.eve_auth_manager.cli.helpers import (
+    get_auth_manager_settings_from_context,
+    report_missing_entities,
+    report_revocation_errors,
+    require_credential_selector,
+)
+from pfmsoft.eve_auth_manager.service import EveAuthManager
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -15,19 +22,19 @@ app = typer.Typer(no_args_is_help=True)
 @app.command(name="revoke")
 def revoke(
     ctx: typer.Context,
-    cred_id: Annotated[
+    credential_id: Annotated[
         UUID | None,
         typer.Option(
-            "--cred-id",
-            help="Credential ID to use. One of --cred-id or --cred-name is required."
-            " Takes precedence over --cred-name.",
+            "--credential-id",
+            help="Credential ID to use. One of --credential-id or --credential-name is required."
+            " Takes precedence over --credential-name.",
         ),
     ] = None,
-    cred_name: Annotated[
+    credential_name: Annotated[
         str | None,
         typer.Option(
-            "--cred-name",
-            help="Credential name to use when --cred-id is not provided.",
+            "--credential-name",
+            help="Credential name to use when --credential-id is not provided.",
         ),
     ] = None,
     character_id: Annotated[
@@ -39,7 +46,10 @@ def revoke(
         ),
     ] = None,
     quiet: Annotated[
-        bool, typer.Option("--quiet", help="Suppress output messages.")
+        bool,
+        typer.Option(
+            "--quiet", help="Suppress informational messages, not results or errors."
+        ),
     ] = False,
     force: Annotated[
         bool,
@@ -52,8 +62,8 @@ def revoke(
     """Revoke one or more authorized characters for a credential.
 
     Notes:
-        1. One of --cred-id or --cred-name must be provided.
-        2. If both --cred-id and --cred-name are provided, --cred-id takes
+        1. One of --credential-id or --credential-name must be provided.
+        2. If both --credential-id and --credential-name are provided, --credential-id takes
            precedence.
         3. If --character-id is omitted, all authorized characters for the
            selected credential are targeted.
@@ -61,62 +71,72 @@ def revoke(
            revocation.
 
     Outcome:
-        Prints the list of revoked character IDs and names. If nothing is
-        revoked, the command exits successfully with a warning message.
+        Prints the list of revoked character IDs and names to stdout. If nothing
+        is revoked, the command exits successfully with an informational message
+        on stderr.
     """
     if quiet:
         messenger = Console(stderr=True, quiet=True)
     else:
         messenger = Console(stderr=True)
+    require_credential_selector(
+        credential_id=credential_id, credential_name=credential_name
+    )
     settings = get_auth_manager_settings_from_context(ctx)
-    with SqliteAuthManager(settings.authorization_database_path) as auth_manager:
-        # if both cred_id and cred_name are provided, cred_id takes precedence
-        if cred_id is not None:
-            credentials = auth_manager.get_credential(cred_id=cred_id)
-        elif cred_name is not None:
-            credentials = auth_manager.get_credential(cred_name=cred_name)
-        else:
-            messenger.print(
-                "[red]Either --cred-id or --cred-name must be provided.[/red]"
-            )
-            raise typer.Exit(1)
-        ids_with_names = auth_manager.get_all_character_ids(credentials.cred_id)
-    revocation_set: set[int] | None = None
-    if character_id is not None:
-        revocation_set = set(character_id)
-    for char_id in revocation_set or []:
-        if char_id not in ids_with_names:
-            messenger.print(
-                f"[red]Character ID {char_id} is not authorized with credentials ID "
-                f"{credentials.cred_id}.[/red]"
-            )
-            raise typer.Exit(1)
-    if not force:
-        prompts: list[str] = []
-        if revocation_set is None:
-            prompts.append(
-                "Are you sure you want to revoke all characters? This action cannot be "
-                "undone."
-            )
-            for char_id, char_name in ids_with_names.items():
-                prompts.append(f"- {char_id} - {char_name}")
-        else:
-            prompts.append(
-                "Are you sure you want to revoke the following characters? This action "
-                "cannot be undone."
-            )
-            for char_id in revocation_set:
-                char_name = ids_with_names[char_id]
-                prompts.append(f"- {char_id} - {char_name}")
-        if not typer.confirm("\n".join(prompts), abort=True):
-            messenger.print("[yellow]Revocation cancelled.[/yellow]")
-            raise typer.Exit(0)
-    revoked = auth_manager.revoke_characters(credentials.cred_id, revocation_set)
+    with (
+        report_revocation_errors(
+            multiple=character_id is None or len(set(character_id)) > 1
+        ),
+        report_missing_entities(),
+        EveAuthManager(settings.authorization_database_path) as auth_manager,
+    ):
+        credentials = auth_manager.get_credential(
+            credential_id=credential_id, credential_name=credential_name
+        )
+        identities = auth_manager.list_character_identities(
+            credential_id=credentials.credential_id
+        )
+        ids_with_names = {item.character_id: item.character_name for item in identities}
+        revocation_set = set(character_id) if character_id is not None else None
+        for char_id in revocation_set or []:
+            if char_id not in ids_with_names:
+                typer.echo(
+                    f"Character ID {char_id} is not authorized with credentials ID "
+                    f"{credentials.credential_id}.",
+                    err=True,
+                )
+                raise typer.Exit(1)
+        if not force:
+            prompts: list[str] = []
+            if revocation_set is None:
+                prompts.append(
+                    "Are you sure you want to revoke all characters? This action cannot be "
+                    "undone."
+                )
+                for char_id, char_name in ids_with_names.items():
+                    prompts.append(f"- {char_id} - {char_name}")
+            else:
+                prompts.append(
+                    "Are you sure you want to revoke the following characters? This action "
+                    "cannot be undone."
+                )
+                for char_id in revocation_set:
+                    char_name = ids_with_names[char_id]
+                    prompts.append(f"- {char_id} - {char_name}")
+            # Typer's input prompt writes its final character to stdout.
+            with redirect_stdout(sys.stderr):
+                confirmed = typer.confirm("\n".join(prompts), abort=True, err=True)
+            if not confirmed:
+                messenger.print("[yellow]Revocation cancelled.[/yellow]")
+                raise typer.Exit(0)
+        revoked = auth_manager.revoke_characters(
+            credential_id=credentials.credential_id, character_ids=revocation_set
+        )
     if not revoked:
         messenger.print(
             "[yellow]No characters were revoked. They may have already been revoked.[/yellow]"
         )
         raise typer.Exit(0)
-    messenger.print("# Revoked characters:\n")
-    for revoked_id, revoked_name in revoked.items():
-        messenger.print(f"- {revoked_id} - {revoked_name}")
+    typer.echo("# Revoked characters:\n")
+    for character in revoked:
+        typer.echo(f"- {character.character_id} - {character.character_name}")

@@ -3,12 +3,13 @@
 from types import SimpleNamespace
 from uuid import UUID
 
+import msgspec
 import pytest
 
 import pfmsoft.eve_auth_manager.models as models_module
 from pfmsoft.eve_auth_manager.models import (
     AuthorizedCharacter,
-    AuthorizedDictRoot,
+    AuthorizedDict,
     OAuthMetadataTimestamped,
     OauthToken,
     ValidatedToken,
@@ -56,7 +57,7 @@ def test_authorized_character_properties_forward_token_and_expiry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Authorized character helpers should derive headers and expiry correctly."""
-    cred_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    credential_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
     oauth_token = OauthToken(
         token_data={
             "access_token": "access-token",
@@ -67,7 +68,7 @@ def test_authorized_character_properties_forward_token_and_expiry(
     )
     character = AuthorizedCharacter(
         character_id=7,
-        cred_id=cred_id,
+        credential_id=credential_id,
         character_name="Test Pilot",
         expires_at=1_250,
         oauth_token=oauth_token,
@@ -129,38 +130,77 @@ def test_oauth_metadata_timestamped_properties_normalize_and_forward_values(
     assert list_wrapped.issuers == ["https://issuer.example", "https://alt"]
 
 
-def test_authorized_dict_root_validates_public_character_shape() -> None:
-    """Public authorized character payload should validate through the root model."""
-    payload = AuthorizedDictRoot.model_validate({
-        "cred_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-        "character_id": 7,
-        "character_name": "Test Pilot",
-        "expires_at": 1_250,
-        "access_token": "access-token",
-    })
+def test_authorized_dict_validates_public_character_shape() -> None:
+    """Public authorized character payload should validate with msgspec."""
+    payload = msgspec.convert(
+        {
+            "credential_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+            "character_id": 7,
+            "character_name": "Test Pilot",
+            "expires_at": 1_250,
+            "access_token": "access-token",
+        },
+        type=AuthorizedDict,
+        strict=True,
+    )
 
-    assert payload.root["character_name"] == "Test Pilot"
-    assert payload.root["access_token"] == "access-token"
+    assert payload["character_name"] == "Test Pilot"
+    assert payload["access_token"] == "access-token"
+
+
+def test_authorized_dict_rejects_legacy_credential_id() -> None:
+    """Authorization payloads require the canonical credential ID field."""
+    with pytest.raises(msgspec.ValidationError):
+        msgspec.convert(
+            {
+                "cred_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                "character_id": 7,
+                "character_name": "Test Pilot",
+                "expires_at": 1250,
+                "access_token": "access-token",
+            },
+            type=AuthorizedDict,
+            strict=True,
+        )
 
 
 def test_protocol_exceptions_render_expected_messages() -> None:
     """Protocol error types should expose stable, user-facing messages."""
-    cred_id = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+    credential_id = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
 
     assert str(AuthManagerError("boom")) == "boom"
-    assert str(CredentialNotFoundError(cred_id=cred_id)) == (
-        f"Credential with ID {cred_id} not found."
+    assert str(CredentialNotFoundError(credential_id=credential_id)) == (
+        f"Credential with ID {credential_id} not found."
     )
-    assert str(CredentialNotFoundError(cred_name="main")) == (
+    assert str(CredentialNotFoundError(credential_name="main")) == (
         "Credential with name main not found."
     )
     assert str(CredentialNotFoundError()) == "Credential not found."
-    assert str(CharacterNotFoundError(cred_id=cred_id, character_id=7)) == (
-        f"Character with ID 7 not found for credential ID {cred_id}."
+    assert str(CharacterNotFoundError(credential_id=credential_id, character_id=7)) == (
+        f"Character with ID 7 not found for credential ID {credential_id}."
     )
-    assert str(CharactersNotFoundError(cred_id=cred_id)) == (
-        f"Characters not found for credential ID {cred_id}."
+    assert str(CharactersNotFoundError(credential_id=credential_id)) == (
+        f"Characters not found for credential ID {credential_id}."
     )
-    assert str(CharactersNotFoundError(cred_id=cred_id, character_ids=[7, 9])) == (
-        f"Characters not found for credential ID {cred_id}. Character IDs: 7, 9."
+    assert str(
+        CharactersNotFoundError(credential_id=credential_id, character_ids=[7, 9])
+    ) == (
+        f"Characters not found for credential ID {credential_id}. Character IDs: 7, 9."
     )
+
+
+def test_protocol_exception_canonical_credential_keywords() -> None:
+    """Public exception constructors use canonical credential selectors."""
+    credential_id = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+    assert str(CredentialNotFoundError(credential_id=credential_id)) == (
+        f"Credential with ID {credential_id} not found."
+    )
+    assert str(CredentialNotFoundError(credential_name="main")) == (
+        "Credential with name main not found."
+    )
+    assert str(CharacterNotFoundError(credential_id=credential_id, character_id=7)) == (
+        f"Character with ID 7 not found for credential ID {credential_id}."
+    )
+    assert str(
+        CharactersNotFoundError(credential_id=credential_id, character_ids=[7])
+    ) == (f"Characters not found for credential ID {credential_id}. Character IDs: 7.")

@@ -1,16 +1,16 @@
-"""Tests for the character search CLI command."""
+"""Tests for the EVE entity name lookup CLI command."""
 
 import json
 from pathlib import Path
 
 import pytest
-import typer
 
-import pfmsoft.eve_auth_manager.cli.characters.search_id as search_module
-from pfmsoft.eve_auth_manager.cli.characters.search_id import search
+import pfmsoft.eve_auth_manager.cli.util.name_lookup as cli_module
+import pfmsoft.eve_auth_manager.name_lookup as search_module
+from pfmsoft.eve_auth_manager.cli.util.name_lookup import name_lookup
 
 
-def test_search_plain_stdout_writes_json(
+def test_search_stdout_writes_json(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -43,7 +43,7 @@ def test_search_plain_stdout_writes_json(
         lambda **kwargs: FakeClientManager(),
     )
 
-    search(["Tritanium"], plain=True, quiet=True)  # type: ignore[arg-type]
+    name_lookup(["Tritanium"], quiet=True)
 
     assert json.loads(capsys.readouterr().out) == expected
 
@@ -82,13 +82,14 @@ def test_search_writes_results_to_file(
         lambda **kwargs: FakeClientManager(),
     )
 
-    search(["Jane Capsuleer"], file_path=output_path, quiet=True)  # type: ignore[arg-type]
+    name_lookup(["Jane Capsuleer"], file_path=output_path, quiet=True)
 
     assert json.loads(output_path.read_text(encoding="utf-8")) == expected
 
 
 def test_search_exits_cleanly_when_no_results(
     monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Search should exit successfully when ESI returns no matches."""
 
@@ -118,16 +119,15 @@ def test_search_exits_cleanly_when_no_results(
         lambda **kwargs: FakeClientManager(),
     )
 
-    with pytest.raises(typer.Exit) as exc_info:
-        search(["Missing Name"], quiet=True)  # type: ignore[arg-type]
-
-    assert exc_info.value.exit_code == 0
+    name_lookup(["Missing Name"], quiet=True)
+    assert json.loads(capsys.readouterr().out) == {}
 
 
 def test_search_rich_stdout_prints_results_and_status_message(
     monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Search should print the search status and rich results when not plain."""
+    """Search should print status separately from JSON results."""
     expected = {"characters": [{"id": 123, "name": "Jane Capsuleer"}]}
     printed: list[object] = []
     console_kwargs: list[dict[str, object]] = []
@@ -164,15 +164,13 @@ def test_search_rich_stdout_prints_results_and_status_message(
         "client_manager",
         lambda **kwargs: FakeClientManager(),
     )
-    monkeypatch.setattr(search_module, "Console", FakeConsole)
+    monkeypatch.setattr(cli_module, "Console", FakeConsole)
 
-    search(["Jane Capsuleer"], plain=False, quiet=False)  # type: ignore[arg-type]
+    name_lookup(["Jane Capsuleer"], quiet=False)
 
     assert console_kwargs == [{"stderr": True}]
-    assert printed == [
-        "Searching for the following names: Jane Capsuleer",
-        expected,
-    ]
+    assert printed == ["Searching for the following names: Jane Capsuleer"]
+    assert json.loads(capsys.readouterr().out) == expected
 
 
 def test_search_writes_results_to_file_reports_output_path(
@@ -222,16 +220,16 @@ def test_search_writes_results_to_file_reports_output_path(
         "client_manager",
         lambda **kwargs: FakeClientManager(),
     )
-    monkeypatch.setattr(search_module, "Console", FakeConsole)
-    monkeypatch.setattr(search_module, "save_text_file", fake_save_text_file)
+    monkeypatch.setattr(cli_module, "Console", FakeConsole)
+    monkeypatch.setattr(cli_module, "save_text_file", fake_save_text_file)
 
-    search(
+    name_lookup(
         ["Jane Capsuleer"],
         file_path=output_path,
         indent=2,
         overwrite=True,
         quiet=False,
-    )  # type: ignore[arg-type]
+    )
 
     assert save_calls == {
         "text": json.dumps(expected, indent=2),

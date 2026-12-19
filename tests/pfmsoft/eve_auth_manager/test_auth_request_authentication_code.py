@@ -1,9 +1,7 @@
 """Tests for OAuth authorization request and callback helpers."""
 
 # pyright: standard
-import runpy
 import socket
-import sys
 import threading
 import time
 from types import SimpleNamespace

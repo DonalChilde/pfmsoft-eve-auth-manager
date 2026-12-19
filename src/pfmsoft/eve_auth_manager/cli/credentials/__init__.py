@@ -1,7 +1,9 @@
+"""Credential management CLI commands."""
+
 import typer
 
 from pfmsoft.eve_auth_manager.cli.credentials.add import app as add_app
-from pfmsoft.eve_auth_manager.cli.credentials.display import app as display_app
+from pfmsoft.eve_auth_manager.cli.credentials.list import app as list_app
 from pfmsoft.eve_auth_manager.cli.credentials.remove import app as remove_app
 
 app = typer.Typer(
@@ -11,5 +13,6 @@ app = typer.Typer(
 )
 
 app.add_typer(add_app)
-app.add_typer(display_app)
+app.add_typer(list_app)
 app.add_typer(remove_app)
+"""Credential management CLI commands."""
