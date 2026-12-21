@@ -1,7 +1,6 @@
 """Tests for list credential markdown generation."""
 
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Self
 from uuid import UUID
 
@@ -18,17 +17,6 @@ from pfmsoft.eve_auth_manager.cli.credentials.list import (
     list_credentials_summary,
 )
 from pfmsoft.eve_auth_manager.models import AuthCredential
-from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
-
-
-def _make_context(tmp_path: Path) -> SimpleNamespace:
-    """Build a minimal context object with configured settings."""
-    settings = EveAuthManagerSettings(
-        application_directory=tmp_path,
-        authorization_database_path=tmp_path / "auth.db",
-        logging_directory=tmp_path / "logs",
-    )
-    return SimpleNamespace(obj={SETTINGS_KEY: settings})
 
 
 def _make_credential(
@@ -136,27 +124,29 @@ def test_credentials_summary_lists_requested_columns() -> None:
 
 
 def test_list_exits_cleanly_when_no_credentials(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Display should exit successfully when no credentials are stored."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
 
     monkeypatch.setattr(list_module, "_get_credentials_details", lambda *args: [])
 
     with pytest.raises(typer.Exit) as exc_info:
-        list_credentials(ctx, quiet=True)  # type: ignore[arg-type]
+        list_credentials(ctx, quiet=True)
 
     assert exc_info.value.exit_code == 0
 
 
 def test_list_prints_plain_summary_to_stdout(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Display should print plain markdown to stdout when requested."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     details = [
         CredentialDetails(
             auth_credentials=_make_credential(
@@ -175,20 +165,21 @@ def test_list_prints_plain_summary_to_stdout(
         lambda credential_details: "# Summary\n\nbody",
     )
 
-    list_credentials(ctx, plain=True, quiet=True)  # type: ignore[arg-type]
+    list_credentials(ctx, plain=True, quiet=True)
 
     assert capsys.readouterr().out == "# Summary\n\nbody\n"
 
 
 @pytest.mark.parametrize("quiet", [False, True])
 def test_list_writes_detailed_output_to_file(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
     quiet: bool,
 ) -> None:
     """Display should write detailed markdown to the requested file."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     detail = CredentialDetails(
         auth_credentials=_make_credential(
             credential_id=UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
@@ -206,7 +197,7 @@ def test_list_writes_detailed_output_to_file(
         lambda credential_details: "# Detail\n\ncontent",
     )
 
-    list_credentials(  # type: ignore[arg-type]
+    list_credentials(
         ctx,
         file_path=output_path,
         overwrite=True,
@@ -349,11 +340,12 @@ def test_get_credentials_details_returns_summary_for_all_credentials(
 
 
 def test_list_prints_rich_markdown_to_stdout(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Display should render markdown through Rich when plain mode is off."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     details = CredentialDetails(
         auth_credentials=_make_credential(
             credential_id=UUID("12121212-3434-5656-7878-909090909090"),
@@ -381,7 +373,7 @@ def test_list_prints_rich_markdown_to_stdout(
         lambda credential_details: "# Detail\n\ncontent",
     )
 
-    list_credentials(ctx, plain=False, quiet=False)  # type: ignore[arg-type]
+    list_credentials(ctx, plain=False, quiet=False)
 
     assert console_kwargs == [{"stderr": True}, {}]
     assert printed == [("markdown", "# Detail\n\ncontent")]

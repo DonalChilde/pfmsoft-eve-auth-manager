@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Self
+from typing import Self, TypedDict
 from unittest.mock import MagicMock
 from uuid import UUID
 
@@ -27,17 +27,14 @@ from pfmsoft.eve_auth_manager.protocols import (
     CredentialNotFoundError,
 )
 from pfmsoft.eve_auth_manager.service import EveAuthManager
-from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 
 
-def _make_context(tmp_path: Path) -> SimpleNamespace:
-    """Build a minimal Typer context replacement with configured settings."""
-    settings = EveAuthManagerSettings(
-        application_directory=tmp_path,
-        authorization_database_path=tmp_path / "auth.db",
-        logging_directory=tmp_path / "logs",
-    )
-    return SimpleNamespace(obj={SETTINGS_KEY: settings})
+class AuthorizeCliOptions(TypedDict, total=False):
+    """CLI options supplied alongside JSON data in authorize tests."""
+
+    credential_name: str
+    character_id: int
+    min_seconds: int
 
 
 def _make_character(*, credential_id: UUID, character_id: int) -> AuthorizedCharacter:
@@ -58,17 +55,20 @@ def _make_character(*, credential_id: UUID, character_id: int) -> AuthorizedChar
     )
 
 
-def test_authorize_requires_credential_selector(tmp_path: Path) -> None:
+def test_authorize_requires_credential_selector(
+    cli_context: typer.Context, tmp_path: Path
+) -> None:
     """Authorize should require either a credential ID or credential name."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
 
     with pytest.raises(
         typer.BadParameter, match="Either --credential-id or --credential-name"
     ):
-        authorize(ctx, character_id=42, quiet=True)  # type: ignore[arg-type]
+        authorize(ctx, character_id=42, quiet=True)
 
 
 def test_authorize_delegates_payload_creation_to_service(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -86,9 +86,7 @@ def test_authorize_delegates_payload_creation_to_service(
     fake_service.get_authorization_payload.return_value = expected
     monkeypatch.setattr(authorize_module, "EveAuthManager", lambda path: fake_service)
 
-    authorize(
-        _make_context(tmp_path), credential_name="main", character_id=42, quiet=True
-    )  # type: ignore[arg-type]
+    authorize(cli_context, credential_name="main", character_id=42, quiet=True)
 
     fake_service.get_authorization_payload.assert_called_once_with(
         credential_id=None, credential_name="main", character_id=42, min_seconds=300
@@ -97,7 +95,7 @@ def test_authorize_delegates_payload_creation_to_service(
 
 
 def test_authorize_does_not_refresh_when_output_exists(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    cli_context: typer.Context, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """An existing output file is rejected before the service starts."""
     path = tmp_path / "authorized.json"
@@ -107,11 +105,11 @@ def test_authorize_does_not_refresh_when_output_exists(
 
     with pytest.raises(typer.BadParameter, match="already exists"):
         authorize(
-            _make_context(tmp_path),
+            cli_context,
             credential_name="main",
             character_id=42,
             file_out=path,
-        )  # type: ignore[arg-type]
+        )
     manager.assert_not_called()
     assert path.read_text(encoding="utf-8") == "unchanged"
 
@@ -272,10 +270,11 @@ def test_authorize_reports_token_failures_without_output_or_secrets(
     ],
 )
 def test_authorize_combines_json_with_explicit_cli_options(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
-    cli_options: dict[str, object],
+    cli_options: AuthorizeCliOptions,
     expected_name: str,
     expected_character: int,
     expected_seconds: int,
@@ -319,7 +318,7 @@ def test_authorize_combines_json_with_explicit_cli_options(
         )
     )
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
-    authorize(_make_context(tmp_path), json_args=path, **cli_options)  # type: ignore[arg-type]
+    authorize(cli_context, json_args=path, **cli_options)
 
     assert calls == {
         "name": expected_name,
@@ -373,7 +372,7 @@ def test_authorize_cli_uses_json_fields_and_default_lifetime(
 
 
 def test_authorize_json_credential_id_is_overridden_by_cli(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    cli_context: typer.Context, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Canonical JSON selectors respect explicit CLI ID precedence."""
     fake_service = MagicMock(spec=EveAuthManager)
@@ -395,7 +394,7 @@ def test_authorize_json_credential_id_is_overridden_by_cli(
         encoding="utf-8",
     )
     cli_id = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
-    authorize(_make_context(tmp_path), json_args=path, credential_id=cli_id, quiet=True)  # type: ignore[arg-type]
+    authorize(cli_context, json_args=path, credential_id=cli_id, quiet=True)
     fake_service.get_authorization_payload.assert_called_once_with(
         credential_id=cli_id, credential_name="main", character_id=42, min_seconds=300
     )
@@ -662,7 +661,10 @@ def test_authorize_overrides_do_not_bypass_invalid_json_or_legacy_keys(
     ],
 )
 def test_authorize_rejects_legacy_json_selectors(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, json_input: str
+    cli_context: typer.Context,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    json_input: str,
 ) -> None:
     """Legacy selectors must not be silently ignored in favor of a different credential."""
     path = tmp_path / "input.json"
@@ -670,17 +672,18 @@ def test_authorize_rejects_legacy_json_selectors(
     manager = MagicMock()
     monkeypatch.setattr(authorize_module, "EveAuthManager", manager)
     with pytest.raises(typer.BadParameter, match="credential_id.*credential_name"):
-        authorize(_make_context(tmp_path), json_args=path, quiet=True)  # type: ignore[arg-type]
+        authorize(cli_context, json_args=path, quiet=True)
     manager.assert_not_called()
 
 
 def test_authorize_prints_authorized_json_to_stdout(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Authorize should emit the authorized payload to stdout by default."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     resolved_cred_id = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
     calls: dict[str, object] = {}
 
@@ -724,7 +727,7 @@ def test_authorize_prints_authorized_json_to_stdout(
         character_id=42,
         min_seconds=120,
         quiet=True,
-    )  # type: ignore[arg-type]
+    )
 
     payload = json.loads(capsys.readouterr().out)
 
@@ -747,12 +750,13 @@ def test_authorize_prints_authorized_json_to_stdout(
 
 
 def test_authorize_reads_json_from_stdin_when_requested(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Authorize should parse JSON from stdin when --from - is used."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
     calls: dict[str, object] = {}
 
@@ -802,7 +806,7 @@ def test_authorize_reads_json_from_stdin_when_requested(
         character_id=84,
         min_seconds=180,
         quiet=True,
-    )  # type: ignore[arg-type]
+    )
 
     payload = json.loads(capsys.readouterr().out)
 
@@ -820,11 +824,12 @@ def test_authorize_reads_json_from_stdin_when_requested(
 
 
 def test_authorize_writes_authorized_json_to_file(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Authorize should write the payload to the requested file path."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
     input_path = tmp_path / "authorize-args.json"
     input_path.write_text(
@@ -878,7 +883,7 @@ def test_authorize_writes_authorized_json_to_file(
         min_seconds=240,
         overwrite=True,
         quiet=True,
-    )  # type: ignore[arg-type]
+    )
 
     payload = json.loads(output_path.read_text(encoding="utf-8"))
 
@@ -901,11 +906,12 @@ def test_authorize_writes_authorized_json_to_file(
 
 
 def test_authorize_reports_saved_output_path_when_not_quiet(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Authorize should print the saved file path when writing output."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
     output_path = tmp_path / "authorized.json"
     printed: list[object] = []
@@ -951,7 +957,7 @@ def test_authorize_reports_saved_output_path_when_not_quiet(
         file_out=output_path,
         overwrite=True,
         quiet=False,
-    )  # type: ignore[arg-type]
+    )
 
     assert console_kwargs == [{"stderr": True}]
     assert printed == [f"AuthorizedDict saved to {output_path}"]

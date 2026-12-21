@@ -14,7 +14,9 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     read_input_text,
 )
 from pfmsoft.eve_auth_manager.models import EsiAppCredential
-from pfmsoft.eve_auth_manager.service import EveAuthManager
+from pfmsoft.eve_auth_manager.service import create_eve_auth_manager
+
+EveAuthManager = create_eve_auth_manager
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -97,7 +99,7 @@ def add_credentials(
             param_hint="--from",
         ) from exc
     try:
-        with EveAuthManager(settings.authorization_database_path) as auth_manager:
+        with EveAuthManager(settings) as auth_manager:
             added_creds = auth_manager.add_credential(credentials)
     except (sqlite3.Error, OSError) as exc:
         typer.echo("Credential could not be added.", err=True)

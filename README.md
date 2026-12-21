@@ -164,7 +164,7 @@ Eve Auth configuration. The application's `EVE_AUTH_IDENTITY` and default
 
 ```python
 from pfmsoft.eve_auth_manager import (
-    EveAuthManager,
+    create_eve_auth_manager,
     HostIdentity,
     get_settings,
     initialize_app,
@@ -180,9 +180,7 @@ identities: list[HostIdentity] = [
     },
     {"product_name": "MyPlugin", "version": "2.0"},
 ]
-with EveAuthManager(
-    settings.authorization_database_path, host_identity=identities
-) as manager:
+with create_eve_auth_manager(settings, host_identity=identities) as manager:
     ...
 ```
 
@@ -196,6 +194,20 @@ when formatted. Eve Auth's own identity is appended to the chain; when omitted,
 its existing standalone User-Agent is unchanged. An explicitly empty chain is
 invalid. The same optional chain can be passed to `SqliteAuthManager` or
 `lookup_names`.
+
+`create_eve_auth_manager()` accepts an already resolved settings snapshot and
+does not call `get_settings()` or `initialize_app()` itself. It does not open
+SQLite or create authorization storage; the database and OAuth resources open
+when the returned manager enters its context.
+
+Advanced callers can still construct the service directly with a database path:
+
+```python
+from pfmsoft.eve_auth_manager import EveAuthManager
+
+with EveAuthManager("/path/to/eve_auth_manager.sqlite") as manager:
+    ...
+```
 
 `HostIdentity` and the generic `build_user_agent` function are implemented by
 `pfmsoft.eve_auth_manager.snippets.user_agent` and are also re-exported from the
@@ -572,7 +584,7 @@ the provided callback-server helper performs that verification.
 import webbrowser
 
 from pfmsoft.eve_auth_manager import (
-    EveAuthManager,
+    create_eve_auth_manager,
     get_settings,
     initialize_app,
 )
@@ -591,7 +603,7 @@ def receive_code(url: str, callback_url: str, expected_state: str) -> str:
 
 settings = get_settings()
 settings = initialize_app(settings)
-with EveAuthManager(settings.authorization_database_path) as manager:
+with create_eve_auth_manager(settings) as manager:
     result = manager.authorize_character(
         credential_name="my-app",
         character_id=123456789,
@@ -603,11 +615,15 @@ print(result.character_name)
 For an already-authorized character, retrieve an access-token payload directly:
 
 ```python
-from pfmsoft.eve_auth_manager import EveAuthManager, get_settings, initialize_app
+from pfmsoft.eve_auth_manager import (
+    create_eve_auth_manager,
+    get_settings,
+    initialize_app,
+)
 
 settings = get_settings()
 settings = initialize_app(settings)
-with EveAuthManager(settings.authorization_database_path) as manager:
+with create_eve_auth_manager(settings) as manager:
     payload = manager.get_authorization_payload(
         credential_name="my-app", character_id=123456789, min_seconds=300
     )
@@ -621,11 +637,15 @@ precedence when both credential selectors are provided.
 The service also supports credential management:
 
 ```python
-from pfmsoft.eve_auth_manager import EveAuthManager, get_settings, initialize_app
+from pfmsoft.eve_auth_manager import (
+    create_eve_auth_manager,
+    get_settings,
+    initialize_app,
+)
 
 settings = get_settings()
 settings = initialize_app(settings)
-with EveAuthManager(settings.authorization_database_path) as manager:
+with create_eve_auth_manager(settings) as manager:
     credentials = manager.list_credentials()
     credential = manager.get_credential(credential_name="my-app")
     count = manager.count_authorized_characters(credential_id=credential.credential_id)
@@ -641,7 +661,7 @@ For character management, resolve a credential and use the service methods:
 ```python
 settings = get_settings()
 settings = initialize_app(settings)
-with EveAuthManager(settings.authorization_database_path) as manager:
+with create_eve_auth_manager(settings) as manager:
     credential = manager.get_credential(credential_name="my-app")
     identities = manager.list_character_identities(
         credential_id=credential.credential_id

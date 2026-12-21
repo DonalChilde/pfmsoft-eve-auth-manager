@@ -4,14 +4,15 @@ import logging
 from typing import Any
 from uuid import UUID
 
-from httpx2 import AsyncClient, Client
-from jwt.jwks_client import PyJWKClient
 from msgspec import ValidationError
 
 from pfmsoft.eve_auth_manager.auth import oauth_tokens as oauth_helpers
 from pfmsoft.eve_auth_manager.auth.oauth_tokens import (
+    AsyncOAuthSession,
     DecodeTokenError,
+    JwksClient,
     NewTokenRequestError,
+    OAuthSession,
     TokenRefreshError,
 )
 from pfmsoft.eve_auth_manager.models import (
@@ -48,7 +49,7 @@ def _build_validated_token(token_data: dict[str, Any]) -> ValidatedToken:
 
 
 def request_new_token(
-    session: Client,
+    session: OAuthSession,
     *,
     client_id: str,
     authorization_code: str,
@@ -85,7 +86,7 @@ def request_new_token(
 
 
 async def async_request_new_token(
-    session: AsyncClient,
+    session: AsyncOAuthSession,
     *,
     client_id: str,
     authorization_code: str,
@@ -122,7 +123,7 @@ async def async_request_new_token(
 
 
 def refresh_existing_token(
-    session: Client,
+    session: OAuthSession,
     *,
     refresh_token: str,
     client_id: str,
@@ -153,7 +154,7 @@ def refresh_existing_token(
 
 
 async def async_refresh_existing_token(
-    session: AsyncClient,
+    session: AsyncOAuthSession,
     *,
     refresh_token: str,
     client_id: str,
@@ -184,7 +185,7 @@ async def async_refresh_existing_token(
 
 
 def revoke_refresh_token(
-    session: Client,
+    session: OAuthSession,
     *,
     refresh_token: str,
     client_id: str,
@@ -219,7 +220,7 @@ def revoke_refresh_token(
 def validate_token(
     access_token: str,
     *,
-    jwks_client: PyJWKClient,
+    jwks_client: JwksClient,
     oauth_metadata: OAuthMetadataTimestamped,
     audience: str = AUDIENCE,
 ) -> ValidatedToken:

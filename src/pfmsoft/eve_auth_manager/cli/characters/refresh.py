@@ -16,7 +16,9 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     require_credential_selector,
 )
 from pfmsoft.eve_auth_manager.protocols import CharacterIdentityMismatchError
-from pfmsoft.eve_auth_manager.service import EveAuthManager
+from pfmsoft.eve_auth_manager.service import create_eve_auth_manager
+
+EveAuthManager = create_eve_auth_manager
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -93,7 +95,7 @@ def refresh(
     try:
         with (
             report_missing_entities(),
-            EveAuthManager(settings.authorization_database_path) as auth_manager,
+            EveAuthManager(settings) as auth_manager,
         ):
             credentials = auth_manager.get_credential(
                 credential_id=credential_id, credential_name=credential_name

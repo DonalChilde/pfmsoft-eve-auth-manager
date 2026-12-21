@@ -11,7 +11,9 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     report_missing_entities,
     report_revocation_errors,
 )
-from pfmsoft.eve_auth_manager.service import EveAuthManager
+from pfmsoft.eve_auth_manager.service import create_eve_auth_manager
+
+EveAuthManager = create_eve_auth_manager
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -46,7 +48,7 @@ def remove_credential(
     with (
         report_revocation_errors(multiple=True, removing_credential=True),
         report_missing_entities(),
-        EveAuthManager(settings.authorization_database_path) as auth_manager,
+        EveAuthManager(settings) as auth_manager,
     ):
         removed = auth_manager.remove_credential(credential_id=credential_id)
     messenger.print(
