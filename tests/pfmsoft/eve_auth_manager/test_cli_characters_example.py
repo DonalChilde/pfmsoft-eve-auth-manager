@@ -20,18 +20,6 @@ from pfmsoft.eve_auth_manager.protocols import (
     CredentialNotFoundError,
 )
 from pfmsoft.eve_auth_manager.service import CharacterAttributesRequestError
-from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
-from tests import make_context
-
-
-def _make_context(tmp_path: Path) -> typer.Context:
-    """Build a minimal context object with configured settings."""
-    settings = EveAuthManagerSettings(
-        application_directory=tmp_path,
-        authorization_database_path=tmp_path / "auth.db",
-        logging_directory=tmp_path / "logs",
-    )
-    return make_context({SETTINGS_KEY: settings})
 
 
 @pytest.mark.parametrize("quiet", [False, True])
@@ -129,10 +117,10 @@ def test_example_reports_expected_errors(
     assert "private" not in result.stderr
 
 
-def test_example_requires_selectors(tmp_path: Path) -> None:
+def test_example_requires_selectors(cli_context: typer.Context, tmp_path: Path) -> None:
     """Example requires credential and character selectors."""
     from pfmsoft.eve_auth_manager.cli.characters.example import example
 
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     with pytest.raises(typer.BadParameter, match="Either --credential-id"):
         example(ctx, character_id=42)

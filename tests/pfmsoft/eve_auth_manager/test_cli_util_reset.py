@@ -12,33 +12,23 @@ from typer.testing import CliRunner
 import pfmsoft.eve_auth_manager.cli.util.reset as reset_module
 from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.util.reset import reset_database
-from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
-from tests import make_context
 
 
-def _make_context(tmp_path: Path) -> typer.Context:
-    """Build a minimal context object with configured settings."""
-    settings = EveAuthManagerSettings(
-        application_directory=tmp_path,
-        authorization_database_path=tmp_path / "auth.db",
-        logging_directory=tmp_path / "logs",
-    )
-    return make_context({SETTINGS_KEY: settings})
-
-
-def test_reset_database_rejects_quiet_without_force() -> None:
+def test_reset_database_rejects_quiet_without_force(
+    typer_context: typer.Context,
+) -> None:
     """Quiet mode should require force mode before any destructive action."""
-    ctx = make_context(None)
+    ctx = typer_context
 
     with pytest.raises(typer.BadParameter, match="Cannot use --quiet without --force"):
         reset_database(ctx, force=False, quiet=True)
 
 
 def test_reset_database_force_recreates_database(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    cli_context: typer.Context, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Forced reset should delete and recreate the database without prompting."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     reset = MagicMock()
     monkeypatch.setattr(reset_module.maintenance, "reset_database", reset)
     monkeypatch.setattr(
@@ -52,10 +42,10 @@ def test_reset_database_force_recreates_database(
 
 
 def test_reset_database_aborts_when_confirmation_declined(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    cli_context: typer.Context, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Prompted reset should exit cleanly without deleting when declined."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     db_path = tmp_path / "auth.db"
     db_path.write_text("placeholder", encoding="utf-8")
 
@@ -72,10 +62,10 @@ def test_reset_database_aborts_when_confirmation_declined(
 
 
 def test_reset_database_recreates_database_after_confirmation(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    cli_context: typer.Context, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Prompted reset should delete and recreate the database after confirmation."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     db_path = tmp_path / "auth.db"
     db_path.write_text("placeholder", encoding="utf-8")
     reset = MagicMock()
@@ -90,14 +80,14 @@ def test_reset_database_recreates_database_after_confirmation(
 
 
 def test_reset_database_propagates_reset_failure(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    cli_context: typer.Context, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Reset errors do not result in a successful CLI exit."""
     reset = MagicMock(side_effect=RuntimeError("reset failed"))
     monkeypatch.setattr(reset_module.maintenance, "reset_database", reset)
 
     with pytest.raises(RuntimeError, match="reset failed"):
-        reset_database(_make_context(tmp_path), force=True, quiet=True)
+        reset_database(cli_context, force=True, quiet=True)
 
 
 @pytest.mark.parametrize(

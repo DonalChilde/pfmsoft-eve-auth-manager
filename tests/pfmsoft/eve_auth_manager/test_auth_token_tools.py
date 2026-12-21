@@ -16,11 +16,54 @@ from pfmsoft.eve_auth_manager.models import (
     OauthToken,
     ValidatedToken,
 )
-from tests import (
-    AsyncOAuthSessionStub,
-    JwksClientStub,
-    OAuthSessionStub,
-)
+
+
+class OAuthResponseStub:
+    """Response double for token wrapper tests that replace HTTP operations."""
+
+    status_code = 200
+
+    def raise_for_status(self) -> None:
+        """Reject unexpected HTTP response use."""
+        raise AssertionError("Unexpected HTTP response use")
+
+    def json(self) -> object:
+        """Reject unexpected HTTP response use."""
+        raise AssertionError("Unexpected HTTP response use")
+
+
+class OAuthSessionStub:
+    """Synchronous client double for wrapper tests."""
+
+    def post(
+        self, url: str, *, headers: dict[str, str], data: dict[str, str]
+    ) -> OAuthResponseStub:
+        """Reject unexpected HTTP requests."""
+        raise AssertionError("Unexpected HTTP request")
+
+
+class AsyncOAuthSessionStub:
+    """Asynchronous client double for wrapper tests."""
+
+    async def post(
+        self, url: str, *, headers: dict[str, str], data: dict[str, str]
+    ) -> OAuthResponseStub:
+        """Reject unexpected HTTP requests."""
+        raise AssertionError("Unexpected HTTP request")
+
+
+class SigningKeyStub:
+    """Signing-key double for token wrapper tests."""
+
+    key = "test-signing-key"
+
+
+class JwksClientStub:
+    """JWKS client double for token wrapper tests."""
+
+    def get_signing_key(self, kid: str) -> SigningKeyStub:
+        """Reject unexpected signing-key lookups."""
+        raise AssertionError(f"Unexpected signing-key lookup: {kid}")
 
 
 def _oauth_metadata() -> OAuthMetadataTimestamped:

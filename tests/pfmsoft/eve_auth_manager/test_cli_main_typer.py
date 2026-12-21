@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 from uuid import UUID
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.authorize as authorize_module
@@ -36,12 +37,12 @@ from pfmsoft.eve_auth_manager.protocols import (
 )
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
-from tests import make_context
 
 
 def test_default_options_initializes_context_and_logging(
     monkeypatch,
     tmp_path: Path,
+    typer_context: typer.Context,
 ) -> None:
     """Default callback should store settings and initialize logging."""
     settings = EveAuthManagerSettings(
@@ -49,7 +50,8 @@ def test_default_options_initializes_context_and_logging(
         authorization_database_path=tmp_path / "auth.db",
         logging_directory=tmp_path / "logs",
     )
-    ctx = make_context(None, invoked_subcommand="credentials")
+    ctx = typer_context
+    ctx.invoked_subcommand = "credentials"
     calls: dict[str, object] = {}
 
     monkeypatch.setattr(
@@ -108,7 +110,7 @@ def test_main_app_help_lists_top_level_command_groups(
 
 
 def test_util_initialization_replaces_context_with_reloaded_settings(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, typer_context: typer.Context
 ) -> None:
     """Utility commands should receive config-derived settings after initialization."""
     original = EveAuthManagerSettings(
@@ -122,13 +124,9 @@ def test_util_initialization_replaces_context_with_reloaded_settings(
         logging_directory=tmp_path / "logs",
         log_level="ERROR",
     )
-    ctx = make_context(
-        {
-            SETTINGS_KEY: original,
-            "_eve_auth_manager_standalone": True,
-        },
-        invoked_subcommand="check",
-    )
+    ctx = typer_context
+    ctx.obj = {SETTINGS_KEY: original, "_eve_auth_manager_standalone": True}
+    ctx.invoked_subcommand = "check"
     monkeypatch.setattr(util_cli, "initialize_app", MagicMock(return_value=reloaded))
     monkeypatch.setattr(util_cli, "setup_logging", MagicMock())
     monkeypatch.setattr(util_cli.logger, "info", MagicMock())

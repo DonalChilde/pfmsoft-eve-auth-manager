@@ -17,18 +17,6 @@ import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.credentials.add import add_credentials
 from pfmsoft.eve_auth_manager.models import EsiAppCredential
-from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
-from tests import make_context
-
-
-def _make_context(tmp_path: Path) -> typer.Context:
-    """Build a minimal context object with configured settings."""
-    settings = EveAuthManagerSettings(
-        application_directory=tmp_path,
-        authorization_database_path=tmp_path / "auth.db",
-        logging_directory=tmp_path / "logs",
-    )
-    return make_context({SETTINGS_KEY: settings})
 
 
 @pytest.mark.parametrize("quiet", [False, True])
@@ -121,11 +109,12 @@ def test_add_credentials_preserves_unexpected_failures(
 
 
 def test_add_credentials_reads_json_from_stdin(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Add credentials should validate stdin JSON and store the credential."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     added_id = UUID("11111111-1111-1111-1111-111111111111")
     calls: dict[str, object] = {}
 
@@ -169,11 +158,12 @@ def test_add_credentials_reads_json_from_stdin(
 
 
 def test_add_credentials_reads_json_from_file(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Add credentials should read and validate JSON from a file path."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     creds_path = tmp_path / "credentials.json"
     creds_path.write_text(
         json.dumps(
@@ -216,11 +206,12 @@ def test_add_credentials_reads_json_from_file(
 
 
 def test_add_credentials_reports_file_load_and_success_when_not_quiet(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Add credentials should report file loading and successful storage."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     creds_path = tmp_path / "credentials.json"
     creds_path.write_text(
         json.dumps(

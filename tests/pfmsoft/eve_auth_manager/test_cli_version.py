@@ -2,14 +2,16 @@
 
 from types import SimpleNamespace
 
+import typer
 from pytest import MonkeyPatch
 
 import pfmsoft.eve_auth_manager.cli.version as version_module
 from pfmsoft.eve_auth_manager.cli.version import version
-from tests import make_context
 
 
-def test_version_runs_and_includes_project_url(monkeypatch: MonkeyPatch) -> None:
+def test_version_runs_and_includes_project_url(
+    monkeypatch: MonkeyPatch, typer_context: typer.Context
+) -> None:
     """Version command should run and print core metadata lines."""
     messages: list[str] = []
 
@@ -22,7 +24,8 @@ def test_version_runs_and_includes_project_url(monkeypatch: MonkeyPatch) -> None
         lambda ctx: SimpleNamespace(application_directory="/tmp/app"),
     )
 
-    version(make_context({}))
+    typer_context.obj = {}
+    version(typer_context)
 
     assert any(
         message.startswith(f"{version_module.__app_name__} version ")

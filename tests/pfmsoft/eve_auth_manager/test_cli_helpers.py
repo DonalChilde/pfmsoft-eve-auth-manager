@@ -13,19 +13,20 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     get_stdin,
 )
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
-from tests import make_context
 
 
-def test_get_auth_manager_settings_from_context_returns_stored_settings() -> None:
+def test_get_auth_manager_settings_from_context_returns_stored_settings(
+    typer_context: typer.Context,
+) -> None:
     """Context helper should return the stored settings object unchanged."""
     settings = EveAuthManagerSettings(
         application_directory=Path("/tmp"),
         authorization_database_path=Path("/tmp/auth.db"),
         logging_directory=Path("/tmp/logs"),
     )
-    ctx = make_context({SETTINGS_KEY: settings})
+    typer_context.obj = {SETTINGS_KEY: settings}
 
-    result = get_auth_manager_settings_from_context(ctx)
+    result = get_auth_manager_settings_from_context(typer_context)
 
     assert result is settings
 
@@ -33,12 +34,13 @@ def test_get_auth_manager_settings_from_context_returns_stored_settings() -> Non
 @pytest.mark.parametrize("obj", [None, {}, {"other-key": object()}])
 def test_get_auth_manager_settings_from_context_requires_expected_key(
     obj: object,
+    typer_context: typer.Context,
 ) -> None:
     """Context helper should fail when settings are missing from context.obj."""
-    ctx = make_context(obj)
+    typer_context.obj = obj
 
     with pytest.raises(ValueError, match="Auth Manager settings not found"):
-        get_auth_manager_settings_from_context(ctx)
+        get_auth_manager_settings_from_context(typer_context)
 
 
 def test_get_stdin_returns_redirected_input(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -21,19 +21,7 @@ from pfmsoft.eve_auth_manager.models import (
     EsiAppCredential,
     OauthToken,
 )
-from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
 from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
-from tests import make_context
-
-
-def _make_context(tmp_path: Path) -> typer.Context:
-    """Build a minimal context object with configured settings."""
-    settings = EveAuthManagerSettings(
-        application_directory=tmp_path,
-        authorization_database_path=tmp_path / "auth.db",
-        logging_directory=tmp_path / "logs",
-    )
-    return make_context({SETTINGS_KEY: settings})
 
 
 @pytest.mark.parametrize(
@@ -126,16 +114,18 @@ def test_revoke_preserves_unexpected_failures(
     manager.__exit__.assert_called_once()
 
 
-def test_revoke_requires_credential_selector(tmp_path: Path) -> None:
+def test_revoke_requires_credential_selector(
+    cli_context: typer.Context, tmp_path: Path
+) -> None:
     """Revoke should require either a credential ID or credential name."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
 
     with pytest.raises(typer.BadParameter, match="Either --credential-id"):
         revoke(ctx, quiet=True, force=True)
 
 
 def test_revoke_keeps_manager_open_until_revocation(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    cli_context: typer.Context, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Revocation must execute before the database manager is closed."""
     credential_id = UUID("77777777-7777-7777-7777-777777777777")
@@ -170,16 +160,17 @@ def test_revoke_keeps_manager_open_until_revocation(
     monkeypatch.setattr(
         service_module, "SqliteAuthManager", MagicMock(return_value=FakeManager())
     )
-    revoke(_make_context(tmp_path), credential_id=credential_id, force=True, quiet=True)
+    revoke(cli_context, credential_id=credential_id, force=True, quiet=True)
 
 
 def test_revoke_rejects_unknown_character_id(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Revoke should fail when asked to revoke an unauthorized character ID."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("66666666-6666-6666-6666-666666666666")
 
     class FakeManager:
@@ -213,7 +204,7 @@ def test_revoke_rejects_unknown_character_id(
 
 
 def test_revoke_removes_character_from_real_database(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    cli_context: typer.Context, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """CLI revocation uses a live SQLite connection and persists deletion."""
     monkeypatch.setattr(sqlite_manager_module, "config_http_client", MagicMock())
@@ -252,7 +243,7 @@ def test_revoke_removes_character_from_real_database(
             ),
         )
 
-    revoke(_make_context(tmp_path), credential_id=credential_id, force=True, quiet=True)
+    revoke(cli_context, credential_id=credential_id, force=True, quiet=True)
 
     revoke_token.assert_called_once()
     assert revoke_token.call_args.kwargs["refresh_token"] == "refresh-token"
@@ -330,11 +321,12 @@ def test_revocation_failure_preserves_partial_database_state(
 
 
 def test_revoke_specific_characters_delegates_to_manager(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Revoke should pass the selected character IDs as a set to the manager."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     resolved_cred_id = UUID("77777777-7777-7777-7777-777777777777")
     calls: dict[str, object] = {}
 
@@ -389,11 +381,12 @@ def test_revoke_specific_characters_delegates_to_manager(
 
 
 def test_revoke_exits_cleanly_when_confirmation_is_declined(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Revoke should exit successfully when the confirmation prompt is declined."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("17171717-1717-1717-1717-171717171717")
 
     class FakeManager:
@@ -430,11 +423,12 @@ def test_revoke_exits_cleanly_when_confirmation_is_declined(
 
 
 def test_revoke_exits_cleanly_when_manager_returns_no_revocations(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Revoke should exit successfully when there is nothing left to revoke."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("18181818-1818-1818-1818-181818181818")
 
     class FakeManager:
@@ -474,12 +468,13 @@ def test_revoke_exits_cleanly_when_manager_returns_no_revocations(
 
 
 def test_revoke_all_prompts_then_prints_revoked_characters(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Revoke should prompt for all characters and print the revoked list."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("21212121-2121-2121-2121-212121212121")
     prompts: list[str] = []
 
@@ -527,11 +522,12 @@ def test_revoke_all_prompts_then_prints_revoked_characters(
 
 
 def test_revoke_selected_characters_prompts_with_selected_names(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Revoke should confirm only the selected characters before revoking."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("22222222-2222-2222-2222-222222222222")
     prompts: list[str] = []
 

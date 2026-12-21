@@ -21,21 +21,8 @@ from pfmsoft.eve_auth_manager.cli.characters.add import add
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.service import AuthorizationCallbackError
 from pfmsoft.eve_auth_manager.settings import (
-    SETTINGS_KEY,
     USER_AGENT,
-    EveAuthManagerSettings,
 )
-from tests import make_context
-
-
-def _make_context(tmp_path: Path) -> typer.Context:
-    """Build a minimal context object with configured settings."""
-    settings = EveAuthManagerSettings(
-        application_directory=tmp_path,
-        authorization_database_path=tmp_path / "auth.db",
-        logging_directory=tmp_path / "logs",
-    )
-    return make_context({SETTINGS_KEY: settings})
 
 
 def _make_character(*, credential_id: UUID, character_id: int) -> AuthorizedCharacter:
@@ -257,20 +244,23 @@ def test_add_preserves_unexpected_failures(
     manager.__exit__.assert_called_once()
 
 
-def test_add_requires_credential_selector(tmp_path: Path) -> None:
+def test_add_requires_credential_selector(
+    cli_context: typer.Context, tmp_path: Path
+) -> None:
     """Add should require either a credential ID or credential name."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
 
     with pytest.raises(typer.BadParameter, match="Either --credential-id"):
         add(ctx, 77, quiet=True)
 
 
 def test_add_exits_cleanly_when_character_is_already_authorized(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Add should stop before OAuth work when the character already exists."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("88888888-8888-8888-8888-888888888888")
 
     class FakeManager:
@@ -312,11 +302,12 @@ def test_add_exits_cleanly_when_character_is_already_authorized(
 
 
 def test_add_completes_successful_authorization_flow(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Add should request, validate, and store a new authorized character."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("99999999-9999-9999-9999-999999999999")
     calls: dict[str, object] = {}
     session = object()
@@ -468,11 +459,12 @@ def test_add_completes_successful_authorization_flow(
 
 
 def test_add_exits_when_authorization_code_is_not_received(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Add should fail when the local callback server does not receive a code."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("15151515-1515-1515-1515-151515151515")
 
     class FakeManager:
@@ -531,11 +523,12 @@ def test_add_exits_when_authorization_code_is_not_received(
 
 
 def test_add_exits_when_validated_character_does_not_match_request(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Add should fail when the returned token belongs to a different character."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("16161616-1616-1616-1616-161616161616")
 
     class FakeManager:
@@ -637,13 +630,14 @@ def test_add_exits_when_validated_character_does_not_match_request(
     ],
 )
 def test_add_browser_auto_open_reports_result(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     opened: bool,
     expected_messages: list[str],
 ) -> None:
     """Add should report whether automatic browser launch succeeded."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("20202020-2020-2020-2020-202020202020")
     oauth_metadata = SimpleNamespace(
         authorization_endpoint="https://login.eveonline.com/authorize"
@@ -741,11 +735,12 @@ def test_add_browser_auto_open_reports_result(
 
 
 def test_add_resolves_credentials_by_name(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Add should use `credential_name` when no credential ID is provided."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     resolved_cred_id = UUID("23232323-2323-2323-2323-232323232323")
     calls: dict[str, object] = {}
     oauth_metadata = SimpleNamespace(
@@ -840,6 +835,7 @@ def test_add_resolves_credentials_by_name(
 
 
 def test_add_quiet_still_shows_manual_url_and_timeout_error(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -868,7 +864,7 @@ def test_add_quiet_still_shows_manual_url_and_timeout_error(
 
     with pytest.raises(typer.Exit) as exc_info:
         add(
-            _make_context(tmp_path),
+            cli_context,
             42,
             credential_name="main",
             browser_auto_open=False,

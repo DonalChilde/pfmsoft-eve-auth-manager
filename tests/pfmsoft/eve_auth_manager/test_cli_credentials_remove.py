@@ -14,18 +14,6 @@ import pfmsoft.eve_auth_manager.service as service_module
 from pfmsoft.eve_auth_manager.auth.oauth_tokens import TokenRevocationError
 from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.credentials.remove import remove_credential
-from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
-from tests import make_context
-
-
-def _make_context(tmp_path: Path) -> typer.Context:
-    """Build a minimal context object with configured settings."""
-    settings = EveAuthManagerSettings(
-        application_directory=tmp_path,
-        authorization_database_path=tmp_path / "auth.db",
-        logging_directory=tmp_path / "logs",
-    )
-    return make_context({SETTINGS_KEY: settings})
 
 
 @pytest.mark.parametrize("quiet", [False, True])
@@ -98,11 +86,12 @@ def test_remove_preserves_unexpected_failures(
 
 
 def test_remove_credential_delegates_to_auth_manager(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Remove credential should call the auth manager with the requested UUID."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("33333333-3333-3333-3333-333333333333")
     calls: dict[str, object] = {}
 
@@ -125,11 +114,12 @@ def test_remove_credential_delegates_to_auth_manager(
 
 
 def test_remove_credential_prints_confirmation_when_not_quiet(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Remove credential should print the removal confirmation in normal mode."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("44444444-4444-4444-4444-444444444444")
     printed: list[str] = []
     console_kwargs: list[dict[str, object]] = []
