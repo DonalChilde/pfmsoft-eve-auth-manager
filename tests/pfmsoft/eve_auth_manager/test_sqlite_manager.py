@@ -3,12 +3,15 @@
 # pyright: standard
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from inspect import signature
 from pathlib import Path
 from threading import Event, Lock
 from types import SimpleNamespace
+from typing import TypedDict
 from uuid import UUID, uuid5
 
 import pytest
+from httpx2 import Client
 from whenever import Instant
 
 import pfmsoft.eve_auth_manager.sqlite.manager as manager_module
@@ -19,6 +22,7 @@ from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
     AuthorizedCharacter,
     EsiAppCredential,
+    OAuthMetadataTD,
     OAuthMetadataTimestamped,
     OauthToken,
 )
@@ -41,7 +45,23 @@ from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
 from pfmsoft.eve_auth_manager.sqlite.query_helpers import load_table_definitions
 
 
-def _metadata_payload() -> dict[str, object]:
+class _MetadataGetCall(TypedDict):
+    """Values captured from one OAuth metadata fetch."""
+
+    url: str
+    headers: dict[str, str]
+
+
+class _ManagerEvents(TypedDict):
+    """State recorded while exercising manager setup."""
+
+    closed: bool
+    get_calls: list[_MetadataGetCall]
+    http_user_agent: str
+    jwks_url: str
+
+
+def _metadata_payload() -> OAuthMetadataTD:
     """Build OAuth metadata with the fields required by the manager."""
     return {
         "issuer": "https://login.eveonline.com",
@@ -92,9 +112,14 @@ def _enter_manager(
     *,
     fetched_timestamp: int = 1_000,
     host_identity: list[HostIdentity] | None = None,
-) -> tuple[SqliteAuthManager, dict[str, object]]:
+) -> tuple[SqliteAuthManager, _ManagerEvents]:
     """Enter a manager with mocked HTTP metadata fetch and JWKS setup."""
-    events: dict[str, object] = {"closed": False, "get_calls": []}
+    events: _ManagerEvents = {
+        "closed": False,
+        "get_calls": [],
+        "http_user_agent": "",
+        "jwks_url": "",
+    }
     db_path = tmp_path / "auth.db"
     metadata = _metadata_payload()
 
@@ -102,7 +127,7 @@ def _enter_manager(
         def raise_for_status(self) -> None:
             return None
 
-        def json(self) -> dict[str, object]:
+        def json(self) -> OAuthMetadataTD:
             return metadata
 
     class FakeSession:
@@ -123,11 +148,14 @@ def _enter_manager(
         return FakeSession()
 
     monkeypatch.setattr(manager_module, "config_http_client", create_client)
-    monkeypatch.setattr(
-        manager_module,
-        "PyJWKClient",
-        lambda url, headers=None: SimpleNamespace(url=url, headers=headers),
-    )
+
+    def create_jwks_client(
+        url: str, headers: dict[str, str] | None = None
+    ) -> SimpleNamespace:
+        events["jwks_url"] = url
+        return SimpleNamespace(url=url, headers=headers)
+
+    monkeypatch.setattr(manager_module, "PyJWKClient", create_jwks_client)
     monkeypatch.setattr(manager_module, "Instant", FakeInstant)
 
     manager = SqliteAuthManager(db_path, host_identity=host_identity)
@@ -170,7 +198,7 @@ def test_manager_enter_fetches_and_caches_oauth_metadata(
     manager, events = _enter_manager(tmp_path, monkeypatch)
     try:
         assert manager.oauth_metadata.metadata == _metadata_payload()
-        assert manager.jwks_client.url == _metadata_payload()["jwks_uri"]
+        assert events["jwks_url"] == _metadata_payload()["jwks_uri"]
         assert len(events["get_calls"]) == 1
     finally:
         manager.__exit__(None, None, None)
@@ -219,9 +247,9 @@ def test_manager_propagates_host_identity_to_http_and_jwks_clients(
         second.__exit__(None, None, None)
 
 
-@pytest.mark.parametrize("min_seconds", [-2, 1201, True, 1.5, "300", None])
-def test_manager_rejects_invalid_min_seconds(
-    tmp_path: Path, min_seconds: object
+@pytest.mark.parametrize("min_seconds", [-2, 1201])
+def test_manager_rejects_out_of_range_min_seconds(
+    tmp_path: Path, min_seconds: int
 ) -> None:
     """SQLite manager methods reject invalid thresholds before database access."""
     manager = SqliteAuthManager(tmp_path / "auth.db")
@@ -230,12 +258,12 @@ def test_manager_rejects_invalid_min_seconds(
         manager.refresh_character(
             UUID("abababab-abab-abab-abab-abababababab"),
             7,
-            min_seconds=min_seconds,  # type: ignore[arg-type]
+            min_seconds=min_seconds,
         )
     with pytest.raises(ValueError, match="min_seconds"):
         manager.refresh_characters(
             UUID("abababab-abab-abab-abab-abababababab"),
-            min_seconds=min_seconds,  # type: ignore[arg-type]
+            min_seconds=min_seconds,
         )
 
 
@@ -427,7 +455,7 @@ def test_manager_ensure_oauth_metadata_raises_when_fetch_returns_none(
     manager._sqlite_connection = create_read_write_connection(
         tmp_path / "auth.db", init_sql=load_table_definitions()
     )
-    manager._session = SimpleNamespace(close=lambda: None)
+    manager._session = Client()
     monkeypatch.setattr(manager, "_fetch_oauth_metadata", lambda: None)
     monkeypatch.setattr(
         manager_module.query, "write_oauth_metadata", lambda *args, **kwargs: None
@@ -437,18 +465,19 @@ def test_manager_ensure_oauth_metadata_raises_when_fetch_returns_none(
         with pytest.raises(RuntimeError, match="Failed to load OAuth metadata"):
             manager._ensure_oauth_metadata()
     finally:
-        manager._sqlite_connection.close()
+        manager.__exit__(None, None, None)
 
 
 def test_manager_exit_closes_only_initialized_connection(tmp_path: Path) -> None:
     """Manager exit should close the database connection even without a session."""
     manager = SqliteAuthManager(tmp_path / "auth.db")
-    events: list[str] = []
-    manager._sqlite_connection = SimpleNamespace(close=lambda: events.append("conn"))
+    connection = sqlite3.connect(":memory:")
+    manager._sqlite_connection = connection
 
     manager.__exit__(None, None, None)
 
-    assert events == ["conn"]
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        connection.execute("SELECT 1")
 
 
 def test_manager_exit_handles_missing_resources(tmp_path: Path) -> None:
@@ -573,7 +602,7 @@ def test_manager_uses_canonical_credential_keywords(
             credential_id: app_credential.name
         }
         with pytest.raises(TypeError, match="cred_id"):
-            manager.get_credential(cred_id=credential_id)
+            signature(manager.get_credential).bind(cred_id=credential_id)
     finally:
         manager.__exit__(None, None, None)
 

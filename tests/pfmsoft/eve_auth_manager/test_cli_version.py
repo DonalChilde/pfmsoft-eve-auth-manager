@@ -6,6 +6,7 @@ from pytest import MonkeyPatch
 
 import pfmsoft.eve_auth_manager.cli.version as version_module
 from pfmsoft.eve_auth_manager.cli.version import version
+from tests import make_context
 
 
 def test_version_runs_and_includes_project_url(monkeypatch: MonkeyPatch) -> None:
@@ -21,7 +22,7 @@ def test_version_runs_and_includes_project_url(monkeypatch: MonkeyPatch) -> None
         lambda ctx: SimpleNamespace(application_directory="/tmp/app"),
     )
 
-    version(SimpleNamespace(obj={}))
+    version(make_context({}))
 
     assert any(
         message.startswith(f"{version_module.__app_name__} version ")

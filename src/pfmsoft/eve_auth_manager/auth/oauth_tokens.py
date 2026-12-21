@@ -1,10 +1,10 @@
 """Helpers for exchanging, refreshing, revoking, and validating EVE SSO tokens."""
 
 import logging
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Awaitable, Sequence
+from typing import Any, Protocol
 
-from httpx2 import AsyncClient, Client, HTTPError
+from httpx2 import HTTPError
 from jwt import ExpiredSignatureError, PyJWKClient, decode, get_unverified_header
 from msgspec import ValidationError
 
@@ -15,6 +15,46 @@ from pfmsoft.eve_auth_manager.models import (
 from pfmsoft.eve_auth_manager.settings import USER_AGENT
 
 logger = logging.getLogger(__name__)
+
+
+class _OAuthResponse(Protocol):
+    status_code: int
+
+    def raise_for_status(self) -> object: ...
+
+    def json(self) -> Any: ...
+
+
+class OAuthSession(Protocol):
+    """Minimal synchronous client interface required for OAuth requests."""
+
+    def post(
+        self, url: str, *, headers: dict[str, str], data: dict[str, str]
+    ) -> _OAuthResponse:
+        """Submit an OAuth form request and return its response."""
+        ...
+
+
+class AsyncOAuthSession(Protocol):
+    """Minimal asynchronous client interface required for OAuth requests."""
+
+    def post(
+        self, url: str, *, headers: dict[str, str], data: dict[str, str]
+    ) -> Awaitable[_OAuthResponse]:
+        """Submit an OAuth form request and return its response."""
+        ...
+
+
+class _SigningKey(Protocol):
+    key: Any
+
+
+class JwksClient(Protocol):
+    """Minimal JWKS interface required for JWT signature validation."""
+
+    def get_signing_key(self, kid: str) -> _SigningKey:
+        """Return the signing key identified by its key ID."""
+        ...
 
 
 class TokenValidationError(Exception):
@@ -62,7 +102,7 @@ def request_token(
     authorization_code: str,
     code_verifier: str,
     token_endpoint: str,
-    session: Client,
+    session: OAuthSession,
     *,
     user_agent: str = USER_AGENT,
 ) -> dict[str, Any]:
@@ -119,7 +159,7 @@ def refresh_token(
     refresh_token: str,
     client_id: str,
     token_endpoint: str,
-    session: Client,
+    session: OAuthSession,
     *,
     user_agent: str = USER_AGENT,
 ) -> dict[str, Any]:
@@ -172,7 +212,7 @@ def revoke_refresh_token(
     refresh_token: str,
     revocation_endpoint: str,
     client_id: str,
-    session: Client,
+    session: OAuthSession,
     *,
     user_agent: str = USER_AGENT,
 ) -> Any:
@@ -226,7 +266,7 @@ async def async_request_token(
     authorization_code: str,
     code_verifier: str,
     token_endpoint: str,
-    session: AsyncClient,
+    session: AsyncOAuthSession | None,
     *,
     user_agent: str = USER_AGENT,
 ) -> dict[str, Any]:
@@ -250,7 +290,7 @@ async def async_request_token(
         NewTokenRequestError: If the HTTP request fails or the response cannot
             be processed.
     """
-    if not session:
+    if session is None:
         raise ValueError("session must be initialized to request token.")
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -288,7 +328,7 @@ async def async_refresh_token(
     refresh_token: str,
     client_id: str,
     token_endpoint: str,
-    session: AsyncClient,
+    session: AsyncOAuthSession | None,
     *,
     user_agent: str = USER_AGENT,
 ) -> dict[str, Any]:
@@ -310,7 +350,7 @@ async def async_refresh_token(
         TokenRefreshError: If the HTTP request fails or the response cannot be
             processed.
     """
-    if not session:
+    if session is None:
         raise ValueError("session must be initialized to refresh token.")
     headers = {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -346,7 +386,7 @@ async def async_revoke_refresh_token(
     refresh_token: str,
     revocation_endpoint: str,
     client_id: str,
-    session: AsyncClient,
+    session: AsyncOAuthSession,
     *,
     user_agent: str = USER_AGENT,
 ) -> Any:
@@ -403,7 +443,7 @@ async def async_revoke_refresh_token(
 
 def validate_jwt_token(
     access_token: str,
-    jwks_client: PyJWKClient | None,
+    jwks_client: JwksClient | None,
     audience: str,
     issuers: Sequence[str],
     user_agent: str | None = None,

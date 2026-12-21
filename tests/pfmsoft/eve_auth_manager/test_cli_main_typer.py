@@ -36,6 +36,7 @@ from pfmsoft.eve_auth_manager.protocols import (
 )
 from pfmsoft.eve_auth_manager.service import EveAuthManager
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+from tests import make_context
 
 
 def test_default_options_initializes_context_and_logging(
@@ -48,7 +49,7 @@ def test_default_options_initializes_context_and_logging(
         authorization_database_path=tmp_path / "auth.db",
         logging_directory=tmp_path / "logs",
     )
-    ctx = SimpleNamespace(obj=None, invoked_subcommand="credentials")
+    ctx = make_context(None, invoked_subcommand="credentials")
     calls: dict[str, object] = {}
 
     monkeypatch.setattr(
@@ -70,7 +71,7 @@ def test_default_options_initializes_context_and_logging(
         lambda message: calls.__setitem__("message", message),
     )
 
-    main_typer.default_options(ctx)  # type: ignore[arg-type]
+    main_typer.default_options(ctx)
 
     assert ctx.obj == {SETTINGS_KEY: settings, "_eve_auth_manager_standalone": True}
     initialize.assert_called_once_with(settings)
@@ -121,8 +122,8 @@ def test_util_initialization_replaces_context_with_reloaded_settings(
         logging_directory=tmp_path / "logs",
         log_level="ERROR",
     )
-    ctx = SimpleNamespace(
-        obj={
+    ctx = make_context(
+        {
             SETTINGS_KEY: original,
             "_eve_auth_manager_standalone": True,
         },
@@ -132,7 +133,7 @@ def test_util_initialization_replaces_context_with_reloaded_settings(
     monkeypatch.setattr(util_cli, "setup_logging", MagicMock())
     monkeypatch.setattr(util_cli.logger, "info", MagicMock())
 
-    util_cli.initialize_standalone_util(ctx)  # type: ignore[arg-type]
+    util_cli.initialize_standalone_util(ctx)
 
     assert ctx.obj[SETTINGS_KEY] is reloaded
 

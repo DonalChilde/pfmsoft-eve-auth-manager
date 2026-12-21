@@ -3,12 +3,12 @@
 import json
 import sqlite3
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Self
 from unittest.mock import MagicMock
 from uuid import UUID
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.credentials.add as add_module
@@ -18,16 +18,17 @@ from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.credentials.add import add_credentials
 from pfmsoft.eve_auth_manager.models import EsiAppCredential
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+from tests import make_context
 
 
-def _make_context(tmp_path: Path) -> SimpleNamespace:
+def _make_context(tmp_path: Path) -> typer.Context:
     """Build a minimal context object with configured settings."""
     settings = EveAuthManagerSettings(
         application_directory=tmp_path,
         authorization_database_path=tmp_path / "auth.db",
         logging_directory=tmp_path / "logs",
     )
-    return SimpleNamespace(obj={SETTINGS_KEY: settings})
+    return make_context({SETTINGS_KEY: settings})
 
 
 @pytest.mark.parametrize("quiet", [False, True])
@@ -155,7 +156,7 @@ def test_add_credentials_reads_json_from_stdin(
         ),
     )
 
-    add_credentials(ctx, quiet=True)  # type: ignore[arg-type]
+    add_credentials(ctx, quiet=True)
 
     assert calls["credentials"] == EsiAppCredential(
         name="Main App",
@@ -202,7 +203,7 @@ def test_add_credentials_reads_json_from_file(
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
-    add_credentials(ctx, credentials_file=creds_path, quiet=True)  # type: ignore[arg-type]
+    add_credentials(ctx, credentials_file=creds_path, quiet=True)
 
     assert calls["credentials"] == EsiAppCredential(
         name="Backup App",
@@ -258,7 +259,7 @@ def test_add_credentials_reports_file_load_and_success_when_not_quiet(
     monkeypatch.setattr(add_module, "Console", FakeConsole)
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
-    add_credentials(ctx, credentials_file=creds_path, quiet=False)  # type: ignore[arg-type]
+    add_credentials(ctx, credentials_file=creds_path, quiet=False)
 
     assert console_kwargs == [{"stderr": True}]
     assert printed == [

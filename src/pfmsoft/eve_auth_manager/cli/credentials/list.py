@@ -7,7 +7,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 import typer
-from mdformat import text as mdformat_text  # type: ignore
+from mdformat import text as mdformat_text
 from rich.console import Console
 from rich.markdown import Markdown
 from whenever import Instant

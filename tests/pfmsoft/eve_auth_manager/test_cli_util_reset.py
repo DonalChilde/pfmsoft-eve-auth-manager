@@ -2,7 +2,6 @@
 
 import sqlite3
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -14,24 +13,25 @@ import pfmsoft.eve_auth_manager.cli.util.reset as reset_module
 from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.util.reset import reset_database
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+from tests import make_context
 
 
-def _make_context(tmp_path: Path) -> SimpleNamespace:
+def _make_context(tmp_path: Path) -> typer.Context:
     """Build a minimal context object with configured settings."""
     settings = EveAuthManagerSettings(
         application_directory=tmp_path,
         authorization_database_path=tmp_path / "auth.db",
         logging_directory=tmp_path / "logs",
     )
-    return SimpleNamespace(obj={SETTINGS_KEY: settings})
+    return make_context({SETTINGS_KEY: settings})
 
 
 def test_reset_database_rejects_quiet_without_force() -> None:
     """Quiet mode should require force mode before any destructive action."""
-    ctx = SimpleNamespace(obj=None)
+    ctx = make_context(None)
 
     with pytest.raises(typer.BadParameter, match="Cannot use --quiet without --force"):
-        reset_database(ctx, force=False, quiet=True)  # type: ignore[arg-type]
+        reset_database(ctx, force=False, quiet=True)
 
 
 def test_reset_database_force_recreates_database(
@@ -46,7 +46,7 @@ def test_reset_database_force_recreates_database(
     )
 
     with pytest.raises(typer.Exit):
-        reset_database(ctx, force=True, quiet=True)  # type: ignore[arg-type]
+        reset_database(ctx, force=True, quiet=True)
 
     reset.assert_called_once_with(tmp_path / "auth.db")
 
@@ -64,7 +64,7 @@ def test_reset_database_aborts_when_confirmation_declined(
     monkeypatch.setattr(reset_module.typer, "confirm", MagicMock(return_value=False))
 
     with pytest.raises(typer.Exit) as exc_info:
-        reset_database(ctx, force=False, quiet=False)  # type: ignore[arg-type]
+        reset_database(ctx, force=False, quiet=False)
 
     assert exc_info.value.exit_code in (None, 0)
     assert db_path.exists()
@@ -83,7 +83,7 @@ def test_reset_database_recreates_database_after_confirmation(
     monkeypatch.setattr(reset_module.maintenance, "reset_database", reset)
 
     with pytest.raises(typer.Exit) as exc_info:
-        reset_database(ctx, force=False, quiet=False)  # type: ignore[arg-type]
+        reset_database(ctx, force=False, quiet=False)
 
     assert exc_info.value.exit_code in (None, 0)
     reset.assert_called_once_with(db_path)
@@ -97,7 +97,7 @@ def test_reset_database_propagates_reset_failure(
     monkeypatch.setattr(reset_module.maintenance, "reset_database", reset)
 
     with pytest.raises(RuntimeError, match="reset failed"):
-        reset_database(_make_context(tmp_path), force=True, quiet=True)  # type: ignore[arg-type]
+        reset_database(_make_context(tmp_path), force=True, quiet=True)
 
 
 @pytest.mark.parametrize(

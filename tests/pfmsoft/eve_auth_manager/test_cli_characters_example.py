@@ -2,7 +2,6 @@
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 from uuid import UUID
 
@@ -22,16 +21,17 @@ from pfmsoft.eve_auth_manager.protocols import (
 )
 from pfmsoft.eve_auth_manager.service import CharacterAttributesRequestError
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+from tests import make_context
 
 
-def _make_context(tmp_path: Path) -> SimpleNamespace:
+def _make_context(tmp_path: Path) -> typer.Context:
     """Build a minimal context object with configured settings."""
     settings = EveAuthManagerSettings(
         application_directory=tmp_path,
         authorization_database_path=tmp_path / "auth.db",
         logging_directory=tmp_path / "logs",
     )
-    return SimpleNamespace(obj={SETTINGS_KEY: settings})
+    return make_context({SETTINGS_KEY: settings})
 
 
 @pytest.mark.parametrize("quiet", [False, True])
@@ -135,4 +135,4 @@ def test_example_requires_selectors(tmp_path: Path) -> None:
 
     ctx = _make_context(tmp_path)
     with pytest.raises(typer.BadParameter, match="Either --credential-id"):
-        example(ctx, character_id=42)  # type: ignore[arg-type]
+        example(ctx, character_id=42)

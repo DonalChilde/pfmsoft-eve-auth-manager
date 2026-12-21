@@ -1,7 +1,6 @@
 """Tests for shared CLI helper functions."""
 
 from pathlib import Path
-from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
@@ -14,6 +13,7 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     get_stdin,
 )
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+from tests import make_context
 
 
 def test_get_auth_manager_settings_from_context_returns_stored_settings() -> None:
@@ -23,9 +23,9 @@ def test_get_auth_manager_settings_from_context_returns_stored_settings() -> Non
         authorization_database_path=Path("/tmp/auth.db"),
         logging_directory=Path("/tmp/logs"),
     )
-    ctx = SimpleNamespace(obj={SETTINGS_KEY: settings})
+    ctx = make_context({SETTINGS_KEY: settings})
 
-    result = get_auth_manager_settings_from_context(ctx)  # type: ignore[arg-type]
+    result = get_auth_manager_settings_from_context(ctx)
 
     assert result is settings
 
@@ -35,10 +35,10 @@ def test_get_auth_manager_settings_from_context_requires_expected_key(
     obj: object,
 ) -> None:
     """Context helper should fail when settings are missing from context.obj."""
-    ctx = SimpleNamespace(obj=obj)
+    ctx = make_context(obj)
 
     with pytest.raises(ValueError, match="Auth Manager settings not found"):
-        get_auth_manager_settings_from_context(ctx)  # type: ignore[arg-type]
+        get_auth_manager_settings_from_context(ctx)
 
 
 def test_get_stdin_returns_redirected_input(monkeypatch: pytest.MonkeyPatch) -> None:

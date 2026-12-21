@@ -20,16 +20,17 @@ from pfmsoft.eve_auth_manager.cli.characters.refresh import refresh
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
 from pfmsoft.eve_auth_manager.protocols import CharacterIdentityMismatchError
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+from tests import make_context
 
 
-def _make_context(tmp_path: Path) -> SimpleNamespace:
+def _make_context(tmp_path: Path) -> typer.Context:
     """Build a minimal context object with configured settings."""
     settings = EveAuthManagerSettings(
         application_directory=tmp_path,
         authorization_database_path=tmp_path / "auth.db",
         logging_directory=tmp_path / "logs",
     )
-    return SimpleNamespace(obj={SETTINGS_KEY: settings})
+    return make_context({SETTINGS_KEY: settings})
 
 
 def _make_character(*, credential_id: UUID, character_id: int) -> AuthorizedCharacter:
@@ -55,7 +56,7 @@ def test_refresh_requires_credential_selector(tmp_path: Path) -> None:
     ctx = _make_context(tmp_path)
 
     with pytest.raises(typer.BadParameter, match="Either --credential-id"):
-        refresh(ctx, quiet=True)  # type: ignore[arg-type]
+        refresh(ctx, quiet=True)
 
 
 @pytest.mark.parametrize(
@@ -209,7 +210,7 @@ def test_refresh_single_character_delegates_to_refresh_character(
         character_id=55,
         min_seconds=180,
         quiet=True,
-    )  # type: ignore[arg-type]
+    )
 
     assert calls["get_credential"] == {
         "credential_id": credential_id,
@@ -267,7 +268,7 @@ def test_refresh_all_characters_exits_cleanly_when_none_found(
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     with pytest.raises(typer.Exit) as exc_info:
-        refresh(ctx, credential_name="main", quiet=True)  # type: ignore[arg-type]
+        refresh(ctx, credential_name="main", quiet=True)
 
     assert exc_info.value.exit_code == 0
     assert calls["get_credential"] == {"credential_id": None, "credential_name": "main"}
@@ -319,7 +320,7 @@ def test_refresh_all_characters_prints_updated_entries(
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
-    refresh(ctx, credential_name="main", min_seconds=450, quiet=False)  # type: ignore[arg-type]
+    refresh(ctx, credential_name="main", min_seconds=450, quiet=False)
 
     assert capsys.readouterr().out == (
         "# Processed characters:\n\n- 7: Character 7\n- 9: Character 9\n"

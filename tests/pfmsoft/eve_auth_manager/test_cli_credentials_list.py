@@ -1,7 +1,6 @@
 """Tests for list credential markdown generation."""
 
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Self
 from uuid import UUID
 
@@ -19,16 +18,17 @@ from pfmsoft.eve_auth_manager.cli.credentials.list import (
 )
 from pfmsoft.eve_auth_manager.models import AuthCredential
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+from tests import make_context
 
 
-def _make_context(tmp_path: Path) -> SimpleNamespace:
+def _make_context(tmp_path: Path) -> typer.Context:
     """Build a minimal context object with configured settings."""
     settings = EveAuthManagerSettings(
         application_directory=tmp_path,
         authorization_database_path=tmp_path / "auth.db",
         logging_directory=tmp_path / "logs",
     )
-    return SimpleNamespace(obj={SETTINGS_KEY: settings})
+    return make_context({SETTINGS_KEY: settings})
 
 
 def _make_credential(
@@ -145,7 +145,7 @@ def test_list_exits_cleanly_when_no_credentials(
     monkeypatch.setattr(list_module, "_get_credentials_details", lambda *args: [])
 
     with pytest.raises(typer.Exit) as exc_info:
-        list_credentials(ctx, quiet=True)  # type: ignore[arg-type]
+        list_credentials(ctx, quiet=True)
 
     assert exc_info.value.exit_code == 0
 
@@ -175,7 +175,7 @@ def test_list_prints_plain_summary_to_stdout(
         lambda credential_details: "# Summary\n\nbody",
     )
 
-    list_credentials(ctx, plain=True, quiet=True)  # type: ignore[arg-type]
+    list_credentials(ctx, plain=True, quiet=True)
 
     assert capsys.readouterr().out == "# Summary\n\nbody\n"
 
@@ -206,7 +206,7 @@ def test_list_writes_detailed_output_to_file(
         lambda credential_details: "# Detail\n\ncontent",
     )
 
-    list_credentials(  # type: ignore[arg-type]
+    list_credentials(
         ctx,
         file_path=output_path,
         overwrite=True,
@@ -381,7 +381,7 @@ def test_list_prints_rich_markdown_to_stdout(
         lambda credential_details: "# Detail\n\ncontent",
     )
 
-    list_credentials(ctx, plain=False, quiet=False)  # type: ignore[arg-type]
+    list_credentials(ctx, plain=False, quiet=False)
 
     assert console_kwargs == [{"stderr": True}, {}]
     assert printed == [("markdown", "# Detail\n\ncontent")]

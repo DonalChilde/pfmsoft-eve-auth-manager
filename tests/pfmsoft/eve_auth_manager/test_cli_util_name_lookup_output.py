@@ -21,7 +21,7 @@ def test_search_stdout_writes_json(
         def raise_for_status(self) -> None:
             return None
 
-        def json(self) -> dict[str, list[dict[str, object]]]:
+        def json(self) -> dict[str, list[dict[str, int | str]]]:
             return expected
 
     class FakeSession:
@@ -60,7 +60,7 @@ def test_search_writes_results_to_file(
         def raise_for_status(self) -> None:
             return None
 
-        def json(self) -> dict[str, list[dict[str, object]]]:
+        def json(self) -> dict[str, list[dict[str, int | str]]]:
             return expected
 
     class FakeSession:
@@ -136,7 +136,7 @@ def test_search_rich_stdout_prints_results_and_status_message(
         def raise_for_status(self) -> None:
             return None
 
-        def json(self) -> dict[str, list[dict[str, object]]]:
+        def json(self) -> dict[str, list[dict[str, int | str]]]:
             return expected
 
     class FakeSession:
@@ -187,7 +187,7 @@ def test_search_writes_results_to_file_reports_output_path(
         def raise_for_status(self) -> None:
             return None
 
-        def json(self) -> dict[str, list[dict[str, object]]]:
+        def json(self) -> dict[str, list[dict[str, int | str]]]:
             return expected
 
     class FakeSession:

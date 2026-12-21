@@ -16,6 +16,11 @@ from pfmsoft.eve_auth_manager.models import (
     OauthToken,
     ValidatedToken,
 )
+from tests import (
+    AsyncOAuthSessionStub,
+    JwksClientStub,
+    OAuthSessionStub,
+)
 
 
 def _oauth_metadata() -> OAuthMetadataTimestamped:
@@ -39,8 +44,8 @@ def test_token_tool_request_refresh_revoke_validate_and_create_wrappers(
 ) -> None:
     """Synchronous wrappers should delegate to oauth helpers with metadata."""
     metadata = _oauth_metadata()
-    session = object()
-    jwks_client = object()
+    session = OAuthSessionStub()
+    jwks_client = JwksClientStub()
     events: dict[str, dict[str, object]] = {}
 
     def fake_request_token(**kwargs: object) -> dict[str, object]:
@@ -119,7 +124,7 @@ def test_token_tool_request_refresh_revoke_validate_and_create_wrappers(
     )
     validated = token_tools.validate_token(
         "jwt-token",
-        jwks_client=jwks_client,  # type: ignore[arg-type]
+        jwks_client=jwks_client,
         oauth_metadata=metadata,
     )
     created = token_tools.create_character_token(
@@ -172,7 +177,7 @@ def test_async_token_tool_wrappers_delegate_to_async_oauth_helpers(
 ) -> None:
     """Async wrappers should delegate and wrap results in OauthToken."""
     metadata = _oauth_metadata()
-    session = object()
+    session = AsyncOAuthSessionStub()
     events: dict[str, dict[str, object]] = {}
 
     async def fake_request_token(**kwargs: object) -> dict[str, object]:
@@ -202,7 +207,7 @@ def test_async_token_tool_wrappers_delegate_to_async_oauth_helpers(
 
     requested = asyncio.run(
         token_tools.async_request_new_token(
-            session,  # type: ignore[arg-type]
+            session,
             client_id="client-id",
             authorization_code="auth-code",
             code_verifier="verifier",
@@ -212,7 +217,7 @@ def test_async_token_tool_wrappers_delegate_to_async_oauth_helpers(
     )
     refreshed = asyncio.run(
         token_tools.async_refresh_existing_token(
-            session,  # type: ignore[arg-type]
+            session,
             refresh_token="refresh-me",
             client_id="client-id",
             oauth_metadata=metadata,
@@ -257,7 +262,7 @@ def test_sync_token_wrappers_reject_invalid_provider_responses(
     with pytest.raises(error_type, match="invalid token response"):
         if operation == "request":
             token_tools.request_new_token(
-                object(),  # type: ignore[arg-type]
+                OAuthSessionStub(),
                 client_id="client-id",
                 authorization_code="auth-code",
                 code_verifier="verifier",
@@ -265,7 +270,7 @@ def test_sync_token_wrappers_reject_invalid_provider_responses(
             )
         else:
             token_tools.refresh_existing_token(
-                object(),  # type: ignore[arg-type]
+                OAuthSessionStub(),
                 refresh_token="refresh",
                 client_id="client-id",
                 oauth_metadata=metadata,
@@ -305,7 +310,7 @@ def test_async_token_wrappers_reject_invalid_provider_responses(
         if operation == "request":
             asyncio.run(
                 token_tools.async_request_new_token(
-                    object(),  # type: ignore[arg-type]
+                    AsyncOAuthSessionStub(),
                     client_id="client-id",
                     authorization_code="auth-code",
                     code_verifier="verifier",
@@ -315,7 +320,7 @@ def test_async_token_wrappers_reject_invalid_provider_responses(
         else:
             asyncio.run(
                 token_tools.async_refresh_existing_token(
-                    object(),  # type: ignore[arg-type]
+                    AsyncOAuthSessionStub(),
                     refresh_token="refresh",
                     client_id="client-id",
                     oauth_metadata=metadata,
@@ -336,6 +341,6 @@ def test_validate_token_rejects_invalid_decoded_claims(
     with pytest.raises(DecodeTokenError, match="invalid token claims"):
         token_tools.validate_token(
             "access-token",
-            jwks_client=object(),  # type: ignore[arg-type]
+            jwks_client=JwksClientStub(),
             oauth_metadata=_oauth_metadata(),
         )

@@ -1,12 +1,12 @@
 """Tests for the credentials remove CLI command."""
 
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Self
 from unittest.mock import MagicMock
 from uuid import UUID
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.credentials.remove as remove_module
@@ -15,16 +15,17 @@ from pfmsoft.eve_auth_manager.auth.oauth_tokens import TokenRevocationError
 from pfmsoft.eve_auth_manager.cli import main_typer
 from pfmsoft.eve_auth_manager.cli.credentials.remove import remove_credential
 from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
+from tests import make_context
 
 
-def _make_context(tmp_path: Path) -> SimpleNamespace:
+def _make_context(tmp_path: Path) -> typer.Context:
     """Build a minimal context object with configured settings."""
     settings = EveAuthManagerSettings(
         application_directory=tmp_path,
         authorization_database_path=tmp_path / "auth.db",
         logging_directory=tmp_path / "logs",
     )
-    return SimpleNamespace(obj={SETTINGS_KEY: settings})
+    return make_context({SETTINGS_KEY: settings})
 
 
 @pytest.mark.parametrize("quiet", [False, True])
@@ -118,7 +119,7 @@ def test_remove_credential_delegates_to_auth_manager(
 
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
-    remove_credential(ctx, credential_id, quiet=True)  # type: ignore[arg-type]
+    remove_credential(ctx, credential_id, quiet=True)
 
     assert calls["credential_id"] == credential_id
 
@@ -154,7 +155,7 @@ def test_remove_credential_prints_confirmation_when_not_quiet(
     monkeypatch.setattr(remove_module, "Console", FakeConsole)
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
-    remove_credential(ctx, credential_id, quiet=False)  # type: ignore[arg-type]
+    remove_credential(ctx, credential_id, quiet=False)
 
     assert console_kwargs == [{"stderr": True}]
     assert printed == [

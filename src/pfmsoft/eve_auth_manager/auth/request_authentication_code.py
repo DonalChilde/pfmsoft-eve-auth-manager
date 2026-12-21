@@ -110,7 +110,7 @@ def generate_request_params(
 def start_web_server_and_listen_for_code(
     redirect_url: str,
     expected_state: str,
-    timeout_seconds: int = 300,
+    timeout_seconds: float = 300,
 ) -> str:
     """Start a local callback server and wait for an OAuth authorization code.
 
@@ -144,7 +144,7 @@ def start_web_server_and_listen_for_code(
         callback_port = 443 if parsed_callback.scheme == "https" else 80
     callback_path = parsed_callback.path or "/"
 
-    result: dict[str, str | None] = {"code": None, "error": None}
+    result: dict[str, str] = {}
     callback_received = threading.Event()
 
     class OAuthCallbackHandler(BaseHTTPRequestHandler):
@@ -233,13 +233,15 @@ def start_web_server_and_listen_for_code(
                 f"Timed out after {timeout_seconds} seconds waiting for OAuth callback"
             )
 
-        if result["error"]:
-            raise ValueError(result["error"])
+        error = result.get("error")
+        if error is not None:
+            raise ValueError(error)
 
-        if not result["code"]:
+        code = result.get("code")
+        if code is None:
             raise RuntimeError("OAuth callback completed without an authorization code")
 
-        return result["code"]
+        return code
     finally:
         server.shutdown()
         server.server_close()
