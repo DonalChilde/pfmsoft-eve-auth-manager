@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 from uuid import UUID
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.cli.authorize as authorize_module
@@ -41,6 +42,7 @@ from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettin
 def test_default_options_initializes_context_and_logging(
     monkeypatch,
     tmp_path: Path,
+    typer_context: typer.Context,
 ) -> None:
     """Default callback should store settings and initialize logging."""
     settings = EveAuthManagerSettings(
@@ -48,7 +50,8 @@ def test_default_options_initializes_context_and_logging(
         authorization_database_path=tmp_path / "auth.db",
         logging_directory=tmp_path / "logs",
     )
-    ctx = SimpleNamespace(obj=None, invoked_subcommand="credentials")
+    ctx = typer_context
+    ctx.invoked_subcommand = "credentials"
     calls: dict[str, object] = {}
 
     monkeypatch.setattr(
@@ -70,7 +73,7 @@ def test_default_options_initializes_context_and_logging(
         lambda message: calls.__setitem__("message", message),
     )
 
-    main_typer.default_options(ctx)  # type: ignore[arg-type]
+    main_typer.default_options(ctx)
 
     assert ctx.obj == {SETTINGS_KEY: settings, "_eve_auth_manager_standalone": True}
     initialize.assert_called_once_with(settings)
@@ -107,7 +110,7 @@ def test_main_app_help_lists_top_level_command_groups(
 
 
 def test_util_initialization_replaces_context_with_reloaded_settings(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, typer_context: typer.Context
 ) -> None:
     """Utility commands should receive config-derived settings after initialization."""
     original = EveAuthManagerSettings(
@@ -121,18 +124,14 @@ def test_util_initialization_replaces_context_with_reloaded_settings(
         logging_directory=tmp_path / "logs",
         log_level="ERROR",
     )
-    ctx = SimpleNamespace(
-        obj={
-            SETTINGS_KEY: original,
-            "_eve_auth_manager_standalone": True,
-        },
-        invoked_subcommand="check",
-    )
+    ctx = typer_context
+    ctx.obj = {SETTINGS_KEY: original, "_eve_auth_manager_standalone": True}
+    ctx.invoked_subcommand = "check"
     monkeypatch.setattr(util_cli, "initialize_app", MagicMock(return_value=reloaded))
     monkeypatch.setattr(util_cli, "setup_logging", MagicMock())
     monkeypatch.setattr(util_cli.logger, "info", MagicMock())
 
-    util_cli.initialize_standalone_util(ctx)  # type: ignore[arg-type]
+    util_cli.initialize_standalone_util(ctx)
 
     assert ctx.obj[SETTINGS_KEY] is reloaded
 

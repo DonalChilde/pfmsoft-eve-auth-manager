@@ -1,6 +1,7 @@
 """Tests for application logging configuration."""
 
 import logging
+import logging.handlers
 from pathlib import Path
 
 import pfmsoft.eve_auth_manager.logging_config as logging_config_module

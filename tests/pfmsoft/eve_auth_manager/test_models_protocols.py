@@ -10,6 +10,7 @@ import pfmsoft.eve_auth_manager.models as models_module
 from pfmsoft.eve_auth_manager.models import (
     AuthorizedCharacter,
     AuthorizedDict,
+    OAuthMetadataTD,
     OAuthMetadataTimestamped,
     OauthToken,
     ValidatedToken,
@@ -90,7 +91,7 @@ def test_oauth_metadata_timestamped_properties_normalize_and_forward_values(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """OAuth metadata wrapper should normalize issuers and expose endpoints."""
-    metadata = {
+    metadata: OAuthMetadataTD = {
         "issuer": "https://issuer.example",
         "authorization_endpoint": "https://issuer.example/authorize",
         "token_endpoint": "https://issuer.example/token",

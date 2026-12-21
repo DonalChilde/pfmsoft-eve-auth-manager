@@ -11,6 +11,7 @@ import pfmsoft.eve_auth_manager.sqlite.manager as sqlite_manager_module
 from pfmsoft.eve_auth_manager.auth.request_authentication_code import (
     AuthenticationRequestParams,
 )
+from pfmsoft.eve_auth_manager.min_seconds import validate_min_seconds
 from pfmsoft.eve_auth_manager.models import (
     AuthCredential,
     AuthorizedCharacter,
@@ -329,11 +330,11 @@ def test_get_authorization_payload_passes_force_refresh_sentinel(
     )
 
 
-@pytest.mark.parametrize("min_seconds", [-2, 1201, True, 1.5, "300", None])
+@pytest.mark.parametrize("min_seconds", [-2, 1201])
 def test_managed_api_rejects_invalid_min_seconds(
     tmp_path: Path,
     authorization_setup: tuple[MagicMock, MagicMock, MagicMock],
-    min_seconds: object,
+    min_seconds: int,
 ) -> None:
     """Managed service methods reject out-of-range and non-integer thresholds."""
     manager, _, _ = authorization_setup
@@ -345,11 +346,20 @@ def test_managed_api_rejects_invalid_min_seconds(
         service.get_authorization_payload(
             credential_id=CREDENTIAL_ID,
             character_id=42,
-            min_seconds=min_seconds,  # type: ignore[arg-type]
+            min_seconds=min_seconds,
         )
 
     manager.get_credential.assert_not_called()
     manager.refresh_character.assert_not_called()
+
+
+@pytest.mark.parametrize("min_seconds", [True, 1.5, "300", None])
+def test_min_seconds_validator_rejects_non_integer_values(
+    min_seconds: object,
+) -> None:
+    """Reject values outside the declared integer type at runtime."""
+    with pytest.raises(ValueError, match="min_seconds"):
+        validate_min_seconds(min_seconds)
 
 
 def test_get_authorization_payload_requires_credential_selector(

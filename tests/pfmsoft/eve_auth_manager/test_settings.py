@@ -2,7 +2,7 @@
 
 import tomllib
 from pathlib import Path
-from typing import BinaryIO, TextIO
+from typing import IO, Any
 
 import msgspec
 import pytest
@@ -198,8 +198,8 @@ def test_initialize_config_does_not_replace_a_concurrently_created_file(
     original_open = Path.open
 
     def create_file_before_exclusive_open(
-        path: Path, mode: str = "r", *args: object, **kwargs: object
-    ) -> BinaryIO | TextIO:
+        path: Path, mode: str = "r", *args: Any, **kwargs: Any
+    ) -> IO[Any]:
         if path == config_path and mode == "x":
             with original_open(path, "x", encoding="utf-8") as config_file:
                 config_file.write("# concurrent config\n")

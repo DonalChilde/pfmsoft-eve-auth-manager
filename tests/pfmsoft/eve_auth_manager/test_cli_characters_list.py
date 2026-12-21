@@ -17,17 +17,6 @@ from pfmsoft.eve_auth_manager.cli.characters.list import (
     list_characters_summary,
 )
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter, OauthToken
-from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettings
-
-
-def _make_context(tmp_path: Path) -> SimpleNamespace:
-    """Build a minimal context object with configured settings."""
-    settings = EveAuthManagerSettings(
-        application_directory=tmp_path,
-        authorization_database_path=tmp_path / "auth.db",
-        logging_directory=tmp_path / "logs",
-    )
-    return SimpleNamespace(obj={SETTINGS_KEY: settings})
 
 
 def _make_character(*, credential_id: UUID, character_id: int) -> AuthorizedCharacter:
@@ -136,20 +125,23 @@ def test_character_summary_lists_requested_columns() -> None:
     )
 
 
-def test_list_requires_credential_selector(tmp_path: Path) -> None:
+def test_list_requires_credential_selector(
+    cli_context: typer.Context, tmp_path: Path
+) -> None:
     """Display should require either a credential ID or credential name."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
 
     with pytest.raises(typer.BadParameter, match="Either --credential-id"):
-        list_characters(ctx, quiet=True)  # type: ignore[arg-type]
+        list_characters(ctx, quiet=True)
 
 
 def test_list_exits_cleanly_when_no_characters_found(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Display should exit successfully when no characters exist for a credential."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     resolved_cred_id = UUID("12121212-1212-1212-1212-121212121212")
 
     class FakeManager:
@@ -174,18 +166,19 @@ def test_list_exits_cleanly_when_no_characters_found(
     monkeypatch.setattr(service_module, "SqliteAuthManager", lambda path: FakeManager())
 
     with pytest.raises(typer.Exit) as exc_info:
-        list_characters(ctx, credential_name="main", quiet=True)  # type: ignore[arg-type]
+        list_characters(ctx, credential_name="main", quiet=True)
 
     assert exc_info.value.exit_code == 0
 
 
 def test_list_prints_plain_detailed_markdown_to_stdout(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Display should print plain markdown for a detailed single-character view."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     credential_id = UUID("13131313-1313-1313-1313-131313131313")
     character = _make_character(credential_id=credential_id, character_id=42)
 
@@ -220,20 +213,21 @@ def test_list_prints_plain_detailed_markdown_to_stdout(
 
     list_characters(
         ctx, credential_id=credential_id, character_id=42, plain=True, quiet=True
-    )  # type: ignore[arg-type]
+    )
 
     assert capsys.readouterr().out == "# Character Detail\n\nbody\n"
 
 
 @pytest.mark.parametrize("quiet", [False, True])
 def test_list_writes_summary_markdown_to_file(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
     quiet: bool,
 ) -> None:
     """Display should write summary markdown to a requested file path."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     resolved_cred_id = UUID("14141414-1414-1414-1414-141414141414")
     characters = [
         _make_character(credential_id=resolved_cred_id, character_id=7),
@@ -267,7 +261,7 @@ def test_list_writes_summary_markdown_to_file(
         lambda requested_characters: "# Characters Summary\n\ncontent",
     )
 
-    list_characters(  # type: ignore[arg-type]
+    list_characters(
         ctx,
         credential_name="main",
         file_path=output_path,
@@ -284,11 +278,12 @@ def test_list_writes_summary_markdown_to_file(
 
 
 def test_list_prints_rich_markdown_to_stdout(
+    cli_context: typer.Context,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Display should render markdown through Rich when plain mode is off."""
-    ctx = _make_context(tmp_path)
+    ctx = cli_context
     resolved_cred_id = UUID("15151515-1515-1515-1515-151515151515")
     printed: list[object] = []
     console_kwargs: list[dict[str, object]] = []
@@ -329,7 +324,7 @@ def test_list_prints_rich_markdown_to_stdout(
         lambda requested_characters: "# Characters Summary\n\ncontent",
     )
 
-    list_characters(ctx, credential_name="main", plain=False, quiet=False)  # type: ignore[arg-type]
+    list_characters(ctx, credential_name="main", plain=False, quiet=False)
 
     assert console_kwargs == [{"stderr": True}, {}]
     assert printed == [("markdown", "# Characters Summary\n\ncontent")]
