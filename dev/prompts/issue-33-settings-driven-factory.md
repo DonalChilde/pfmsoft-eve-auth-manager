@@ -1,6 +1,6 @@
 # Plan: Add a settings-driven Eve Auth manager factory
 
-**Status:** Proposed.
+**Status:** Implemented.
 
 **Issue:** [#33](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/issues/33)
 
@@ -42,8 +42,7 @@ def create_eve_auth_manager(
     settings: EveAuthManagerSettings,
     *,
     host_identity: Sequence[HostIdentity] | None = None,
-) -> EveAuthManager:
-    ...
+) -> EveAuthManager: ...
 ```
 
 The factory must:
@@ -207,6 +206,12 @@ separately requests a release.
 - Focused tests pass before the full suite.
 
 ## Verification
+
+Implementation verification completed:
+
+- `uv run pytest`: 641 tests passed.
+- `uv run ruff check`: passed.
+- `uv run ruff format --check`: passed.
 
 Run the smallest relevant tests first:
 

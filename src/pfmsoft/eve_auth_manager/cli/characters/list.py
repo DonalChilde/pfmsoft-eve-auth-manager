@@ -18,9 +18,11 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     validate_output_path,
 )
 from pfmsoft.eve_auth_manager.models import AuthorizedCharacter
-from pfmsoft.eve_auth_manager.service import EveAuthManager
+from pfmsoft.eve_auth_manager.service import create_eve_auth_manager
 from pfmsoft.eve_auth_manager.snippets.markdown_tables import MarkdownTable
 from pfmsoft.eve_auth_manager.snippets.save_text import save_text_file
+
+EveAuthManager = create_eve_auth_manager
 
 app = typer.Typer(no_args_is_help=True, help="List the currently stored characters.")
 
@@ -146,7 +148,7 @@ def list_characters(
     settings = get_auth_manager_settings_from_context(ctx)
     with (
         report_missing_entities(),
-        EveAuthManager(settings.authorization_database_path) as auth_manager,
+        EveAuthManager(settings) as auth_manager,
     ):
         credentials = auth_manager.get_credential(
             credential_id=credential_id, credential_name=credential_name

@@ -26,7 +26,9 @@ from pfmsoft.eve_auth_manager.protocols import (
     CharacterNotFoundError,
     CredentialNotFoundError,
 )
-from pfmsoft.eve_auth_manager.service import EveAuthManager
+from pfmsoft.eve_auth_manager.service import create_eve_auth_manager
+
+EveAuthManager = create_eve_auth_manager
 from pfmsoft.eve_auth_manager.snippets.save_text import save_text_file
 
 app = typer.Typer(no_args_is_help=True)
@@ -205,7 +207,7 @@ def authorize(
     output_path = validate_output_path(file_out, overwrite=overwrite)
     settings = get_auth_manager_settings_from_context(ctx)
     try:
-        with EveAuthManager(settings.authorization_database_path) as auth_manager:
+        with EveAuthManager(settings) as auth_manager:
             authorized_dict = auth_manager.get_authorization_payload(
                 credential_id=arguments.get("credential_id"),
                 credential_name=arguments.get("credential_name"),

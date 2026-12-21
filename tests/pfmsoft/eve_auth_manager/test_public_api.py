@@ -55,6 +55,7 @@ import pfmsoft.eve_auth_manager as package
             "service",
             [
                 "EveAuthManager",
+                "create_eve_auth_manager",
                 "CredentialIdentity",
                 "CharacterIdentity",
                 "CharacterAuthorizationResult",

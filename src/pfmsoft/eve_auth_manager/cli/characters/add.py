@@ -23,8 +23,10 @@ from pfmsoft.eve_auth_manager.service import (
     AuthorizationCallbackError,
     AuthorizationCodeNotReceivedError,
     CharacterIdentityMismatchError,
-    EveAuthManager,
+    create_eve_auth_manager,
 )
+
+EveAuthManager = create_eve_auth_manager
 
 app = typer.Typer(no_args_is_help=True, help="Authorize and add a character.")
 
@@ -128,7 +130,7 @@ def add(
 
     settings = get_auth_manager_settings_from_context(ctx)
     try:
-        with EveAuthManager(settings.authorization_database_path) as service:
+        with EveAuthManager(settings) as service:
             result = service.authorize_character(
                 character_id=character_id,
                 credential_id=credential_id,

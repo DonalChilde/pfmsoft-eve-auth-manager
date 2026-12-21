@@ -17,8 +17,10 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
 )
 from pfmsoft.eve_auth_manager.service import (
     CharacterAttributesRequestError,
-    EveAuthManager,
+    create_eve_auth_manager,
 )
+
+EveAuthManager = create_eve_auth_manager
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -89,7 +91,7 @@ def example(
     try:
         with (
             report_missing_entities(),
-            EveAuthManager(settings.authorization_database_path) as auth_manager,
+            EveAuthManager(settings) as auth_manager,
         ):
             attributes = auth_manager.get_character_attributes(
                 credential_id=credential_id,

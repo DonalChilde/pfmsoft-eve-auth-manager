@@ -27,8 +27,9 @@ from pfmsoft.eve_auth_manager.service import (
     AuthorizationCodeNotReceivedError,
     CharacterIdentityMismatchError,
     EveAuthManager,
+    create_eve_auth_manager,
 )
-from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY
+from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY, EveAuthManagerSettings
 from pfmsoft.eve_auth_manager.snippets.user_agent import (
     HostIdentity,
     build_user_agent,
@@ -36,6 +37,61 @@ from pfmsoft.eve_auth_manager.snippets.user_agent import (
 from pfmsoft.eve_auth_manager.sqlite.manager import SqliteAuthManager
 
 CREDENTIAL_ID = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+
+
+def test_factory_uses_settings_database_path_without_side_effects(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The factory forwards the resolved database path and creates no files."""
+    factory = MagicMock()
+    monkeypatch.setattr(service_module, "EveAuthManager", factory)
+    settings = EveAuthManagerSettings(
+        application_directory=tmp_path / "eve-auth",
+        authorization_database_path=tmp_path / "eve-auth/custom.sqlite",
+        logging_directory=tmp_path / "eve-auth/logs",
+    )
+
+    create_eve_auth_manager(settings)
+
+    factory.assert_called_once_with(settings.authorization_database_path)
+    assert not settings.application_directory.exists()
+    assert not settings.authorization_database_path.exists()
+
+
+def test_factory_forwards_host_identity(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The factory forwards a host identity chain unchanged."""
+    factory = MagicMock()
+    monkeypatch.setattr(service_module, "EveAuthManager", factory)
+    settings = EveAuthManagerSettings(
+        application_directory=tmp_path,
+        authorization_database_path=tmp_path / "auth.sqlite",
+        logging_directory=tmp_path / "logs",
+    )
+    identities: list[HostIdentity] = [
+        {"product_name": "app", "version": "v1", "contact": "ops@example.com"},
+        {"product_name": "plugin"},
+    ]
+
+    create_eve_auth_manager(settings, host_identity=identities)
+
+    factory.assert_called_once_with(
+        settings.authorization_database_path,
+        host_identity=identities,
+    )
+
+
+def test_factory_rejects_an_explicit_empty_identity_chain(tmp_path: Path) -> None:
+    """The factory preserves EveAuthManager's empty-chain validation."""
+    settings = EveAuthManagerSettings(
+        application_directory=tmp_path,
+        authorization_database_path=tmp_path / "auth.sqlite",
+        logging_directory=tmp_path / "logs",
+    )
+
+    with pytest.raises(ValueError, match="primary application"):
+        create_eve_auth_manager(settings, host_identity=[])
 
 
 def test_service_passes_identity_chain_to_sqlite_manager(

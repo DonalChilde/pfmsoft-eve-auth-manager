@@ -25,7 +25,7 @@ from pfmsoft.eve_auth_manager.protocols import (
     AuthManagerError,
     CharacterIdentityMismatchError,
 )
-from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY
+from pfmsoft.eve_auth_manager.settings import EVE_AUTH_IDENTITY, EveAuthManagerSettings
 from pfmsoft.eve_auth_manager.snippets.user_agent import (
     HostIdentity,
     build_user_agent,
@@ -402,3 +402,30 @@ class EveAuthManager:
                 "ESI character attributes returned an invalid response."
             )
         return result
+
+
+def create_eve_auth_manager(
+    settings: EveAuthManagerSettings,
+    *,
+    host_identity: Sequence[HostIdentity] | None = None,
+) -> EveAuthManager:
+    """Create Eve Auth Manager from a resolved settings snapshot.
+
+    Args:
+        settings: Resolved runtime settings used to locate authorization storage.
+        host_identity: Optional narrow-to-broad host identity chain.
+
+    Returns:
+        An Eve Auth Manager using the settings snapshot.
+
+    Notes:
+        This function does not resolve or initialize settings and does not open
+        the authorization database. Those lifecycle steps remain caller-owned
+        through `get_settings()`, `initialize_app()`, and context entry.
+    """
+    if host_identity is None:
+        return EveAuthManager(settings.authorization_database_path)
+    return EveAuthManager(
+        settings.authorization_database_path,
+        host_identity=host_identity,
+    )

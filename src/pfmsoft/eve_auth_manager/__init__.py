@@ -44,6 +44,7 @@ if TYPE_CHECKING:
         CharacterIdentity,
         CredentialIdentity,
         EveAuthManager,
+        create_eve_auth_manager,
     )
     from pfmsoft.eve_auth_manager.settings import (
         EveAuthManagerSettings,
@@ -102,6 +103,7 @@ _EXPORT_MODULES: dict[str, tuple[str, ...]] = {
         "CharacterIdentityMismatchError",
         "CredentialIdentity",
         "EveAuthManager",
+        "create_eve_auth_manager",
     ),
     "settings": (
         "EveAuthManagerSettings",
@@ -153,6 +155,7 @@ __all__ = [
     "ValidatedToken",
     "build_user_agent",
     "check_database",
+    "create_eve_auth_manager",
     "get_config_path",
     "get_settings",
     "initialize_app",
