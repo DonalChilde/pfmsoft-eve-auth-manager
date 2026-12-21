@@ -18,7 +18,11 @@ from pfmsoft.eve_auth_manager.cli.helpers import (
     validate_output_path,
 )
 from pfmsoft.eve_auth_manager.models import AuthCredential
-from pfmsoft.eve_auth_manager.service import EveAuthManager
+from pfmsoft.eve_auth_manager.service import EveAuthManager as EveAuthManagerService
+from pfmsoft.eve_auth_manager.service import create_eve_auth_manager
+from pfmsoft.eve_auth_manager.settings import EveAuthManagerSettings
+
+EveAuthManager = create_eve_auth_manager
 from pfmsoft.eve_auth_manager.snippets.markdown_tables import MarkdownTable
 from pfmsoft.eve_auth_manager.snippets.save_text import save_text_file
 
@@ -151,9 +155,7 @@ def list_credentials(
     file_path = validate_output_path(file_path, overwrite=overwrite)
     settings = get_auth_manager_settings_from_context(ctx)
     with report_missing_entities():
-        credentials = _get_credentials_details(
-            settings.authorization_database_path, credential_id, credential_name
-        )
+        credentials = _get_credentials_details(settings, credential_id, credential_name)
     if isinstance(credentials, list):
         if not credentials:
             messenger.print("[yellow]No credentials found in the database.[/yellow]")
@@ -177,7 +179,9 @@ def list_credentials(
 
 
 def _get_credentials_details(
-    db_path: Path, credential_id: UUID | None, credential_name: str | None
+    settings: EveAuthManagerSettings | Path,
+    credential_id: UUID | None,
+    credential_name: str | None,
 ) -> CredentialDetails | list[CredentialDetails]:
     """Fetch credential list details for one credential or all credentials.
 
@@ -185,24 +189,40 @@ def _get_credentials_details(
     when provided. If neither selector is provided, details for all credentials
     are returned.
     """
-    with EveAuthManager(db_path) as auth_manager:
-        if credential_id is not None or credential_name is not None:
-            credential = auth_manager.get_credential(
-                credential_id=credential_id, credential_name=credential_name
+    if isinstance(settings, EveAuthManagerSettings):
+        with EveAuthManager(settings) as auth_manager:
+            return _get_credentials_details_from_manager(
+                auth_manager, credential_id, credential_name
             )
-            return CredentialDetails(
-                auth_credentials=credential,
-                authorized_character_count=auth_manager.count_authorized_characters(
-                    credential_id=credential.credential_id
-                ),
-            )
-        else:
-            return [
-                CredentialDetails(
-                    auth_credentials=cred,
-                    authorized_character_count=auth_manager.count_authorized_characters(
-                        credential_id=cred.credential_id
-                    ),
-                )
-                for cred in auth_manager.list_credentials()
-            ]
+    with EveAuthManagerService(settings) as auth_manager:
+        return _get_credentials_details_from_manager(
+            auth_manager, credential_id, credential_name
+        )
+
+
+def _get_credentials_details_from_manager(
+    auth_manager: Any,
+    credential_id: UUID | None,
+    credential_name: str | None,
+) -> CredentialDetails | list[CredentialDetails]:
+    """Fetch credential details through an opened Eve Auth manager."""
+    if credential_id is not None or credential_name is not None:
+        credential = auth_manager.get_credential(
+            credential_id=credential_id, credential_name=credential_name
+        )
+        return CredentialDetails(
+            auth_credentials=credential,
+            authorized_character_count=auth_manager.count_authorized_characters(
+                credential_id=credential.credential_id
+            ),
+        )
+    credentials = auth_manager.list_credentials()
+    return [
+        CredentialDetails(
+            auth_credentials=credential,
+            authorized_character_count=auth_manager.count_authorized_characters(
+                credential_id=credential.credential_id
+            ),
+        )
+        for credential in credentials
+    ]

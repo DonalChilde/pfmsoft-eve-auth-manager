@@ -18,6 +18,10 @@ _Overview of the changes_
 
 ### Added
 
+- Add `create_eve_auth_manager(settings, *, host_identity=None)` for creating
+  the public Eve Auth service from a resolved settings snapshot without
+  repeating database-path mapping in embedding applications.
+
 ### Changed
 
 ### Deprecated
