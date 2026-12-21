@@ -10,11 +10,30 @@
 
 <!-- changelog-begin -->
 
-## [Unreleased](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/compare/v0.5.0...dev) _RELEASE_DATE_ISO_
+## [Unreleased](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/compare/v0.5.1...dev) _RELEASE_DATE_ISO_
 
 ### Whats Changed in UNRELEASED
 
 _Overview of the changes_
+
+### Added
+
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [v0.5.1](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/compare/v0.5.0...v0.5.1) 2026-12-21
+
+### Whats Changed in v0.5.1
+
+Adds a settings-driven public factory for creating the Eve Auth service from
+resolved application settings.
 
 ### Added
 
