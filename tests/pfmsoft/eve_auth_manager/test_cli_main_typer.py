@@ -202,6 +202,20 @@ def test_command_help_explains_operation_requirements(
         assert detail in help_text
 
 
+def test_character_add_help_shows_browser_disable_option_at_standard_width(
+    tmp_path: Path,
+) -> None:
+    """Character add help shows the full browser-disable option at 80 columns."""
+    result = CliRunner().invoke(
+        main_typer.app,
+        ["--application-directory", str(tmp_path), "characters", "add", "--help"],
+        terminal_width=80,
+    )
+
+    assert result.exit_code == 0
+    assert "--no-browser-auto-open" in result.stdout
+
+
 def test_util_initialization_replaces_context_with_reloaded_settings(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, typer_context: typer.Context
 ) -> None:

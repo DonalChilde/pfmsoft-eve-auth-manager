@@ -460,8 +460,9 @@ class EveAuthManager:
         credential_name: str | None = None,
         min_seconds: MinSeconds = 300,
     ) -> dict[str, object]:
-        """Refresh a character token and fetch its ESI character attributes.
+        """Fetch ESI character attributes, refreshing the token if needed.
 
+        The character must have been authorized with `esi-skills.read_skills.v1`.
         See `refresh_character` for possible effects of a failed refresh.
 
         Args:
