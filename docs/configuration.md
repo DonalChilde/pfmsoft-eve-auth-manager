@@ -49,8 +49,9 @@ keys, and invalid values are reported rather than silently ignored.
 
 Settings resolution itself does not create files or directories. Standalone
 operational commands initialize the application directory, config, and logging
-as needed; `version` does not. Python callers explicitly initialize the
-application; see [Python API](api.md).
+as needed; nested `--help` commands can also initialize them. `version` does
+not. Python callers explicitly initialize the application; see
+[Python API](api.md).
 
 ## Reset configuration
 

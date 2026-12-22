@@ -174,12 +174,13 @@ the embedding application to Eve Auth's dependencies:
 
 ```python
 from pfmsoft.eve_auth_manager import (
+    HostIdentity,
     create_eve_auth_manager,
     get_settings,
     initialize_app,
 )
 
-host_identity = [
+host_identity: list[HostIdentity] = [
     {
         "product_name": "ExampleGameBot",
         "version": "1.2.0",
@@ -323,9 +324,10 @@ is missing.
 
 `refresh_character()` and `refresh_characters()` accept `min_seconds` values
 from `0` through `1200`, or `-1` to force a refresh. Other integer values
-and non-integers raise `ValueError`. If the stored token already has at least
-`min_seconds` remaining, it is returned unchanged. A concurrently refreshed
-token may also be returned without another request, including with `-1`.
+and non-integers raise `ValueError`. For values from `0` through `1200`, if the
+stored token already has at least `min_seconds` remaining, it is returned
+unchanged. A concurrently refreshed token may also be returned without another
+request, including with `-1`.
 Bulk refresh may persist earlier updates before a later request fails.
 Even for a single character, a failed request or later validation or storage
 failure may occur after the provider rotates the refresh token, leaving the
@@ -590,6 +592,11 @@ auth_manager.refresh_characters(
 ) -> list[AuthorizedCharacter]
 ```
 
+`add_character()` replaces any stored authorization for the same credential
+and character, including its token, without revoking the old token remotely.
+The character's credential ID must match `credential_id`; otherwise it raises
+`ValueError`. A missing credential raises `CredentialNotFoundError`.
+
 Low-level bulk methods raise `CharactersNotFoundError` if any explicitly
 requested character is missing. `revoke_character()` also removes the
 authorization after the provider revocation request.
@@ -700,10 +707,13 @@ At least one name is required. Matching is case-insensitive. The result is
 a dictionary of ESI entity categories to entities:
 
 ```python
-NameLookupEntity = {
-    "id": int,
-    "name": str,
-}
+from typing import TypedDict
+
+
+class NameLookupEntity(TypedDict):
+    id: int
+    name: str
+
 
 NameLookupResult = dict[str, list[NameLookupEntity]]
 ```

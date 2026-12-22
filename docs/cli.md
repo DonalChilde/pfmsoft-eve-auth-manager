@@ -12,6 +12,9 @@ uv run eve-auth --help
 uv run eve-auth characters add --help
 ```
 
+In the standalone CLI, nested `--help` commands can initialize the application
+directory, config file, and logging before displaying help.
+
 Set the application directory before the command when needed:
 
 ```console
