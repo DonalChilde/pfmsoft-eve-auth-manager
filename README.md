@@ -111,7 +111,7 @@ authorization, and token handling.
 
 ## Documentation
 
-The documentation source is available on the current documentation branch:
+The documentation source is available on the development branch:
 
 - [Get started][getting-started]
 - [CLI guide][cli]
@@ -138,11 +138,11 @@ and build commands.
 
 MIT. See [LICENSE].
 
-[api]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/31-improve-documentation/docs/api.md
-[cli]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/31-improve-documentation/docs/cli.md
-[configuration]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/31-improve-documentation/docs/configuration.md
-[getting-started]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/31-improve-documentation/docs/getting-started.md
-[license]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/31-improve-documentation/LICENSE
-[security]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/31-improve-documentation/docs/security.md
-[troubleshooting]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/31-improve-documentation/docs/troubleshooting.md
-[workflow]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/31-improve-documentation/dev/docs/workflow.md
+[api]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/dev/docs/api.md
+[cli]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/dev/docs/cli.md
+[configuration]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/dev/docs/configuration.md
+[getting-started]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/dev/docs/getting-started.md
+[license]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/dev/LICENSE
+[security]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/dev/docs/security.md
+[troubleshooting]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/dev/docs/troubleshooting.md
+[workflow]: https://github.com/DonalChilde/pfmsoft-eve-auth-manager/blob/dev/dev/docs/workflow.md

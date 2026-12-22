@@ -10,7 +10,7 @@
 
 <!-- changelog-begin -->
 
-## [Unreleased](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/compare/v0.5.1...dev) _RELEASE_DATE_ISO_
+## [Unreleased](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/compare/v0.5.2...dev) _RELEASE_DATE_ISO_
 
 ### Whats Changed in UNRELEASED
 
@@ -25,6 +25,35 @@ _Overview of the changes_
 ### Removed
 
 ### Fixed
+
+### Security
+
+## [v0.5.2](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/compare/v0.5.1...v0.5.2) 2026-12-22
+
+### Whats Changed in v0.5.2
+
+Adds task-oriented documentation for the CLI and Python API, and clarifies
+application behavior, security, and operational guidance.
+
+### Added
+
+- Add documentation for getting started, CLI commands, the Python API,
+  configuration, security, and troubleshooting.
+
+### Changed
+
+- Clarify CLI help and API docstrings, including authorization, token failures,
+  revocation, and security-sensitive output.
+- Streamline the README and link to the documentation guides.
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+- Make exported settings helpers and host identity types visible to Python
+  type checkers.
 
 ### Security
 
