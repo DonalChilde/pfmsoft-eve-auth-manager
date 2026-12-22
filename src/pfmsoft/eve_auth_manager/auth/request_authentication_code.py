@@ -115,10 +115,11 @@ def start_web_server_and_listen_for_code(
     """Start a local callback server and wait for an OAuth authorization code.
 
     Parses the provided redirect URL to determine the local host, port, and
-    path to bind. The callback must include the expected state value or the
-    request is rejected. The HTTP server runs on a background thread and this
-    function blocks until the callback is received, an error occurs, or the
-    timeout is reached.
+    path to bind. The listener serves plain HTTP and does not provide TLS,
+    including when the URL uses `https`. The callback must include the expected
+    state value or the request is rejected. The HTTP server runs on a background
+    thread and this function blocks until the callback is received, an error
+    occurs, or the timeout is reached.
 
     Args:
         redirect_url: Registered OAuth callback URL to listen on locally.
@@ -133,6 +134,7 @@ def start_web_server_and_listen_for_code(
             OAuth error, or the callback state is missing or mismatched.
         TimeoutError: If no callback is received before the timeout elapses.
         RuntimeError: If the callback completes without an authorization code.
+        OSError: If the callback address cannot be bound.
     """
     parsed_callback = urlparse(redirect_url)
     if not parsed_callback.hostname:

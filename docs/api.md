@@ -27,6 +27,10 @@ name lookup, maintenance functions, `MinSeconds`, `HostIdentity`, and
 token, or callback handling are not listed here unless they are part of the
 public export set.
 
+`AuthManagerError` is the base for domain errors, not the public OAuth token
+exceptions such as `TokenRefreshError` and `TokenRevocationError`. Catch the
+token exceptions separately when handling those failures.
+
 ## Settings and application lifecycle
 
 `get_settings()` resolves paths and reads configuration without creating
@@ -313,8 +317,13 @@ is missing.
 `refresh_character()` and `refresh_characters()` accept `min_seconds` values
 from `0` through `1200`, or `-1` to force a refresh. Other integer values
 and non-integers raise `ValueError`. If the stored token already has at least
-`min_seconds` remaining, it is returned unchanged. With `-1`, a refresh is
-attempted.
+`min_seconds` remaining, it is returned unchanged. A concurrently refreshed
+token may also be returned without another request, including with `-1`.
+Bulk refresh may persist earlier updates before a later request fails.
+
+`OauthToken.expires_in` is the original lifetime from the token response; it
+does not decrease over time. Use `AuthorizedCharacter.expires_in` to obtain
+the current remaining lifetime.
 
 ```python
 from pfmsoft.eve_auth_manager import (
@@ -407,7 +416,8 @@ The listener verifies the callback query's `state`, `code`, and OAuth error
 fields. It raises `ValueError` for OAuth errors, missing state, mismatched
 state, or missing code; `TimeoutError` after the timeout; and `RuntimeError`
 if a callback completes without a code. The callback URL must match the URL
-registered for the EVE application.
+registered for the EVE application. The local listener binds its host and port
+and serves plain HTTP without TLS, even if the URL specifies HTTPS.
 
 The callback helper itself verifies state. A custom callback must perform
 equivalent verification and must never submit a code received with an unknown

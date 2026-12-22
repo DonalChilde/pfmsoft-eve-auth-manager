@@ -305,7 +305,10 @@ class SqliteAuthManager(AuthManagerProtocol):
     ) -> dict[UUID, str]:
         """Remove the credential for the given ID.
 
-        Also revokes all associated character tokens.
+        Also revokes all associated character tokens. If revocation fails,
+        earlier characters may already be revoked and removed locally while
+        the credential remains. The failed request may also have revoked its
+        token remotely.
 
         Args:
             credential_id: The ID of the credential to remove.
@@ -316,6 +319,7 @@ class SqliteAuthManager(AuthManagerProtocol):
         Raises:
             CredentialNotFoundError: If the credential with the given ID is
                 not found.
+            TokenRevocationError: If a token revocation request fails.
         """
         with self._connection_check() as conn:
             credential = query.query_credential(conn, credential_id=credential_id)
@@ -405,6 +409,8 @@ class SqliteAuthManager(AuthManagerProtocol):
                 not found.
             CharacterNotFoundError: If the character with the given ID is not
                 found.
+            TokenRevocationError: If the revocation request fails; the token
+                may still have been revoked remotely.
         """
         with self._connection_check() as conn:
             credential = query.query_credential(conn, credential_id=credential_id)
@@ -438,7 +444,9 @@ class SqliteAuthManager(AuthManagerProtocol):
 
         Also removes the characters from the database. If character_ids is
         None, revoke all authorized characters associated with the
-        credential.
+        credential; an empty set selects none. If a revocation fails, earlier
+        characters may already be revoked and removed locally. The failed
+        request may also have revoked its token remotely.
 
         Args:
             credential_id: The ID of the credential.
@@ -452,6 +460,7 @@ class SqliteAuthManager(AuthManagerProtocol):
             CredentialNotFoundError: If the credential with the given ID is not found.
             CharactersNotFoundError: If any requested character IDs are not
                 found.
+            TokenRevocationError: If a token revocation request fails.
         """
         with self._connection_check() as conn:
             credential = query.query_credential(conn, credential_id=credential_id)
@@ -542,20 +551,24 @@ class SqliteAuthManager(AuthManagerProtocol):
         """Refresh the authorized character for the given character ID.
 
         If the token is not close enough to expiration, the existing
-        AuthorizedCharacter is returned unchanged.
+        AuthorizedCharacter is returned unchanged. A concurrently refreshed
+        token may also be returned without making another request.
 
         Args:
             credential_id: The ID of the credential.
             character_id: The ID of the character to refresh.
-            min_seconds: The minimum number of seconds until expiration before
-                refreshing. Use -1 to force a refresh.
+            min_seconds: Refresh below this remaining lifetime. Use `-1` to
+                force refresh, or an integer from `0` through `1200`.
 
         Returns:
-            The refreshed AuthorizedCharacter object.
+            The refreshed or unchanged AuthorizedCharacter object.
 
         Raises:
             CredentialNotFoundError: If the credential with the given ID is not found.
             CharacterNotFoundError: If the character with the given ID is not found.
+            ValueError: If `min_seconds` is invalid.
+            TokenRefreshError: If the token refresh request fails.
+            DecodeTokenError: If the refreshed token cannot be validated.
             CharacterIdentityMismatchError: If the refreshed token identifies a
                 different character.
         """
@@ -658,15 +671,18 @@ class SqliteAuthManager(AuthManagerProtocol):
         """Refresh authorized characters for the given credential ID.
 
         If character_ids is None, refresh all authorized characters
-        associated with the credential. Characters that are not close enough
-        to expiration are returned unchanged.
+        associated with the credential; an empty set selects none. Characters
+        that are not close enough to expiration are returned unchanged. A
+        concurrently refreshed token may also be returned without another
+        request. If a later refresh fails, earlier refreshes may already have
+        been persisted.
 
         Args:
             credential_id: The ID of the credential.
             character_ids: The IDs of the characters to refresh. If None,
                 refresh all characters.
-            min_seconds: The minimum number of seconds until expiration before
-                refreshing. Use -1 to force a refresh.
+            min_seconds: Refresh below this remaining lifetime. Use `-1` to
+                force refresh, or an integer from `0` through `1200`.
 
         Returns:
             A list of AuthorizedCharacter objects reflecting refreshed or
@@ -676,6 +692,9 @@ class SqliteAuthManager(AuthManagerProtocol):
             CredentialNotFoundError: If the credential with the given ID is not found.
             CharactersNotFoundError: If any requested character IDs are not
                 found.
+            ValueError: If `min_seconds` is invalid.
+            TokenRefreshError: If a token refresh request fails.
+            DecodeTokenError: If a refreshed token cannot be validated.
             CharacterIdentityMismatchError: If a refreshed token identifies a
                 different character.
         """

@@ -115,6 +115,7 @@ def test_main_app_help_lists_top_level_command_groups(
         (["credentials", "remove"], ["revokes", "without confirmation"]),
         (["credentials", "list"], ["client secret"]),
         (["characters", "list"], ["access and refresh tokens"]),
+        (["authorize"], ["access token", "protect"]),
     ],
 )
 def test_command_help_warns_about_sensitive_operations(
@@ -130,6 +131,28 @@ def test_command_help_warns_about_sensitive_operations(
     help_text = " ".join(result.stdout.lower().split())
     for warning in warnings:
         assert warning in help_text
+
+
+@pytest.mark.parametrize(
+    ("command", "details"),
+    [
+        (["authorize"], ["credential selector", "cli options or --from json"]),
+        (["characters", "add"], ["registered callback url", "plain http", "no tls"]),
+    ],
+)
+def test_command_help_explains_authorization_requirements(
+    command: list[str], details: list[str], tmp_path: Path
+) -> None:
+    """Authorization help explains input sources and callback requirements."""
+    result = CliRunner().invoke(
+        main_typer.app,
+        ["--application-directory", str(tmp_path), *command, "--help"],
+    )
+
+    assert result.exit_code == 0
+    help_text = " ".join(result.stdout.lower().split())
+    for detail in details:
+        assert detail in help_text
 
 
 def test_util_initialization_replaces_context_with_reloaded_settings(

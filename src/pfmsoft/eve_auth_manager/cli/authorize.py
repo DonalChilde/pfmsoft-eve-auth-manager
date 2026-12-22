@@ -73,8 +73,8 @@ def authorize(
         UUID | None,
         typer.Option(
             "--credential-id",
-            help="Credential ID to use. One of --credential-id or --credential-name is required."
-            " Takes precedence over --credential-name.",
+            help="Credential ID to use. A credential selector is required via CLI "
+            "options or --from JSON. ID takes precedence over name.",
         ),
     ] = None,
     credential_name: Annotated[
@@ -137,7 +137,8 @@ def authorize(
         min_seconds: Minimum token lifetime required before refresh.
 
     Notes:
-        1. At least one of --credential-id or --credential-name must be provided.
+        1. A credential selector is required via CLI options or --from JSON:
+           credential ID or credential name.
         2. CLI option values take precedence over values loaded from JSON
            input.
         3. Validation is performed after combining the JSON and CLI argument
@@ -148,6 +149,7 @@ def authorize(
     Output:
         Emits an AuthorizedDict JSON object. The payload is written to stdout
         when --to - is used, otherwise it is written to the requested file.
+        The access token is sensitive. Protect the output and any saved files.
 
         AuthorizedDict fields:
             credential_id: String form of the credential UUID used for the

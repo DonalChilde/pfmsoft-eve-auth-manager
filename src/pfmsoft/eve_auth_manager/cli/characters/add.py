@@ -79,6 +79,10 @@ def add(
 ) -> None:
     """Authorize and add one character for the selected credential.
 
+    The local listener binds the host and port from the registered callback URL
+    and serves plain HTTP with no TLS. The callback address must be available
+    locally and reachable by the browser.
+
     Notes:
         1. One of --credential-id or --credential-name must be provided.
         2. If both --credential-id and --credential-name are provided, --credential-id takes

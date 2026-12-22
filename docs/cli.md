@@ -24,8 +24,9 @@ See [Configuration](configuration.md) for directory precedence and settings.
 
 Commands that select a credential accept `--credential-id` (a UUID) or
 `--credential-name`. If both are given, the ID takes precedence. Character
-commands and `authorize` require a credential selector; `credentials list`
-without a selector shows all credentials. Character IDs are numeric EVE IDs.
+commands and `authorize` require a credential selector; for `authorize` it can
+also come from `--from` JSON. `credentials list` without a selector shows all
+credentials. Character IDs are numeric EVE IDs.
 
 In the examples, set these shell variables to your own values:
 
@@ -85,8 +86,9 @@ uv run eve-auth characters add \
 
 The command opens a browser by default and waits up to 120 seconds for the
 local callback. Use `--no-browser-auto-open` to print the URL, or `--timeout`
-to change the wait. The returned character must match the requested ID.
-Existing authorizations are left unchanged.
+to change the wait. The listener binds the host and port from the registered
+callback URL and serves plain HTTP without TLS. The returned character must
+match the requested ID. Existing authorizations are left unchanged.
 
 List all characters for a credential, or a detailed report for one:
 

@@ -17,7 +17,11 @@ from pfmsoft.eve_auth_manager.models import (
 
 
 class AuthManagerError(Exception):
-    """Base class for all AuthManager errors."""
+    """Base class for auth-manager domain errors.
+
+    Public OAuth token exceptions, including `TokenRefreshError` and
+    `TokenRevocationError`, do not inherit from this class.
+    """
 
     def __init__(self, *args: object) -> None:
         """Initialize the AuthManagerError with optional arguments."""
@@ -61,7 +65,8 @@ class CharacterIdentityMismatchError(AuthManagerError):
 class CharactersNotFoundError(AuthManagerError):
     """Raised when characters are not found for a given credential ID.
 
-    Could be raised when trying to revoke or refresh multiple characters and none of them are found.
+    Raised by bulk refresh or revocation if any requested character ID is
+    missing, even when other requested characters exist.
     """
 
     def __init__(
@@ -126,7 +131,9 @@ class AuthManagerProtocol(Protocol):
     def remove_credential(self, credential_id: UUID) -> dict[UUID, str]:
         """Remove the credential for the given ID.
 
-        Also revokes all associated character tokens.
+        Also revokes all associated character tokens. If revocation fails,
+        earlier characters may already be revoked and removed locally while
+        the credential remains.
 
         Args:
             credential_id: The ID of the credential to remove.
@@ -136,6 +143,7 @@ class AuthManagerProtocol(Protocol):
 
         Raises:
             CredentialNotFoundError: If the credential with the given ID is not found.
+            TokenRevocationError: If a token revocation request fails.
         """
         ...
 
@@ -191,8 +199,7 @@ class AuthManagerProtocol(Protocol):
         Raises:
             CredentialNotFoundError: If the credential with the given ID is not found.
             CharacterNotFoundError: If the character with the given ID is not found.
-            CharacterIdentityMismatchError: If the refreshed token identifies a
-                different character.
+            TokenRevocationError: If the token revocation request fails.
         """
         ...
 
@@ -202,8 +209,9 @@ class AuthManagerProtocol(Protocol):
         """Revoke authorized characters for the given credential ID.
 
         If character_ids is None, revoke all authorized characters associated
-        with the credential. Revoked characters are also removed from
-        persistent storage.
+        with the credential; an empty set selects none. Revoked characters are
+        also removed from persistent storage. If a later revocation fails,
+        earlier characters may already be revoked and removed locally.
 
         Args:
             credential_id: The ID of the credential.
@@ -215,8 +223,8 @@ class AuthManagerProtocol(Protocol):
 
         Raises:
             CredentialNotFoundError: If the credential with the given ID is not found.
-            CharacterIdentityMismatchError: If a refreshed token identifies a
-                different character.
+            CharactersNotFoundError: If any requested character ID is missing.
+            TokenRevocationError: If a token revocation request fails.
         """
         ...
 
@@ -260,15 +268,20 @@ class AuthManagerProtocol(Protocol):
         Args:
             credential_id: The ID of the credential.
             character_id: The ID of the character to refresh.
-            min_seconds: The minimum number of seconds until expiration before
-                refreshing.
+            min_seconds: Refresh below this remaining lifetime. Use `-1` to
+                force refresh, or an integer from `0` through `1200`.
 
         Returns:
-            The refreshed AuthorizedCharacter object.
+            The refreshed or unchanged AuthorizedCharacter object.
 
         Raises:
             CredentialNotFoundError: If the credential with the given ID is not found.
             CharacterNotFoundError: If the character with the given ID is not found.
+            ValueError: If `min_seconds` is invalid.
+            TokenRefreshError: If the token refresh request fails.
+            DecodeTokenError: If the refreshed token cannot be validated.
+            CharacterIdentityMismatchError: If the refreshed token identifies a
+                different character.
         """
         ...
 
@@ -282,20 +295,27 @@ class AuthManagerProtocol(Protocol):
         """Refresh authorized characters for the given credential ID.
 
         If character_ids is None, refresh all authorized characters associated
-        with the credential.
+        with the credential; an empty set selects none. If a later refresh
+        fails, earlier refreshes may already have been persisted.
 
         Args:
             credential_id: The ID of the credential.
             character_ids: The IDs of the characters to refresh. If None, refresh all
                 characters.
-            min_seconds: The minimum number of seconds until expiration before
-                refreshing.
+            min_seconds: Refresh below this remaining lifetime. Use `-1` to
+                force refresh, or an integer from `0` through `1200`.
 
         Returns:
-            A list of refreshed AuthorizedCharacter objects.
+            A list of refreshed or unchanged AuthorizedCharacter objects.
 
         Raises:
             CredentialNotFoundError: If the credential with the given ID is not found.
+            CharactersNotFoundError: If any requested character ID is missing.
+            ValueError: If `min_seconds` is invalid.
+            TokenRefreshError: If a token refresh request fails.
+            DecodeTokenError: If a refreshed token cannot be validated.
+            CharacterIdentityMismatchError: If a refreshed token identifies a
+                different character.
         """
         ...
 
