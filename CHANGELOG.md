@@ -54,6 +54,8 @@ application behavior, security, and operational guidance.
 
 - Make exported settings helpers and host identity types visible to Python
   type checkers.
+- Reject a character whose credential ID differs from the credential passed to
+  `SqliteAuthManager.add_character`, without modifying stored authorizations.
 
 ### Security
 
