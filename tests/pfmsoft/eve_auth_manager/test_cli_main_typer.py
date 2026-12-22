@@ -40,7 +40,7 @@ from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettin
 
 
 def test_default_options_initializes_context_and_logging(
-    monkeypatch,
+    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     typer_context: typer.Context,
 ) -> None:
@@ -84,7 +84,7 @@ def test_default_options_initializes_context_and_logging(
 
 
 def test_main_app_help_lists_top_level_command_groups(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Top-level help should expose the standalone command groups."""
     settings = EveAuthManagerSettings(

@@ -51,7 +51,7 @@ def test_settings_precedence_keeps_env_and_dev_dotenv_before_defaults(
 
 
 def test_get_settings_builds_normalized_settings_from_environment_defaults(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """get_settings should resolve defaults without filesystem side effects."""
     monkeypatch.setattr(
@@ -294,7 +294,7 @@ def test_reset_config_backup_failure_preserves_original(
 
 
 def test_reset_config_does_not_overwrite_existing_backup_or_config(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A timestamp collision fails without touching either existing file."""
     from datetime import UTC, datetime
