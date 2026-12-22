@@ -57,7 +57,7 @@ def add_credentials(
 
         {
             "name": "My ESI App",
-            "description": "Optional human-readable description",
+            "description": "Human-readable description",
             "clientId": "your_client_id",
             "clientSecret": "your_client_secret",
             "callbackUrl": "http://localhost:8080/callback",
@@ -67,6 +67,7 @@ def add_credentials(
 
     Notes:
         1. Input must be a JSON object matching the ESI app credential shape.
+           The description field is required but may be empty; scopes may be omitted.
         2. The command fails if a conflicting credential already exists.
         3. On success, a status message includes the credential name and
            generated credential ID unless quiet mode is active.

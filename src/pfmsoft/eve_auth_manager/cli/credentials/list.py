@@ -138,6 +138,9 @@ def list_credentials(
     1. A detailed report for a selected credential (--credential-id or --credential-name), or
     2. A summary table for all credentials when no selector is provided.
 
+    Detailed reports include the client secret. Protect the output and any
+    saved report files.
+
     Notes:
         1. If both --credential-id and --credential-name are provided, --credential-id takes
            precedence.

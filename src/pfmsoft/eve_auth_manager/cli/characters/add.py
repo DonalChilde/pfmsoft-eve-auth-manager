@@ -79,12 +79,19 @@ def add(
 ) -> None:
     """Authorize and add one character for the selected credential.
 
+    The local listener binds the host and port from the registered callback URL
+    and serves plain HTTP with no TLS. The callback address must be available
+    locally and reachable by the browser.
+
+    A failure after token issuance may leave an authorization active remotely
+    without a local record.
+
     Notes:
         1. One of --credential-id or --credential-name must be provided.
         2. If both --credential-id and --credential-name are provided, --credential-id takes
            precedence.
-        3. The command opens an authorization URL unless browser auto-open is
-           disabled or unavailable.
+        3. Use --no-browser-auto-open to print the authorization URL instead
+           of opening a browser. The URL is also printed if opening fails.
         4. If no authentication code is received before --timeout, the command
            exits with an error.
         5. The returned token is validated and must match --character-id.

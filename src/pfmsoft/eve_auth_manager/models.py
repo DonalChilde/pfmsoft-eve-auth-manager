@@ -97,7 +97,11 @@ class OauthToken:
 
     @property
     def expires_in(self) -> int:
-        """Return the number of seconds until the token expires."""
+        """Return the original lifetime in seconds from the token response.
+
+        This value does not decrease with time. Use `AuthorizedCharacter.expires_in`
+        for the remaining lifetime of a stored character's access token.
+        """
         return cast(int, self.token_data["expires_in"])
 
     @property
@@ -111,7 +115,9 @@ class ValidatedToken:
     """Wrapper around validated JWT claims returned from token verification.
 
     Provides typed accessors for the EVE character identity and token timing
-    claims used by the application.
+    claims used by the application. Direct construction checks the required
+    claim shapes only; it does not verify a JWT signature or authenticate the
+    claims. Supply claims obtained from token verification.
     """
 
     token_data: dict[str, Any]
@@ -245,10 +251,9 @@ class OAuthMetadataTimestamped:
 class AuthorizedDict(TypedDict):
     """TypedDict for an authorized character.
 
-    This is the public representation of an authorized character.
-
-    It should include just enough information to be used to make authenticated requests
-    to ESI, without exposing sensitive information like the refresh token.
+    This public representation includes an access token for authenticated ESI
+    requests, but not the refresh token. The access token is sensitive; protect
+    the payload from unauthorized disclosure.
     """
 
     credential_id: str

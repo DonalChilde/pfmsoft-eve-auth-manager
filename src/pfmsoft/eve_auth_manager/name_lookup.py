@@ -47,6 +47,7 @@ def lookup_names(
     Raises:
         ValueError: If no names are supplied.
         httpx2.HTTPError: If the request fails.
+        json.JSONDecodeError: If the response is not valid JSON.
         msgspec.ValidationError: If the response has an invalid shape.
     """
     if not names:

@@ -118,8 +118,8 @@ def request_token(
         user_agent: User-Agent header value for this request.
 
     Returns:
-        Parsed token response from the SSO, including access token metadata and
-        typically a refresh token.
+        Parsed token response from the SSO, including an access token, refresh
+        token, lifetime, and token type.
 
     Raises:
         NewTokenRequestError: If the HTTP request fails or the response cannot
@@ -173,8 +173,8 @@ def refresh_token(
         user_agent: User-Agent header value for this request.
 
     Returns:
-        Parsed token response from the SSO, including a replacement access
-        token and usually a replacement refresh token.
+        Parsed token response from the SSO, including an access token, refresh
+        token, lifetime, and token type.
 
     Raises:
         TokenRefreshError: If the HTTP request fails or the response cannot be
@@ -282,8 +282,8 @@ async def async_request_token(
         user_agent: User-Agent header value for this request.
 
     Returns:
-        Parsed token response from the SSO, including access token metadata and
-        typically a refresh token.
+        Parsed token response from the SSO, including an access token, refresh
+        token, lifetime, and token type.
 
     Raises:
         ValueError: If session is not initialized.
@@ -342,8 +342,8 @@ async def async_refresh_token(
         user_agent: User-Agent header value for this request.
 
     Returns:
-        Parsed token response from the SSO, including a replacement access
-        token and usually a replacement refresh token.
+        Parsed token response from the SSO, including an access token, refresh
+        token, lifetime, and token type.
 
     Raises:
         ValueError: If session is not initialized.

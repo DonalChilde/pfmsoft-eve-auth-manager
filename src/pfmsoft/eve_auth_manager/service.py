@@ -109,7 +109,11 @@ class EveAuthManager:
             )
 
     def __enter__(self) -> Self:
-        """Open the database and OAuth resources."""
+        """Open the database and OAuth resources.
+
+        A missing database is created. If cached OAuth metadata is missing or
+        stale, this contacts EVE SSO and may fail before the context is entered.
+        """
         self._manager.__enter__()
         return self
 
@@ -123,7 +127,12 @@ class EveAuthManager:
         self._manager.__exit__(exc_type, exc_value, traceback)
 
     def add_credential(self, credential: EsiAppCredential) -> CredentialIdentity:
-        """Store an ESI application credential and return its identity."""
+        """Store an ESI application credential and return its identity.
+
+        Raises:
+            sqlite3.IntegrityError: If the credential name or client ID is
+                already stored.
+        """
         credential_id, credential_name = next(
             iter(self._manager.add_credential(credential).items())
         )
@@ -138,6 +147,7 @@ class EveAuthManager:
 
         Raises:
             ValueError: If no credential selector is provided.
+            CredentialNotFoundError: If the selected credential is not found.
         """
         if credential_id is None and credential_name is None:
             raise ValueError("A credential ID or name is required.")
@@ -150,11 +160,24 @@ class EveAuthManager:
         return self._manager.get_all_credentials()
 
     def count_authorized_characters(self, *, credential_id: UUID) -> int:
-        """Count authorized characters associated with a credential."""
+        """Count authorized characters associated with a credential.
+
+        Raises:
+            CredentialNotFoundError: If the credential is not found.
+        """
         return len(self._manager.get_all_character_ids(credential_id))
 
     def remove_credential(self, *, credential_id: UUID) -> CredentialIdentity:
-        """Remove a credential and revoke its associated character tokens."""
+        """Remove a credential and revoke its associated character tokens.
+
+        If revocation fails, the credential remains, but earlier characters
+        may already have been revoked and removed locally. The failed request
+        may also have revoked its token remotely.
+
+        Raises:
+            CredentialNotFoundError: If the credential is not found.
+            TokenRevocationError: If a token revocation request fails.
+        """
         removed_id, credential_name = next(
             iter(self._manager.remove_credential(credential_id).items())
         )
@@ -165,17 +188,30 @@ class EveAuthManager:
     def get_character(
         self, *, credential_id: UUID, character_id: int
     ) -> AuthorizedCharacter:
-        """Return one authorized character, including its stored token."""
+        """Return one authorized character, including its stored token.
+
+        Raises:
+            CredentialNotFoundError: If the credential is not found.
+            CharacterNotFoundError: If the character is not found.
+        """
         return self._manager.get_character(credential_id, character_id)
 
     def list_characters(self, *, credential_id: UUID) -> list[AuthorizedCharacter]:
-        """Return authorized characters and their stored tokens for a credential."""
+        """Return authorized characters and their stored tokens for a credential.
+
+        Raises:
+            CredentialNotFoundError: If the credential is not found.
+        """
         return self._manager.get_all_characters(credential_id)
 
     def list_character_identities(
         self, *, credential_id: UUID
     ) -> list[CharacterIdentity]:
-        """Return authorized character identities without their tokens."""
+        """Return authorized character identities without their tokens.
+
+        Raises:
+            CredentialNotFoundError: If the credential is not found.
+        """
         return [
             CharacterIdentity(character_id=character_id, character_name=name)
             for character_id, name in self._manager.get_all_character_ids(
@@ -186,7 +222,30 @@ class EveAuthManager:
     def refresh_character(
         self, *, credential_id: UUID, character_id: int, min_seconds: MinSeconds = 300
     ) -> AuthorizedCharacter:
-        """Refresh one character if its remaining token lifetime is too short."""
+        """Refresh one character if its remaining token lifetime is too short.
+
+        A failed request or later validation or storage error may occur after
+        the provider rotates the refresh token, leaving the stored token unusable.
+
+        Args:
+            credential_id: Credential associated with the character.
+            character_id: Character to refresh.
+            min_seconds: Refresh below this remaining lifetime. Use `-1` to
+                force refresh, or an integer from `0` through `1200`.
+
+        Returns:
+            The refreshed character, or the unchanged character if its token
+            has enough lifetime remaining. A concurrently refreshed token may
+            also be returned without making another request.
+
+        Raises:
+            ValueError: If `min_seconds` is invalid.
+            CredentialNotFoundError: If the credential is not found.
+            CharacterNotFoundError: If the character is not found.
+            TokenRefreshError: If the token refresh request fails.
+            DecodeTokenError: If the refreshed token cannot be validated.
+            CharacterIdentityMismatchError: If the token identifies another character.
+        """
         validate_min_seconds(min_seconds)
         return self._manager.refresh_character(
             credential_id, character_id, min_seconds=min_seconds
@@ -199,7 +258,31 @@ class EveAuthManager:
         character_ids: set[int] | None = None,
         min_seconds: MinSeconds = 300,
     ) -> list[AuthorizedCharacter]:
-        """Refresh selected characters, or all when character_ids is None."""
+        """Refresh selected characters, or all when `character_ids` is None.
+
+        An empty set selects no characters. Characters with enough remaining
+        token lifetime are returned unchanged. Earlier refreshes may already
+        be persisted if a later refresh fails. A failed refresh may also have
+        rotated its token remotely without storing the replacement locally.
+
+        Args:
+            credential_id: Credential associated with the characters.
+            character_ids: Character IDs to select, or None to select all.
+            min_seconds: Refresh below this remaining lifetime. Use `-1` to
+                force refresh, or an integer from `0` through `1200`.
+
+        Returns:
+            The selected characters with refreshed or unchanged token state.
+            A concurrently refreshed token may be returned without another request.
+
+        Raises:
+            ValueError: If `min_seconds` is invalid.
+            CredentialNotFoundError: If the credential is not found.
+            CharactersNotFoundError: If any requested character ID is missing.
+            TokenRefreshError: If a token refresh request fails.
+            DecodeTokenError: If a refreshed token cannot be validated.
+            CharacterIdentityMismatchError: If a token identifies another character.
+        """
         validate_min_seconds(min_seconds)
         return self._manager.refresh_characters(
             credential_id, character_ids=character_ids, min_seconds=min_seconds
@@ -208,7 +291,17 @@ class EveAuthManager:
     def revoke_characters(
         self, *, credential_id: UUID, character_ids: set[int] | None = None
     ) -> list[CharacterIdentity]:
-        """Revoke selected characters, or all when character_ids is None."""
+        """Revoke selected characters, or all when `character_ids` is None.
+
+        An empty set selects no characters. If a revocation fails, earlier
+        characters may already have been revoked and removed locally. The
+        failed request may also have revoked its token remotely.
+
+        Raises:
+            CredentialNotFoundError: If the credential is not found.
+            CharactersNotFoundError: If any requested character ID is missing.
+            TokenRevocationError: If a token revocation request fails.
+        """
         revoked = self._manager.revoke_characters(credential_id, character_ids)
         return [
             CharacterIdentity(character_id=character_id, character_name=name)
@@ -225,6 +318,14 @@ class EveAuthManager:
     ) -> CharacterAuthorizationResult:
         """Authorize and persist a character with a caller-provided code callback.
 
+        If the character is already authorized for the credential, return its
+        existing identity without calling the callback or exchanging a token.
+        Exceptions raised by the callback propagate to the caller.
+
+        After token issuance, validation, identity, or storage failures may
+        leave an authorization active remotely without a local record. This
+        method does not revoke the newly issued token on those failures.
+
         Args:
             character_id: Expected character ID from the validated token.
             get_authorization_code: Called with the authorization URL, registered
@@ -238,7 +339,10 @@ class EveAuthManager:
 
         Raises:
             ValueError: If no credential selector is provided.
+            CredentialNotFoundError: If the selected credential is not found.
             AuthorizationCodeNotReceivedError: If the callback returns no code.
+            NewTokenRequestError: If the token exchange fails.
+            DecodeTokenError: If the returned token cannot be validated.
             CharacterIdentityMismatchError: If the token identifies another character.
         """
         credential = self.get_credential(
@@ -309,18 +413,25 @@ class EveAuthManager:
     ) -> AuthorizedDict:
         """Return a current access-token payload for an authorized character.
 
+        See `refresh_character` for possible effects of a failed refresh.
+
         Args:
             character_id: Character whose access token is required.
             credential_id: Credential ID, taking precedence over credential_name.
             credential_name: Credential name when credential_id is not provided.
-            min_seconds: Refresh if the token has less than this lifetime remaining.
-                Use -1 to force a refresh.
+            min_seconds: Refresh below this remaining lifetime. Use `-1` to
+                force refresh, or an integer from `0` through `1200`.
 
         Returns:
-            An authorization payload containing the access token but no refresh token.
+            A payload containing the sensitive access token but no refresh token.
 
         Raises:
-            ValueError: If no credential selector is provided.
+            ValueError: If no credential selector is provided or `min_seconds`
+                is invalid.
+            CredentialNotFoundError: If the selected credential is not found.
+            CharacterNotFoundError: If the character is not found.
+            TokenRefreshError: If the token refresh request fails.
+            DecodeTokenError: If the refreshed token cannot be validated.
             CharacterIdentityMismatchError: If the refreshed token identifies a
                 different character.
         """
@@ -349,19 +460,26 @@ class EveAuthManager:
         credential_name: str | None = None,
         min_seconds: MinSeconds = 300,
     ) -> dict[str, object]:
-        """Refresh a character token and fetch its ESI character attributes.
+        """Fetch ESI character attributes, refreshing the token if needed.
+
+        The character must have been authorized with `esi-skills.read_skills.v1`.
+        See `refresh_character` for possible effects of a failed refresh.
 
         Args:
             character_id: EVE character whose attributes should be fetched.
             credential_id: Credential ID, taking precedence over credential_name.
             credential_name: Credential name when credential_id is not provided.
-            min_seconds: Refresh if the token has less than this lifetime remaining.
-                Use -1 to force a refresh.
+            min_seconds: Refresh below this remaining lifetime. Use `-1` to
+                force refresh, or an integer from `0` through `1200`.
 
         Returns:
             The JSON object returned by the ESI character attributes endpoint.
 
         Raises:
+            ValueError: If no credential selector is provided or `min_seconds`
+                is invalid.
+            CredentialNotFoundError: If the selected credential is not found.
+            CharacterNotFoundError: If the character is not found.
             CharacterAttributesRequestError: If ESI rejects or returns invalid data.
             TokenRefreshError: If the access token cannot be refreshed.
             DecodeTokenError: If the refreshed token cannot be validated.
