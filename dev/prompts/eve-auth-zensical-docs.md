@@ -14,6 +14,11 @@ below are a working design, not evidence that the pages already exist.
 Application behavior, new features, publishing changes, and dependency
 additions are outside scope unless separately approved.
 
+After the Eve Auth documentation process has been refined, use the experience
+to inform a reusable skill for producing consistent Zensical documentation
+across the pfmsoft family of apps. Capture notes during this work; creating
+the skill itself is a later task.
+
 ## Starting point
 
 - [`pyproject.toml`](../../pyproject.toml) already includes Zensical in the
@@ -127,6 +132,51 @@ supported. Ask before adding or removing packages.
    any deferred work in this prompt. Update contributor-facing documentation
    if preview/build instructions change. Do not install packages without
    asking first, including through a `uv` command that would sync dependencies.
+6. **Capture reusable lessons.** Update the skill notes below as the site is
+   written, reviewed, and refined. After validation, summarize which patterns
+   worked, which need more evidence, and what remains project-specific.
+
+## Notes for a future pfmsoft Zensical skill
+
+Maintain this section as a working record while creating the site. Distinguish
+proposals from decisions and tested practices; link to representative pages,
+configuration, and validation results as they become available. Do not treat
+Eve Auth's application-specific behavior or untested preferences as rules for
+every pfmsoft app.
+
+### Style and reader experience
+
+- **Candidates to evaluate:** concise task-first introductions, descriptive
+  headings, stated prerequisites, small examples with expected results, and
+  prominent warnings near relevant operations. Use the Zensical site as a
+  style reference, not a source of copied prose.
+- **Record during refinement:** preferred voice, terminology, heading and page
+  patterns, example and placeholder conventions, accessibility and responsive
+  considerations, and when to use tabs, admonitions, or other visual features.
+  Include links to project examples and reasons for choices.
+
+### Reusable workflow and configuration
+
+- **Record during refinement:** how to inventory a project's audiences and
+  source of truth; choose navigation and page types; reconcile README and site
+  content; verify examples; and review, build, and preview the result.
+- Capture useful Zensical settings and features with their purpose, installed
+  version or compatibility caveats, and the evidence that they work. Separate
+  family-wide candidates from site-specific metadata, branding, dependencies,
+  hosting, and application details that must be discovered for each project.
+- Record failed approaches, tradeoffs, unresolved questions, and any approval
+  or dependency requirements so the eventual skill does not repeat mistakes
+  or assume setup and publishing are already in place.
+
+### Handoff for later skill creation
+
+Once the Eve Auth documentation has been reviewed and fine-tuned, consolidate
+the validated notes into proposed shared conventions, examples, and a concise
+quality checklist. Identify what the future skill must discover or ask about
+for each app, and test the proposed guidance against another pfmsoft app before
+claiming it is family-wide. Decide the skill's location, invocation conditions,
+and maintenance approach when creating it; do not create or install the skill
+as part of this plan without a separate task.
 
 ## Validation and acceptance
 
