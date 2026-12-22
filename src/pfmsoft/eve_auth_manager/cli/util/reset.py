@@ -50,8 +50,6 @@ def reset_database(
            authorized characters are permanently removed.
         4. Using --quiet without --force raises typer.BadParameter.
     """
-    # The standalone CLI callback stores EveAuthManagerSettings in
-    # typer.Context.obj under the eve-auth-manager-settings key.
     if quiet and not force:
         raise typer.BadParameter(
             "Cannot use --quiet without --force. Use --force to reset the database without confirmation."

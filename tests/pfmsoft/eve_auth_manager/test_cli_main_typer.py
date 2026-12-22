@@ -40,7 +40,7 @@ from pfmsoft.eve_auth_manager.settings import SETTINGS_KEY, EveAuthManagerSettin
 
 
 def test_default_options_initializes_context_and_logging(
-    monkeypatch,
+    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     typer_context: typer.Context,
 ) -> None:
@@ -84,7 +84,7 @@ def test_default_options_initializes_context_and_logging(
 
 
 def test_main_app_help_lists_top_level_command_groups(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Top-level help should expose the standalone command groups."""
     settings = EveAuthManagerSettings(
@@ -107,6 +107,113 @@ def test_main_app_help_lists_top_level_command_groups(
     assert "credentials" in result.stdout
     assert "characters" in result.stdout
     assert "util" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("command", "warnings"),
+    [
+        (["credentials", "remove"], ["revokes", "without confirmation"]),
+        (["credentials", "list"], ["client secret"]),
+        (["characters", "list"], ["access and refresh tokens"]),
+        (["authorize"], ["access token", "protect"]),
+        (
+            ["characters", "refresh"],
+            ["earlier updates", "stored token unusable"],
+        ),
+        (
+            ["characters", "revoke"],
+            ["revoked and removed locally", "revoked a token remotely"],
+        ),
+    ],
+)
+def test_command_help_warns_about_sensitive_operations(
+    command: list[str], warnings: list[str], tmp_path: Path
+) -> None:
+    """Command help calls out destructive actions and secret-bearing reports."""
+    result = CliRunner().invoke(
+        main_typer.app,
+        ["--application-directory", str(tmp_path), *command, "--help"],
+    )
+
+    assert result.exit_code == 0
+    help_text = " ".join(result.stdout.lower().split())
+    for warning in warnings:
+        assert warning in help_text
+
+
+@pytest.mark.parametrize(
+    ("command", "details"),
+    [
+        (
+            ["authorize"],
+            [
+                "credential selector",
+                "cli options or --from json",
+                "corresponding json fields",
+                "id comes from json",
+                "name comes from a cli option",
+                "refresh when the remaining token lifetime is below",
+                "character id is required via cli or --from json",
+            ],
+        ),
+        (["credentials", "add"], ["description field is required"]),
+        (
+            ["characters", "add"],
+            [
+                "registered callback url",
+                "plain http",
+                "no tls",
+                "without a local record",
+            ],
+        ),
+        (
+            ["characters", "refresh"],
+            ["for values 0 through 1200", "use -1 to force a refresh"],
+        ),
+        (
+            ["characters", "revoke"],
+            [
+                "declining confirmation exits nonzero",
+                "empty revocation result exits successfully",
+            ],
+        ),
+        (
+            ["characters", "example"],
+            ["one of --credential-id or --credential-name is required"],
+        ),
+        (
+            ["util", "config", "reset"],
+            ["existing config is backed up", "even with --force"],
+        ),
+    ],
+)
+def test_command_help_explains_operation_requirements(
+    command: list[str], details: list[str], tmp_path: Path
+) -> None:
+    """Command help explains input, refresh, callback, and backup requirements."""
+    result = CliRunner().invoke(
+        main_typer.app,
+        ["--application-directory", str(tmp_path), *command, "--help"],
+    )
+
+    assert result.exit_code == 0
+    help_text = " ".join(result.stdout.lower().split())
+    for detail in details:
+        assert detail in help_text
+
+
+def test_character_add_help_shows_browser_disable_option_at_standard_width(
+    tmp_path: Path,
+) -> None:
+    """Character add help shows the full browser-disable option at 80 columns."""
+    result = CliRunner().invoke(
+        main_typer.app,
+        ["--application-directory", str(tmp_path), "characters", "add", "--help"],
+        terminal_width=80,
+    )
+
+    assert result.exit_code == 0
+    assert "--no-browser-auto-open" in result.stdout
 
 
 def test_util_initialization_replaces_context_with_reloaded_settings(

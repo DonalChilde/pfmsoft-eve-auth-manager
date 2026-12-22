@@ -48,8 +48,8 @@ class FakeResponse:
     """Synchronous response double."""
 
     def __init__(
-        self, payload, *, status_code: int = 200, error: Exception | None = None
-    ):
+        self, payload: object, *, status_code: int = 200, error: Exception | None = None
+    ) -> None:
         """Initialize the response with a payload or configured error."""
         self._payload = payload
         self.status_code = status_code
@@ -68,7 +68,7 @@ class FakeResponse:
 class FakeSession:
     """Synchronous session double that records post calls."""
 
-    def __init__(self, response: FakeResponse):
+    def __init__(self, response: FakeResponse) -> None:
         """Initialize the session with a response."""
         self.response = response
         self.calls: list[RecordedCall] = []
@@ -85,8 +85,8 @@ class FakeAsyncResponse:
     """Asynchronous response double."""
 
     def __init__(
-        self, payload, *, status_code: int = 200, error: Exception | None = None
-    ):
+        self, payload: object, *, status_code: int = 200, error: Exception | None = None
+    ) -> None:
         """Initialize the response with a payload or configured error."""
         self._payload = payload
         self.status_code = status_code
@@ -105,7 +105,7 @@ class FakeAsyncResponse:
 class FakeAsyncSession:
     """Asynchronous session double that records post calls."""
 
-    def __init__(self, response: FakeAsyncResponse | Response):
+    def __init__(self, response: FakeAsyncResponse | Response) -> None:
         """Initialize the session with a response."""
         self.response = response
         self.calls: list[RecordedCall] = []
@@ -729,7 +729,7 @@ def test_validate_jwt_token_uses_existing_jwks_client(
         calls["kid"] = kid
         return FakeSigningKey("signing-key")
 
-    def fake_decode(**kwargs):
+    def fake_decode(**kwargs: object) -> dict[str, str | int]:
         calls["decode"] = kwargs
         return {
             "sub": "CHARACTER:EVE:7",

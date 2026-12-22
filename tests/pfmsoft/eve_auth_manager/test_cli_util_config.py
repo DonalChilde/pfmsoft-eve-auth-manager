@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 import pfmsoft.eve_auth_manager.settings as settings_module
@@ -10,7 +11,7 @@ from pfmsoft.eve_auth_manager.settings import get_config_path, get_settings
 
 
 def test_config_reset_can_replace_malformed_toml_without_touching_other_state(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Forced reset backs up malformed TOML without initializing logs or DB."""
     monkeypatch.setattr(main_typer, "setup_logging", lambda **kwargs: None)
@@ -46,7 +47,7 @@ def test_config_reset_can_replace_malformed_toml_without_touching_other_state(
 
 
 def test_config_reset_confirmation_decline_preserves_file(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Declining config reset leaves the source file untouched."""
     config_path = tmp_path / "config.toml"

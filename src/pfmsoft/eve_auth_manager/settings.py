@@ -95,8 +95,12 @@ def get_settings(
     """Resolve runtime settings without creating application files or directories.
 
     Args:
-        application_directory (Path | None): Optional application directory path.
-            If not provided, the default application directory is used.
+        application_directory: Explicit application directory. If omitted,
+            resolve `PFMSOFT_EVE_AUTH_MANAGER_APPLICATION_DIRECTORY` from the
+            process environment, then `.env.dev`, then `.env` in the current
+            working directory, and finally the platform default. A variable
+            declared without `=` in `.env.dev` masks the `.env` value and
+            selects the platform default if no process value is set.
         load_config: Whether to read and merge the TOML configuration. Disable
             only when recovering or replacing a malformed configuration file.
 
@@ -105,6 +109,7 @@ def get_settings(
 
     Raises:
         ValueError: If the provided application directory exists but is not a directory.
+        msgspec.ValidationError: If the config contains unsupported keys or invalid values.
         OSError: If the TOML file cannot be read.
         tomllib.TOMLDecodeError: If the TOML file is malformed.
     """

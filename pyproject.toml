@@ -1,6 +1,6 @@
 [project]
 name = "pfmsoft-eve-auth-manager"
-version = "0.5.1"
+version = "0.5.2"
 description = "CLI and API helpers for acquiring, storing, and refreshing EVE Online ESI OAuth tokens"
 readme = "README.md"
 requires-python = ">=3.15"
@@ -44,6 +44,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.7",
     "ty>=1.4.0",
+    "zensical>=0.1.6",
 ]
 
 [project.scripts]

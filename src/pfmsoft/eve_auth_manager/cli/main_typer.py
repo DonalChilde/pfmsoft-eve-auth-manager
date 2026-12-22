@@ -7,7 +7,7 @@ Notes:
     This module is only used for the standalone CLI entry point. When the
     commands are embedded in another Typer application, that application is
     responsible for initializing EveAuthManagerSettings and storing them in
-    typer.Context.obj under the eve-auth-manager-settings key.
+    typer.Context.obj under `pfmsoft.eve_auth_manager.settings.SETTINGS_KEY`.
 """
 
 import logging

@@ -4,11 +4,13 @@ import logging
 import logging.handlers
 from pathlib import Path
 
+import pytest
+
 import pfmsoft.eve_auth_manager.logging_config as logging_config_module
 
 
 def test_setup_logging_creates_directory_and_installs_dict_config(
-    monkeypatch,
+    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     """Logging setup should create the directory and pass a full dictConfig."""
@@ -45,7 +47,7 @@ def test_setup_logging_creates_directory_and_installs_dict_config(
 
 
 def test_deferred_handler_replays_and_removes_itself(
-    monkeypatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Deferred logging should replay records to configured real handlers."""
     root_logger = logging.getLogger()

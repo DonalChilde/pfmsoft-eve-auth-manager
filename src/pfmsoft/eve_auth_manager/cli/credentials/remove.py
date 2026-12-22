@@ -32,8 +32,9 @@ def remove_credential(
 ) -> None:
     """Remove one stored credential by ID.
 
-    Deletes the credential identified by credential_id from the auth database and
-    prints a confirmation message unless quiet mode is enabled.
+    Revokes associated character authorizations and removes the credential
+    without confirmation. A failure can leave some characters already revoked;
+    the credential remains if revocation fails.
 
     Notes:
         1. The command expects a valid credential UUID.

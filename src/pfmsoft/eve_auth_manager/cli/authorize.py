@@ -73,15 +73,15 @@ def authorize(
         UUID | None,
         typer.Option(
             "--credential-id",
-            help="Credential ID to use. One of --credential-id or --credential-name is required."
-            " Takes precedence over --credential-name.",
+            help="Credential ID to use. A credential selector is required via CLI "
+            "options or --from JSON. ID takes precedence over name.",
         ),
     ] = None,
     credential_name: Annotated[
         str | None,
         typer.Option(
             "--credential-name",
-            help="Credential name to use when --credential-id is not provided.",
+            help="Credential name to use when no credential ID is supplied by CLI or JSON.",
         ),
     ] = None,
     character_id: Annotated[
@@ -92,8 +92,8 @@ def authorize(
         int | None,
         typer.Option(
             "--min-seconds",
-            help="Minimum number of seconds remaining on the access token before it will "
-            "be refreshed. Use -1 to force a refresh; otherwise use 0 through 1200. "
+            help="Refresh when the remaining token lifetime is below this many seconds. "
+            "Use -1 to force a refresh; otherwise use 0 through 1200. "
             "Defaults to 300 when not provided in JSON.",
             min=-1,
             max=1200,
@@ -134,20 +134,25 @@ def authorize(
         credential_id: Credential UUID to use for authorization.
         credential_name: Credential name to use when credential_id is not provided.
         character_id: Character ID to authorize.
-        min_seconds: Minimum token lifetime required before refresh.
+        min_seconds: Minimum remaining token lifetime, or -1 to force refresh.
 
     Notes:
-        1. At least one of --credential-id or --credential-name must be provided.
-        2. CLI option values take precedence over values loaded from JSON
-           input.
+        1. A credential selector is required via CLI options or --from JSON:
+           credential ID or credential name.
+           A character ID is required via CLI or --from JSON.
+        2. CLI options override their corresponding JSON fields.
         3. Validation is performed after combining the JSON and CLI argument
            sources.
-        4. If both --credential-id and --credential-name are provided, --credential-id takes
-           precedence.
+        4. A credential ID takes precedence over a name, even if the ID comes
+           from JSON and the name comes from a CLI option.
+        5. For values 0 through 1200, refresh when the remaining token lifetime is below
+           --min-seconds. A concurrently refreshed token may be returned without
+           another request, including with -1.
 
     Output:
         Emits an AuthorizedDict JSON object. The payload is written to stdout
         when --to - is used, otherwise it is written to the requested file.
+        The access token is sensitive. Protect the output and any saved files.
 
         AuthorizedDict fields:
             credential_id: String form of the credential UUID used for the

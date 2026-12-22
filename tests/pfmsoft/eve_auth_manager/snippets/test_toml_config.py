@@ -28,7 +28,7 @@ class AppConfig:
     name: str
 
 
-def test_load_config_returns_validator_created_object(tmp_path: Path):
+def test_load_config_returns_validator_created_object(tmp_path: Path) -> None:
     """Load TOML data and return the object created by the validator."""
     config_path = tmp_path / "config.toml"
     config_path.write_text('name = "example"\n', encoding="utf-8")
@@ -41,7 +41,7 @@ def test_load_config_returns_validator_created_object(tmp_path: Path):
     assert config == AppConfig(name="example")
 
 
-def test_load_config_missing_file_raises_file_not_found(tmp_path: Path):
+def test_load_config_missing_file_raises_file_not_found(tmp_path: Path) -> None:
     """Raise FileNotFoundError when the requested TOML file is absent."""
     with pytest.raises(FileNotFoundError):
         toml_config.load_config(
@@ -51,7 +51,7 @@ def test_load_config_missing_file_raises_file_not_found(tmp_path: Path):
 
 def test_filesystem_safe_iso_timestamp_accepts_timespec(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     """Format a fixed UTC time using the requested ISO timestamp timespec."""
 
     class FixedDateTime(datetime):
@@ -69,7 +69,7 @@ def test_filesystem_safe_iso_timestamp_accepts_timespec(
 def test_backup_config_copies_contents_and_uses_safe_timestamp(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     """Copy configuration contents to a timestamped, filesystem-safe backup."""
 
     class FixedDateTime(datetime):
@@ -90,7 +90,7 @@ def test_backup_config_copies_contents_and_uses_safe_timestamp(
 def test_backup_config_does_not_overwrite_existing_backup(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     """Reject an existing timestamped backup without modifying it."""
 
     class FixedDateTime(datetime):

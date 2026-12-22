@@ -46,7 +46,7 @@ def refresh(
         typer.Option(
             "--character-id",
             help="Optional character ID to refresh. If omitted, all authorized"
-            " characters for the selected credential are refreshed.",
+            " characters for the selected credential are processed.",
         ),
     ] = None,
     min_seconds: Annotated[
@@ -68,16 +68,20 @@ def refresh(
 ) -> None:
     """Refresh access tokens for one or more authorized characters.
 
+    Bulk refresh may save earlier updates before a later failure. A failed
+    refresh may rotate the token remotely without saving its replacement,
+    leaving the stored token unusable.
+
     Notes:
         1. One of --credential-id or --credential-name must be provided.
         2. If both --credential-id and --credential-name are provided, --credential-id takes
            precedence.
         3. If --character-id is omitted, all authorized characters for the
-           selected credential are refreshed.
-        4. Character refresh is skipped when the token lifetime is greater than
-           or equal to --min-seconds.
-        5. Maximum token lifetime is 20 minutes (1200 seconds). Use -1 to force a
-           refresh; other values must be between 0 and 1200.
+           selected credential are processed.
+        4. For values 0 through 1200, refresh is skipped when the remaining
+           token lifetime is greater than or equal to --min-seconds.
+        5. Use -1 to force a refresh. A concurrently refreshed token may be
+           returned without another request.
 
     Outcome:
         Prints the list of processed characters to stdout, including those whose

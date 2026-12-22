@@ -22,7 +22,11 @@ def reset_configuration(
         ),
     ] = False,
 ) -> None:
-    """Replace only config.toml with its default template after optional confirmation."""
+    """Replace config.toml with its default template after optional confirmation.
+
+    An existing config is backed up as a timestamped sibling, even with --force.
+    The authorization database and tokens are not changed.
+    """
     settings = get_auth_manager_settings_from_context(ctx)
     config_path = get_config_path(settings)
     if not force:

@@ -76,6 +76,8 @@ def example(
     `esi-skills.read_skills.v1`, the scope required by ESI for character
     attributes.
 
+    One of --credential-id or --credential-name is required.
+
     Output:
         Writes the ESI JSON object to stdout. Errors are written to stderr.
     """
