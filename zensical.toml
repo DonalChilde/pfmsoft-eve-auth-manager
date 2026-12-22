@@ -10,7 +10,16 @@ repo_url = "https://github.com/DonalChilde/pfmsoft-eve-auth-manager"
 repo_name = "DonalChilde/pfmsoft-eve-auth-manager"
 edit_uri = "edit/main/docs/"
 
-nav = [{ "Get started" = "index.md" }, { "Markdown in 5min" = "markdown.md" }]
+exclude_docs = "markdown.md"
+nav = [
+  { "Home" = "index.md" },
+  { "Get started" = "getting-started.md" },
+  { "CLI guide" = "cli.md" },
+  { "Python API" = "api.md" },
+  { "Configuration" = "configuration.md" },
+  { "Security and operations" = "security.md" },
+  { "Troubleshooting" = "troubleshooting.md" },
+]
 
 # extra_css = ["stylesheets/extra.css"]
 # extra_javascript = ["javascripts/extra.js"]

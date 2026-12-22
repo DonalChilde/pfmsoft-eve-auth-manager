@@ -1,6 +1,7 @@
 # Plan: Create Eve Auth Manager documentation with Zensical
 
-**Status:** Proposed; documentation work has not started.
+**Status:** Implemented locally; awaiting user review. Publishing and the
+future skill remain separate work.
 
 ## Goal and scope
 
@@ -146,6 +147,17 @@ every pfmsoft app.
 
 ### Style and reader experience
 
+- **Applied in Eve Auth:** use direct, task-oriented headings and concise
+  introductions; show prerequisites before a workflow, use clearly labeled
+  placeholders and expected outputs, and put sensitive-output warnings next to
+  commands. See the [tutorial](../../docs/getting-started.md) and
+  [CLI guide](../../docs/cli.md). Use short prose and original examples rather
+  than copying the Zensical site. These are candidates for shared conventions,
+  not yet validated across other apps.
+- **Applied in Eve Auth:** separate task guides from reference and operations;
+  link the latter from relevant workflows. See the [landing page](../../docs/index.md)
+  and [security guide](../../docs/security.md). Retain a useful standalone
+  README because the site is not yet published.
 - **Candidates to evaluate:** concise task-first introductions, descriptive
   headings, stated prerequisites, small examples with expected results, and
   prominent warnings near relevant operations. Use the Zensical site as a
@@ -157,6 +169,20 @@ every pfmsoft app.
 
 ### Reusable workflow and configuration
 
+- **Verified here:** review the current source, public exports, CLI help,
+  maintained tests, README, and existing Zensical configuration before writing.
+  Run examples only with isolated data and mocked external boundaries; do not
+  run real OAuth, reset, or revocation as documentation checks.
+- **Verified here:** the existing Zensical 0.1.6 environment builds the seven
+  project pages with explicit navigation and excludes the retained starter
+  page using `exclude_docs`; see [`zensical.toml`](../../zensical.toml).
+  A strict clean build succeeds. The local preview rendered navigation,
+  copyable code and warnings, and search returned project results. Recheck
+  syntax, available options, and rendering for other versions and projects.
+- **Tradeoff:** retain `docs/markdown.md` without publishing or deleting it;
+  explicit exclusion prevents stale template content from appearing in search.
+  Publishing remains disabled rather than assuming a configured site URL is
+  already live.
 - **Record during refinement:** how to inventory a project's audiences and
   source of truth; choose navigation and page types; reconcile README and site
   content; verify examples; and review, build, and preview the result.
@@ -177,6 +203,31 @@ for each app, and test the proposed guidance against another pfmsoft app before
 claiming it is family-wide. Decide the skill's location, invocation conditions,
 and maintenance approach when creating it; do not create or install the skill
 as part of this plan without a separate task.
+
+## Implementation and validation record
+
+- Reviewed the linked Zensical getting-started, navigation, authoring, build,
+  preview, and validation documentation; site settings and feature support
+  were checked against the installed 0.1.6 release.
+- Added the project pages and navigation, preserved the existing README quick
+  start and security guidance, and noted the documentation source directory.
+- Improved CLI help for unconfirmed credential removal and reports containing
+  secrets. Three focused help tests failed before the change and passed after.
+- `uv run --no-sync zensical build --clean --strict` succeeded. The generated
+  search index contains project content and excludes the starter page.
+  The local browser preview showed navigation, the tutorial, CLI warnings,
+  copyable code, mobile-width layout, and search results.
+- Checked 615 generated internal links and anchors. All 15 Python code blocks
+  parse, and the embedded Typer example was exercised with mocked settings.
+  API signature/reference notation is labeled separately as text.
+- Focused CLI regression tests: 213 passed. Settings, service, and public API
+  regression tests: 67 passed. Ruff check and format check passed on changed
+  Python files. An additional 115 mocked tutorial and utility regression tests
+  passed.
+- The EVE Developers link redirects to sign-in; account-dependent registration
+  and live OAuth were not exercised. The new documentation pages are not yet
+  present on the main branch; no published-site link was added. Publishing and
+  skill creation are deferred.
 
 ## Validation and acceptance
 

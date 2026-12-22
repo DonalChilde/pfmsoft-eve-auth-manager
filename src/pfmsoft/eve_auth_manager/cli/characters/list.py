@@ -121,6 +121,9 @@ def list_characters(
 ) -> None:
     """Display authorized characters for the selected credential.
 
+    Detailed reports include access and refresh tokens. Protect the output and
+    any saved report files.
+
     Notes:
         1. One of --credential-id or --credential-name must be provided.
         2. If both --credential-id and --credential-name are provided, --credential-id takes

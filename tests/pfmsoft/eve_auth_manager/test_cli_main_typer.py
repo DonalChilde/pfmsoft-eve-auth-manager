@@ -109,6 +109,29 @@ def test_main_app_help_lists_top_level_command_groups(
     assert "util" in result.stdout
 
 
+@pytest.mark.parametrize(
+    ("command", "warnings"),
+    [
+        (["credentials", "remove"], ["revokes", "without confirmation"]),
+        (["credentials", "list"], ["client secret"]),
+        (["characters", "list"], ["access and refresh tokens"]),
+    ],
+)
+def test_command_help_warns_about_sensitive_operations(
+    command: list[str], warnings: list[str], tmp_path: Path
+) -> None:
+    """Command help calls out destructive actions and secret-bearing reports."""
+    result = CliRunner().invoke(
+        main_typer.app,
+        ["--application-directory", str(tmp_path), *command, "--help"],
+    )
+
+    assert result.exit_code == 0
+    help_text = " ".join(result.stdout.lower().split())
+    for warning in warnings:
+        assert warning in help_text
+
+
 def test_util_initialization_replaces_context_with_reloaded_settings(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, typer_context: typer.Context
 ) -> None:

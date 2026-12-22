@@ -7,6 +7,9 @@ It stores ESI application credentials and authorized character state in a local
 SQLite database, and can emit fresh authorization payloads for use by other
 tools and scripts.
 
+The `docs/` source tree contains extended CLI, Python API, configuration, and
+security guides.
+
 ## Features
 
 - Store ESI application credentials in a local SQLite auth database.
@@ -289,12 +292,8 @@ uv run eve-auth --help
 uv run eve-auth version
 ```
 
-Example output:
-
-```text
-pfmsoft-eve-auth-manager version 0.4.6
-Project URL: https://github.com/DonalChilde/pfmsoft-eve-auth-manager
-```
+The output includes the installed version, project URL, and resolved application
+settings.
 
 ### 4. Add ESI app credentials
 
