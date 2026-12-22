@@ -145,6 +145,7 @@ def test_command_help_warns_about_sensitive_operations(
                 "id comes from json",
                 "name comes from a cli option",
                 "refresh when the remaining token lifetime is below",
+                "character id is required via cli or --from json",
             ],
         ),
         (["credentials", "add"], ["description field is required"]),
@@ -160,6 +161,10 @@ def test_command_help_warns_about_sensitive_operations(
         (
             ["characters", "refresh"],
             ["for values 0 through 1200", "use -1 to force a refresh"],
+        ),
+        (
+            ["characters", "example"],
+            ["one of --credential-id or --credential-name is required"],
         ),
         (
             ["util", "config", "reset"],

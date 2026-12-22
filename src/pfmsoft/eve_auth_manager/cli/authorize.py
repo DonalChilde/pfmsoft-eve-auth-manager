@@ -139,6 +139,7 @@ def authorize(
     Notes:
         1. A credential selector is required via CLI options or --from JSON:
            credential ID or credential name.
+           A character ID is required via CLI or --from JSON.
         2. CLI options override their corresponding JSON fields.
         3. Validation is performed after combining the JSON and CLI argument
            sources.

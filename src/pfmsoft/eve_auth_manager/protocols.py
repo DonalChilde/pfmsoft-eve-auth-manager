@@ -169,17 +169,22 @@ class AuthManagerProtocol(Protocol):
     def add_character(
         self, credential_id: UUID, character: AuthorizedCharacter
     ) -> dict[int, str]:
-        """Add an authenticated character.
+        """Add or replace an authorized character for a credential.
+
+        An existing authorization for the same credential and character is
+        replaced, including its stored token.
 
         Args:
             credential_id: The ID of the credential.
-            character: The AuthorizedCharacter object to add.
+            character: The character to store; its credential ID must match
+                `credential_id`.
 
         Returns:
             A dictionary mapping character_id to name for the added character.
 
         Raises:
             CredentialNotFoundError: If the credential with the given ID is not found.
+            ValueError: If the character belongs to a different credential.
         """
         ...
 

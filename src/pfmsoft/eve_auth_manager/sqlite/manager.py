@@ -376,11 +376,15 @@ class SqliteAuthManager(AuthManagerProtocol):
     def add_character(
         self, credential_id: UUID, character: AuthorizedCharacter
     ) -> dict[int, str]:
-        """Add an authorized character.
+        """Add or replace an authorized character for a credential.
+
+        An existing authorization for the same credential and character is
+        replaced, including its stored token.
 
         Args:
             credential_id: The ID of the credential.
-            character: The AuthorizedCharacter object to add.
+            character: The character to store; its credential ID must match
+                `credential_id`.
 
         Returns:
             A dictionary mapping character_id to name for the added character.
@@ -388,11 +392,14 @@ class SqliteAuthManager(AuthManagerProtocol):
         Raises:
             CredentialNotFoundError: If the credential with the given ID is
                 not found.
+            ValueError: If the character belongs to a different credential.
         """
         with self._connection_check() as conn:
             credential = query.query_credential(conn, credential_id=credential_id)
             if credential is None:
                 raise CredentialNotFoundError(credential_id=credential_id)
+            if character.credential_id != credential_id:
+                raise ValueError("Character credential ID must match credential_id.")
             query.write_authorized_character(conn, character=character)
             return {character.character_id: character.character_name}
 

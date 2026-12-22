@@ -3,6 +3,7 @@
 # pyright: standard
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from inspect import signature
 from pathlib import Path
 from threading import Event, Lock
@@ -637,6 +638,47 @@ def test_manager_get_credential_by_name_and_remove_existing_characters(
             expected_cred_id: "named-app"
         }
         assert calls == [(expected_cred_id, {77})]
+    finally:
+        manager.__exit__(None, None, None)
+
+
+def test_add_character_rejects_mismatched_credential_without_replacing_state(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A mismatched credential must not modify either credential's characters."""
+    manager, _events = _enter_manager(tmp_path, monkeypatch)
+    try:
+        first_id = next(iter(manager.add_credential(_make_app_credential("first"))))
+        second_id = next(iter(manager.add_credential(_make_app_credential("second"))))
+        existing = _make_authorized_character(credential_id=second_id, character_id=7)
+        manager.add_character(second_id, existing)
+        replacement = replace(existing, character_name="Replacement")
+
+        with pytest.raises(ValueError, match="credential"):
+            manager.add_character(first_id, replacement)
+
+        assert manager.get_all_characters(first_id) == []
+        assert manager.get_character(second_id, 7) == existing
+    finally:
+        manager.__exit__(None, None, None)
+
+
+def test_add_character_replaces_existing_authorization(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Adding a matching character replaces the existing stored state."""
+    manager, _events = _enter_manager(tmp_path, monkeypatch)
+    try:
+        credential_id = next(iter(manager.add_credential(_make_app_credential())))
+        existing = _make_authorized_character(
+            credential_id=credential_id, character_id=7
+        )
+        replacement = replace(existing, character_name="Replacement")
+
+        manager.add_character(credential_id, existing)
+        manager.add_character(credential_id, replacement)
+
+        assert manager.get_character(credential_id, 7) == replacement
     finally:
         manager.__exit__(None, None, None)
 
