@@ -12,6 +12,11 @@ The directory is chosen in this order, highest priority first:
 3. The same variable in `.env.dev`, then `.env`, in the working directory.
 4. The platform-specific application data directory.
 
+If the process environment does not set the variable, a declaration without
+`=` in `.env.dev` masks its value in `.env` and selects the platform default.
+This differs from an empty assignment (`VARIABLE=`), which resolves to the
+current working directory.
+
 Put the top-level option **before** the command:
 
 ```console

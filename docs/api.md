@@ -47,7 +47,11 @@ get_settings(
 When `application_directory` is omitted, the application directory is
 resolved from the `PFMSOFT_EVE_AUTH_MANAGER_APPLICATION_DIRECTORY`
 environment variable, `.env.dev`, `.env`, or the platform default.
-Environment resolution follows that precedence. The returned settings contain:
+Environment resolution follows that precedence. A declaration without `=`
+in `.env.dev` masks the `.env` value and selects the platform default when
+the process environment does not set the variable. See
+[Configuration](configuration.md#select-the-application-directory) for details.
+The returned settings contain:
 
 - `application_directory`: the resolved app directory
 - `authorization_database_path`: `<application-directory>/eve_auth_manager.sqlite`
@@ -459,6 +463,9 @@ manager.get_authorization_payload(
 The value is shaped as:
 
 ```python
+from typing import TypedDict
+
+
 class AuthorizedDict(TypedDict):
     credential_id: str
     character_id: int
