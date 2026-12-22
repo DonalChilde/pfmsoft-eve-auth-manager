@@ -29,6 +29,14 @@ character reports include access and refresh tokens. Authorization JSON
 includes an access token. Protect files and terminals used to handle them.
 Deleting database pages or report files is not secure erasure.
 
+## Failed authorization
+
+A token can be issued before validation, identity checks, or local storage
+fail. The authorization may remain active remotely without a local record,
+and Eve Auth does not revoke the newly issued token on those failures. Check
+the EVE account's authorized applications and revoke unwanted access there if
+available; local revocation cannot target an authorization that was not stored.
+
 ## Coordinate token refreshes
 
 Refresh coordination is supported within a **single Python process**:

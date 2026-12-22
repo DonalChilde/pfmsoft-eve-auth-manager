@@ -58,8 +58,9 @@ Its fields have this shape:
 
 The callback must match the one registered with EVE Developers. The example
 scope is required for the optional character attributes example; choose scopes
-appropriate for your own application. Protect the file: it contains your
-client secret. Do not commit it to a repository or share it.
+appropriate for your own application. The `description` field is required but
+may be empty; `scopes` may be omitted. Protect the file: it contains your client
+secret. Do not commit it to a repository or share it.
 
 ## 3. Add the credential
 

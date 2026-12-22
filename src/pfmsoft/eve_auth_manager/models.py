@@ -115,7 +115,9 @@ class ValidatedToken:
     """Wrapper around validated JWT claims returned from token verification.
 
     Provides typed accessors for the EVE character identity and token timing
-    claims used by the application.
+    claims used by the application. Direct construction checks the required
+    claim shapes only; it does not verify a JWT signature or authenticate the
+    claims. Supply claims obtained from token verification.
     """
 
     token_data: dict[str, Any]

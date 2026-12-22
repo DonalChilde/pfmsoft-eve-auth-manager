@@ -92,8 +92,8 @@ def authorize(
         int | None,
         typer.Option(
             "--min-seconds",
-            help="Minimum number of seconds remaining on the access token before it will "
-            "be refreshed. Use -1 to force a refresh; otherwise use 0 through 1200. "
+            help="Refresh when the remaining token lifetime is below this many seconds. "
+            "Use -1 to force a refresh; otherwise use 0 through 1200. "
             "Defaults to 300 when not provided in JSON.",
             min=-1,
             max=1200,
@@ -134,7 +134,7 @@ def authorize(
         credential_id: Credential UUID to use for authorization.
         credential_name: Credential name to use when credential_id is not provided.
         character_id: Character ID to authorize.
-        min_seconds: Minimum token lifetime required before refresh.
+        min_seconds: Minimum remaining token lifetime, or -1 to force refresh.
 
     Notes:
         1. A credential selector is required via CLI options or --from JSON:
@@ -144,6 +144,9 @@ def authorize(
            sources.
         4. A credential ID takes precedence over a name, even if the ID comes
            from JSON and the name comes from a CLI option.
+        5. For values 0 through 1200, refresh when the remaining token lifetime is below
+           --min-seconds. A concurrently refreshed token may be returned without
+           another request, including with -1.
 
     Output:
         Emits an AuthorizedDict JSON object. The payload is written to stdout

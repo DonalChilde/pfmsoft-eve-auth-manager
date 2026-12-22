@@ -322,6 +322,10 @@ class EveAuthManager:
         existing identity without calling the callback or exchanging a token.
         Exceptions raised by the callback propagate to the caller.
 
+        After token issuance, validation, identity, or storage failures may
+        leave an authorization active remotely without a local record. This
+        method does not revoke the newly issued token on those failures.
+
         Args:
             character_id: Expected character ID from the validated token.
             get_authorization_code: Called with the authorization URL, registered

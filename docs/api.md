@@ -383,6 +383,12 @@ belongs to a character ID other than `character_id`; no mismatched character
 is stored. If the character is already authorized for the credential, the
 service returns its existing identity without calling the callback.
 
+After token issuance, a validation, identity, or storage failure may leave an
+authorization active remotely without a local record. The service does not
+revoke the newly issued token in these cases. Check the EVE account's
+authorized applications and revoke unwanted access there if available; a
+local revoke command cannot target an authorization that was not stored.
+
 A callback can use the lower-level local listener helper:
 
 ```python
@@ -627,6 +633,8 @@ oauth_token.token_type
 `ValidatedToken` requires the JWT claims `sub`, `name`, `iat`, and `exp`.
 The `sub` claim must match `CHARACTER:EVE:<digits>`. Accessors are
 `character_id`, `character_name`, `issued_at`, and `expires_at`.
+Direct construction checks claim shapes only; it does not verify a signature
+or authenticate the claims. Supply claims obtained from token verification.
 
 `AuthorizedCharacter` includes `oauth_token`, an EVE character ID and name,
 the owning credential ID, and `expires_at`. It also exposes:

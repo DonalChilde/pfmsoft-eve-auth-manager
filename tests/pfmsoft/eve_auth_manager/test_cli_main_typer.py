@@ -144,9 +144,19 @@ def test_command_help_warns_about_sensitive_operations(
                 "corresponding json fields",
                 "id comes from json",
                 "name comes from a cli option",
+                "refresh when the remaining token lifetime is below",
             ],
         ),
-        (["characters", "add"], ["registered callback url", "plain http", "no tls"]),
+        (["credentials", "add"], ["description field is required"]),
+        (
+            ["characters", "add"],
+            [
+                "registered callback url",
+                "plain http",
+                "no tls",
+                "without a local record",
+            ],
+        ),
         (
             ["characters", "refresh"],
             ["for values 0 through 1200", "use -1 to force a refresh"],
