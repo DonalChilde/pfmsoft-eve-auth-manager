@@ -116,6 +116,14 @@ def test_main_app_help_lists_top_level_command_groups(
         (["credentials", "list"], ["client secret"]),
         (["characters", "list"], ["access and refresh tokens"]),
         (["authorize"], ["access token", "protect"]),
+        (
+            ["characters", "refresh"],
+            ["earlier updates", "stored token unusable"],
+        ),
+        (
+            ["characters", "revoke"],
+            ["revoked and removed locally", "revoked a token remotely"],
+        ),
     ],
 )
 def test_command_help_warns_about_sensitive_operations(

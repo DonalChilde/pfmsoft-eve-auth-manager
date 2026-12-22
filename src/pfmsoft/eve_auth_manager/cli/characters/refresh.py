@@ -68,6 +68,10 @@ def refresh(
 ) -> None:
     """Refresh access tokens for one or more authorized characters.
 
+    Bulk refresh may save earlier updates before a later failure. A failed
+    refresh may rotate the token remotely without saving its replacement,
+    leaving the stored token unusable.
+
     Notes:
         1. One of --credential-id or --credential-name must be provided.
         2. If both --credential-id and --credential-name are provided, --credential-id takes

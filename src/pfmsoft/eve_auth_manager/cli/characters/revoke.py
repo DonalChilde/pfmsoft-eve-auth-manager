@@ -63,6 +63,10 @@ def revoke(
 ) -> None:
     """Revoke one or more authorized characters for a credential.
 
+    If a revocation fails, earlier characters may already be revoked and
+    removed locally. The failed request may also have revoked a token remotely.
+    Inspect remaining state before retrying.
+
     Notes:
         1. One of --credential-id or --credential-name must be provided.
         2. If both --credential-id and --credential-name are provided, --credential-id takes

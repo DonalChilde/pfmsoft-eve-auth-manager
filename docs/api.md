@@ -726,8 +726,9 @@ NameLookupResult = dict[str, list[NameLookupEntity]]
 ```
 
 Unmatched names do not appear in the result.
-Malformed ESI response shapes raise `msgspec.ValidationError`; HTTP failures
-raise `httpx2.HTTPError` (or a raised HTTP-client exception).
+Malformed JSON raises `json.JSONDecodeError`, and invalid ESI response shapes
+raise `msgspec.ValidationError`. HTTP failures raise `httpx2.HTTPError` (or a
+raised HTTP-client exception).
 
 ## SQLite maintenance
 
