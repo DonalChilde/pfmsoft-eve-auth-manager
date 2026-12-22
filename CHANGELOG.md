@@ -10,7 +10,7 @@
 
 <!-- changelog-begin -->
 
-## [Unreleased](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/compare/v0.5.2...dev) _RELEASE_DATE_ISO_
+## [Unreleased](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/compare/v0.5.3...dev) _RELEASE_DATE_ISO_
 
 ### Whats Changed in UNRELEASED
 
@@ -19,6 +19,26 @@ _Overview of the changes_
 ### Added
 
 ### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [v0.5.3](https://github.com/DonalChilde/pfmsoft-eve-auth-manager/compare/v0.5.2...v0.5.3) 2026-12-22
+
+### Whats Changed in v0.5.3
+
+Disables automatic TestPyPI publishing while retaining production PyPI releases.
+
+### Added
+
+### Changed
+
+- Stop publishing to TestPyPI automatically on pushes to `main`.
 
 ### Deprecated
 
