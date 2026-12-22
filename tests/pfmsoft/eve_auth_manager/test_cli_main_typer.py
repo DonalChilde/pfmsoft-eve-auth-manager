@@ -171,6 +171,13 @@ def test_command_help_warns_about_sensitive_operations(
             ["for values 0 through 1200", "use -1 to force a refresh"],
         ),
         (
+            ["characters", "revoke"],
+            [
+                "declining confirmation exits nonzero",
+                "empty revocation result exits successfully",
+            ],
+        ),
+        (
             ["characters", "example"],
             ["one of --credential-id or --credential-name is required"],
         ),

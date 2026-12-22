@@ -125,8 +125,9 @@ uv run eve-auth characters revoke \
 
 Repeat `--character-id` for multiple characters. Omitting it targets **all**
 characters for the credential. The command confirms before revocation;
-`--force` skips confirmation. Revocation removes the local authorization and
-can partially succeed. See [revocation and reset](security.md#revocation-removal-and-reset).
+`--force` skips confirmation. Declining confirmation exits nonzero without
+revoking characters. Revocation removes the local authorization and can
+partially succeed. See [revocation and reset](security.md#revocation-removal-and-reset).
 
 For an example authenticated ESI request, the following prints character
 attributes as JSON. The credential must have been authorized with

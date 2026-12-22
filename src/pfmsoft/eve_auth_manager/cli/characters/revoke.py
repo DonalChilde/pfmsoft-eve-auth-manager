@@ -77,9 +77,10 @@ def revoke(
            revocation.
 
     Outcome:
-        Prints the list of revoked character IDs and names to stdout. If nothing
-        is revoked, the command exits successfully with an informational message
-        on stderr.
+        Prints the list of revoked character IDs and names to stdout. Declining
+        confirmation exits nonzero without revoking characters. An empty
+        revocation result exits successfully, with an informational message on
+        stderr unless --quiet is used.
     """
     if quiet:
         messenger = Console(stderr=True, quiet=True)
