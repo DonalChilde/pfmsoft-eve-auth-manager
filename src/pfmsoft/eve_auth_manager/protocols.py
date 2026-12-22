@@ -105,6 +105,7 @@ class AuthManagerProtocol(Protocol):
             The AuthCredential object if found.
 
         Raises:
+            ValueError: If no credential selector is provided.
             CredentialNotFoundError: If the credential with the given ID or name is not found.
         """
         ...

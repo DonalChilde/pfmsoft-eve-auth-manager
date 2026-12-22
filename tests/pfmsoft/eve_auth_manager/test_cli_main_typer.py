@@ -136,14 +136,31 @@ def test_command_help_warns_about_sensitive_operations(
 @pytest.mark.parametrize(
     ("command", "details"),
     [
-        (["authorize"], ["credential selector", "cli options or --from json"]),
+        (
+            ["authorize"],
+            [
+                "credential selector",
+                "cli options or --from json",
+                "corresponding json fields",
+                "id comes from json",
+                "name comes from a cli option",
+            ],
+        ),
         (["characters", "add"], ["registered callback url", "plain http", "no tls"]),
+        (
+            ["characters", "refresh"],
+            ["for values 0 through 1200", "use -1 to force a refresh"],
+        ),
+        (
+            ["util", "config", "reset"],
+            ["existing config is backed up", "even with --force"],
+        ),
     ],
 )
-def test_command_help_explains_authorization_requirements(
+def test_command_help_explains_operation_requirements(
     command: list[str], details: list[str], tmp_path: Path
 ) -> None:
-    """Authorization help explains input sources and callback requirements."""
+    """Command help explains input, refresh, callback, and backup requirements."""
     result = CliRunner().invoke(
         main_typer.app,
         ["--application-directory", str(tmp_path), *command, "--help"],

@@ -81,7 +81,7 @@ def authorize(
         str | None,
         typer.Option(
             "--credential-name",
-            help="Credential name to use when --credential-id is not provided.",
+            help="Credential name to use when no credential ID is supplied by CLI or JSON.",
         ),
     ] = None,
     character_id: Annotated[
@@ -139,12 +139,11 @@ def authorize(
     Notes:
         1. A credential selector is required via CLI options or --from JSON:
            credential ID or credential name.
-        2. CLI option values take precedence over values loaded from JSON
-           input.
+        2. CLI options override their corresponding JSON fields.
         3. Validation is performed after combining the JSON and CLI argument
            sources.
-        4. If both --credential-id and --credential-name are provided, --credential-id takes
-           precedence.
+        4. A credential ID takes precedence over a name, even if the ID comes
+           from JSON and the name comes from a CLI option.
 
     Output:
         Emits an AuthorizedDict JSON object. The payload is written to stdout

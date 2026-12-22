@@ -22,11 +22,13 @@ See [Configuration](configuration.md) for directory precedence and settings.
 
 ## Select credentials and characters
 
-Commands that select a credential accept `--credential-id` (a UUID) or
-`--credential-name`. If both are given, the ID takes precedence. Character
-commands and `authorize` require a credential selector; for `authorize` it can
-also come from `--from` JSON. `credentials list` without a selector shows all
-credentials. Character IDs are numeric EVE IDs.
+Character commands, `authorize`, and `credentials list` accept
+`--credential-id` (a UUID) or `--credential-name`. If both are given, the ID
+takes precedence. Character commands and `authorize` require a credential
+selector; for `authorize` it can also come from `--from` JSON. Without a
+selector, `credentials list` shows all credentials. `credentials remove`
+instead requires the credential UUID as a positional argument. Character IDs
+are numeric EVE IDs.
 
 In the examples, set these shell variables to your own values:
 
@@ -148,7 +150,9 @@ a file instead of stdout; `--overwrite` permits replacing an existing file.
 `--from` accepts an input JSON object or `-` for stdin, with fields
 `credential_id`, `credential_name`, `character_id`, and `min_seconds`.
 Explicit CLI options override their corresponding JSON fields before
-validation; a credential ID still takes precedence over a name.
+validation; a credential ID still takes precedence over a name. For example,
+a JSON `credential_id` wins over `--credential-name`; omit the JSON ID to
+select by the CLI name.
 
 ## Reports, output, and errors
 

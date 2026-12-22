@@ -42,6 +42,11 @@ refresh, forced refresh, and authorization payload generation. This applies to
 standalone CLI processes and embedded `EveAuthManager` or
 `SqliteAuthManager` instances sharing a database.
 
+A failed refresh can also leave local and remote state out of sync. The
+provider may rotate the refresh token before a response, validation, or local
+storage failure prevents the replacement from being saved. The stored token
+may then be unusable; see [Troubleshooting](troubleshooting.md#token-refresh-or-revocation-fails).
+
 ## Revocation, removal, and reset
 
 Revoking authorizations requests remote refresh-token revocation and removes

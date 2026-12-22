@@ -102,9 +102,10 @@ class SqliteAuthManager(AuthManagerProtocol):
     def __enter__(self) -> Self:
         """Enter the context manager.
 
-        Opens a read/write SQLite connection, configures the HTTP client used
-        by auth operations, and ensures OAuth metadata and JWKS state are
-        available.
+        Opens a read/write SQLite connection, creating the database if needed,
+        and configures the HTTP client and JWKS state. Missing or stale OAuth
+        metadata is fetched from EVE SSO; that request can fail after database
+        creation and prevent context entry.
 
         Returns:
             The initialized manager instance.
@@ -245,6 +246,7 @@ class SqliteAuthManager(AuthManagerProtocol):
             The AuthCredential object if found.
 
         Raises:
+            ValueError: If no credential selector is provided.
             CredentialNotFoundError: If the credential with the given ID or name is
                 not found.
         """
@@ -283,6 +285,10 @@ class SqliteAuthManager(AuthManagerProtocol):
 
         Returns:
             A dictionary mapping the UUID to the name of the saved credential.
+
+        Raises:
+            sqlite3.IntegrityError: If the credential name or client ID is
+                already stored.
         """
         credential_id = uuid5(namespace=APP_NAMESPACE, name=str(credential.clientId))
         with self._connection_check() as conn:
@@ -552,7 +558,9 @@ class SqliteAuthManager(AuthManagerProtocol):
 
         If the token is not close enough to expiration, the existing
         AuthorizedCharacter is returned unchanged. A concurrently refreshed
-        token may also be returned without making another request.
+        token may also be returned without making another request. A failed
+        request or later validation or storage error may occur after the
+        provider rotates the refresh token, leaving the stored token unusable.
 
         Args:
             credential_id: The ID of the credential.
@@ -675,7 +683,8 @@ class SqliteAuthManager(AuthManagerProtocol):
         that are not close enough to expiration are returned unchanged. A
         concurrently refreshed token may also be returned without another
         request. If a later refresh fails, earlier refreshes may already have
-        been persisted.
+        been persisted. The failed refresh may also have rotated its token
+        remotely without storing the replacement locally.
 
         Args:
             credential_id: The ID of the credential.

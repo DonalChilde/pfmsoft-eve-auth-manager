@@ -109,7 +109,11 @@ class EveAuthManager:
             )
 
     def __enter__(self) -> Self:
-        """Open the database and OAuth resources."""
+        """Open the database and OAuth resources.
+
+        A missing database is created. If cached OAuth metadata is missing or
+        stale, this contacts EVE SSO and may fail before the context is entered.
+        """
         self._manager.__enter__()
         return self
 
@@ -123,7 +127,12 @@ class EveAuthManager:
         self._manager.__exit__(exc_type, exc_value, traceback)
 
     def add_credential(self, credential: EsiAppCredential) -> CredentialIdentity:
-        """Store an ESI application credential and return its identity."""
+        """Store an ESI application credential and return its identity.
+
+        Raises:
+            sqlite3.IntegrityError: If the credential name or client ID is
+                already stored.
+        """
         credential_id, credential_name = next(
             iter(self._manager.add_credential(credential).items())
         )
@@ -138,6 +147,7 @@ class EveAuthManager:
 
         Raises:
             ValueError: If no credential selector is provided.
+            CredentialNotFoundError: If the selected credential is not found.
         """
         if credential_id is None and credential_name is None:
             raise ValueError("A credential ID or name is required.")
@@ -150,7 +160,11 @@ class EveAuthManager:
         return self._manager.get_all_credentials()
 
     def count_authorized_characters(self, *, credential_id: UUID) -> int:
-        """Count authorized characters associated with a credential."""
+        """Count authorized characters associated with a credential.
+
+        Raises:
+            CredentialNotFoundError: If the credential is not found.
+        """
         return len(self._manager.get_all_character_ids(credential_id))
 
     def remove_credential(self, *, credential_id: UUID) -> CredentialIdentity:
@@ -174,17 +188,30 @@ class EveAuthManager:
     def get_character(
         self, *, credential_id: UUID, character_id: int
     ) -> AuthorizedCharacter:
-        """Return one authorized character, including its stored token."""
+        """Return one authorized character, including its stored token.
+
+        Raises:
+            CredentialNotFoundError: If the credential is not found.
+            CharacterNotFoundError: If the character is not found.
+        """
         return self._manager.get_character(credential_id, character_id)
 
     def list_characters(self, *, credential_id: UUID) -> list[AuthorizedCharacter]:
-        """Return authorized characters and their stored tokens for a credential."""
+        """Return authorized characters and their stored tokens for a credential.
+
+        Raises:
+            CredentialNotFoundError: If the credential is not found.
+        """
         return self._manager.get_all_characters(credential_id)
 
     def list_character_identities(
         self, *, credential_id: UUID
     ) -> list[CharacterIdentity]:
-        """Return authorized character identities without their tokens."""
+        """Return authorized character identities without their tokens.
+
+        Raises:
+            CredentialNotFoundError: If the credential is not found.
+        """
         return [
             CharacterIdentity(character_id=character_id, character_name=name)
             for character_id, name in self._manager.get_all_character_ids(
@@ -196,6 +223,9 @@ class EveAuthManager:
         self, *, credential_id: UUID, character_id: int, min_seconds: MinSeconds = 300
     ) -> AuthorizedCharacter:
         """Refresh one character if its remaining token lifetime is too short.
+
+        A failed request or later validation or storage error may occur after
+        the provider rotates the refresh token, leaving the stored token unusable.
 
         Args:
             credential_id: Credential associated with the character.
@@ -232,7 +262,8 @@ class EveAuthManager:
 
         An empty set selects no characters. Characters with enough remaining
         token lifetime are returned unchanged. Earlier refreshes may already
-        be persisted if a later refresh fails.
+        be persisted if a later refresh fails. A failed refresh may also have
+        rotated its token remotely without storing the replacement locally.
 
         Args:
             credential_id: Credential associated with the characters.
@@ -378,6 +409,8 @@ class EveAuthManager:
     ) -> AuthorizedDict:
         """Return a current access-token payload for an authorized character.
 
+        See `refresh_character` for possible effects of a failed refresh.
+
         Args:
             character_id: Character whose access token is required.
             credential_id: Credential ID, taking precedence over credential_name.
@@ -424,6 +457,8 @@ class EveAuthManager:
         min_seconds: MinSeconds = 300,
     ) -> dict[str, object]:
         """Refresh a character token and fetch its ESI character attributes.
+
+        See `refresh_character` for possible effects of a failed refresh.
 
         Args:
             character_id: EVE character whose attributes should be fetched.

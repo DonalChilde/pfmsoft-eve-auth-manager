@@ -112,9 +112,12 @@ EveAuthManager(
 )
 ```
 
-`EveAuthManager` and `SqliteAuthManager` implement context-manager lifecycle:
-entering opens the SQLite connection and HTTP resources, and exiting closes
-them. Do not call service methods after the context has exited.
+`EveAuthManager` and `SqliteAuthManager` implement context-manager lifecycle.
+Entering creates a missing database, opens the SQLite connection and HTTP
+resources, and fetches OAuth metadata from EVE SSO if the cache is missing or
+stale. This fetch can fail even when the intended operation only lists stored
+data, after the database has been created. Exiting closes the resources; do
+not call service methods after the context has exited.
 
 ## Embed the Typer commands
 
@@ -156,11 +159,13 @@ settings with `get_settings(load_config=False)` instead of calling
 host/dependency identity:
 
 ```python
-HostIdentity = {
-    "product_name": str,
-    "version": str | omitted,
-    "contact": str | omitted,
-}
+from typing import NotRequired, ReadOnly, TypedDict
+
+
+class HostIdentity(TypedDict):
+    product_name: ReadOnly[str]
+    version: NotRequired[ReadOnly[str]]
+    contact: NotRequired[ReadOnly[str]]
 ```
 
 The primary identity passed first must include `version` and `contact`.
@@ -238,7 +243,9 @@ At least one `get_credential()` selector is required. If both are supplied,
 through the SQLite manager.
 
 Credential IDs are deterministic UUID5 values derived from the EVE application
-client ID. Adding a conflicting credential fails rather than updating it.
+client ID. Adding an existing client ID or credential name raises
+`sqlite3.IntegrityError` rather than updating it. Missing credentials raise
+`CredentialNotFoundError`; missing characters raise `CharacterNotFoundError`.
 
 ```python
 from pfmsoft.eve_auth_manager import (
@@ -320,6 +327,9 @@ and non-integers raise `ValueError`. If the stored token already has at least
 `min_seconds` remaining, it is returned unchanged. A concurrently refreshed
 token may also be returned without another request, including with `-1`.
 Bulk refresh may persist earlier updates before a later request fails.
+Even for a single character, a failed request or later validation or storage
+failure may occur after the provider rotates the refresh token, leaving the
+stored token unusable. See [Troubleshooting](troubleshooting.md#token-refresh-or-revocation-fails).
 
 `OauthToken.expires_in` is the original lifetime from the token response; it
 does not decrease over time. Use `AuthorizedCharacter.expires_in` to obtain

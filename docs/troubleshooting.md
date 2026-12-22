@@ -28,8 +28,39 @@ Check connectivity to EVE SSO and the selected credential and character. A
 refresh may fail if separate processes use the same rotating refresh token at
 once; see [refresh coordination](security.md#coordinate-token-refreshes).
 Bulk refresh and revocation may partially succeed. A failed revocation request
-may also have taken effect remotely. Inspect remaining authorizations before
-retrying; reauthorize a character if necessary.
+may also have taken effect remotely. A failed refresh may have rotated the
+remote refresh token before the replacement was stored locally, leaving the
+stored token unusable. Inspect remaining authorizations before retrying.
+
+If reauthorization is necessary, replace the example values and list the
+characters for the selected credential:
+
+```console
+CREDENTIAL_NAME="replace-with-credential-name"
+CHARACTER_ID=123456789
+eve-auth characters list --credential-name "$CREDENTIAL_NAME"
+```
+
+`characters add` leaves an existing authorization unchanged. If the character
+is still listed, revoke that specific authorization:
+
+```console
+eve-auth characters revoke \
+  --credential-name "$CREDENTIAL_NAME" --character-id "$CHARACTER_ID"
+```
+
+The command asks for confirmation and requests remote revocation. After it
+succeeds, authorize the same character again:
+
+```console
+eve-auth characters add \
+  --credential-name "$CREDENTIAL_NAME" --character-id "$CHARACTER_ID"
+```
+
+If the character is no longer listed, use `characters add` directly. If
+revocation fails, inspect the state before retrying; the remote request may
+already have taken effect. Do not reset the entire database as a routine
+shortcut.
 
 ## Invalid configuration
 
